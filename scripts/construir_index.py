@@ -221,3 +221,27 @@ _hoy = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 _d = (R / "dashboard.html").read_text(encoding="utf-8")
 if 'name="robots"' not in _d:
     (R / "dashboard.html").write_text(_d.replace("<title>", '<meta name="robots" content="noindex">\n<title>', 1), encoding="utf-8")
+
+
+# MIA en todas las páginas: la portada la trae en su plantilla; al resto se le agrega antes de </body>.
+# Además se publica app/mia_embed.js para cargarla desde otros sitios (trombasmarinas.cl) con una sola línea:
+#   <script src="https://meteoia.cl/app/mia_embed.js" defer></script>
+_mia_js, _mia_css = leer(B / "mia.js", ""), leer(B / "mia.css", "")
+if _mia_js:
+    _bloque = "<style>" + _mia_css + "</style>\n<script>" + _mia_js + "</script>\n"
+    for _pag in ("dashboard.html", "carta.html", "rutas.html", "casosar.html", "ia.html", "wrfia.html", "monan.html", "pronosticos.html", "hielos.html"):
+        _f = R / _pag
+        if _f.exists():
+            _h = _f.read_text(encoding="utf-8")
+            if "getElementById('mia')" not in _h and "</body>" in _h:
+                _i = _h.rindex("</body>")
+                _f.write_text(_h[:_i] + _bloque + _h[_i:], encoding="utf-8")
+    (R / "app").mkdir(exist_ok=True)
+    (R / "app" / "mia_embed.js").write_text(
+        "// MIA, la asistente de MeteoIA, para insertar en otros sitios. Generado por scripts/construir_index.py desde build/mia.js y build/mia.css.\n"
+        "(function () {\n  if (window.__miaEmbed) return; window.__miaEmbed = true;\n"
+        "  window.MIA_BASE = window.MIA_BASE || 'https://meteoia.cl/';\n"
+        "  var st = document.createElement('style'); st.textContent = " + json.dumps(_mia_css) + "; document.head.appendChild(st);\n"
+        "  function iniciar() {\n" + _mia_js + "\n  }\n"
+        "  if (document.body) iniciar(); else document.addEventListener('DOMContentLoaded', iniciar);\n})();\n", encoding="utf-8")
+    print("MIA agregada a las páginas y app/mia_embed.js")

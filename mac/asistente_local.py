@@ -35,10 +35,11 @@ PUERTO = int(os.environ.get("MN_PUERTO", "8765"))
 HOSTS = [h.strip() for h in os.environ.get("MN_HOSTS", "127.0.0.1").split(",") if h.strip()]
 RAW = "https://raw.githubusercontent.com/feliperifo-a11y/meteo_naval/main/"
 SITIO = os.environ.get("MN_SITIO", "https://meteoia.cl/").rstrip("/") + "/"   # datos vivos (GitHub Pages)
-ORIGENES = {"https://meteoia.cl", "https://www.meteoia.cl", "https://feliperifo-a11y.github.io"}
+ORIGENES = {"https://meteoia.cl", "https://www.meteoia.cl", "https://feliperifo-a11y.github.io",
+            "https://trombasmarinas.cl", "https://www.trombasmarinas.cl"}
 HORIZONTE_DIAS = 5          # el sitio publica viento y oleaje de 0 a 120 h
 MAX_RONDAS = 4              # llamadas a herramientas por pregunta
-VERSION = "2.5"
+VERSION = "2.6"
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 
 
@@ -997,6 +998,73 @@ def estado_puerto(puerto=None):
             "nota": "La condición de puerto oficial es la publicada por la Capitanía de Puerto en SITPORT."}
 
 
+# ------------------------------------------------------------------ herramienta 7: trombas marinas (trombasmarinas.cl)
+TROMBAS = os.environ.get("MN_TROMBAS", "https://trombasmarinas.cl/").rstrip("/") + "/"
+NIVEL_TROMBAS = lambda v: "muy alta" if v >= 80 else "alta" if v >= 50 else "moderada" if v >= 20 else "baja" if v > 0 else None
+
+
+def pronostico_trombas(zona=None, lugar=None):
+    """Probabilidad de condiciones propicias para trombas por zona y día (misma lectura que trombasmarinas.cl) y avisos especiales."""
+    d = obtener(TROMBAS + "data/trombas_prob.json", ttl=1800)
+    areas = d.get("areas", [])
+    hoy = ahora_local().date().isoformat()
+    dias = [f for f in d.get("dias", []) if f >= hoy]
+    sel = [a for a in areas]
+    z = None
+    if zona or lugar:
+        m = re.search(r"\b([ivx]+)\b", str(zona or ""), re.I)
+        if m:
+            z = m.group(1).upper()
+        elif lugar:
+            try:
+                _, la, lo, _ = resolver(lugar)
+                for a in areas:
+                    lats = [p[0] for p in a.get("puntos", [])]
+                    if lats and min(lats) - 0.25 <= la <= max(lats) + 0.25:
+                        z = a["id"]
+                        break
+            except ValueError:
+                pass
+        if z:
+            sel = [a for a in areas if a["id"] == z] or areas
+    fdia = lambda f: f"{DIAS[datetime.fromisoformat(f).weekday()]} {int(f[-2:])}"
+    frases = []
+    for a in sel:
+        pd = (d.get("prob_dia", {}).get(a["id"], {}) or {}).get("alguno", {})
+        con = [(f, pd.get(f, 0) or 0) for f in dias if (pd.get(f, 0) or 0) > 0]
+        if con:
+            nombre = a["nombre"].replace(" · ", " (") + ")"
+            frases.append(f"{nombre}: " + ", ".join(f"probabilidad {NIVEL_TROMBAS(v)} el {fdia(f)} ({round(v)} %)" for f, v in con) + ".")
+    hasta = fdia(dias[-1]) if dias else ""
+    donde = (sel[0]["nombre"].split(" · ")[-1] if len(sel) == 1 else "Valparaíso y San Pedro")
+    if not frases:
+        resumen = f"Sin condiciones propicias para trombas marinas {'en la zona ' + sel[0]['id'] + ' (' + donde + ')' if len(sel) == 1 else 'entre ' + donde} hasta el {hasta}."
+    else:
+        resumen = " ".join(frases) + " Que se den las condiciones no significa que vaya a haber trombas."
+    # avisos especiales de trombas de la Armada vigentes
+    try:
+        av = obtener(TROMBAS + "data/trombas_avisos.json", ttl=1800).get("avisos", {})
+        ahora = datetime.now(timezone.utc)
+        vig = []
+        for a in (av.values() if isinstance(av, dict) else av):
+            try:
+                ds = datetime.fromisoformat(a["desde"].replace("Z", "+00:00"))
+                hs = datetime.fromisoformat(a["hasta"].replace("Z", "+00:00"))
+            except Exception:
+                continue
+            if hs >= ahora and (not z or z in (a.get("zonas") or [z])):
+                vig.append((ds, hs, a))
+        for ds, hs, a in sorted(vig, key=lambda x: x[0])[:2]:
+            cuando = f"hasta el {_cuando(a['hasta'])}" if ds <= ahora else f"desde el {_cuando(a['desde'])} hasta el {_cuando(a['hasta'])}"
+            resumen += f" La Armada tiene aviso especial de trombas marinas para {a.get('sector') or 'la zona'} {cuando}."
+    except Exception:
+        pass
+    return {"resumen": resumen, "corrida": d.get("corrida"), "zonas": [a["id"] for a in sel],
+            "fuente": f"trombasmarinas.cl, {d.get('fuente', 'ensamble GEFS')}, corrida {d.get('corrida', '')}",
+            "actualizado": hora_local(d.get("generado", "")),
+            "nota": "Estimación automática y experimental; no es un aviso. Los avisos oficiales los emite la Armada."}
+
+
 # ------------------------------------------------------------------ esquema de herramientas para el modelo
 def _p(desc, tipo="string"):
     return {"type": tipo, "description": desc}
@@ -1023,6 +1091,10 @@ HERRAMIENTAS = {
         "lugar": _p("Nombre del lugar, bahía, puerto, golfo o canal"),
         "lat": _p("Latitud decimal (negativa al sur), solo si el usuario dio posición", "number"),
         "lon": _p("Longitud decimal (negativa al oeste), solo si el usuario dio posición", "number"),
+    }, []),
+    "pronostico_trombas": (pronostico_trombas, "Probabilidad de condiciones propicias para trombas marinas por zona (III Valparaíso a Constitución, IV Constitución a Isla Mocha, V Isla Mocha a Puerto Montt, VI Puerto Montt a San Pedro) para los próximos días, y avisos especiales de trombas de la Armada. Usar para 'trombas', 'tornados', 'mangas marinas'.", {
+        "zona": _p("Zona III, IV, V o VI si el usuario la nombra (opcional)"),
+        "lugar": _p("Lugar o puerto si el usuario lo nombra (opcional)"),
     }, []),
     "estado_puerto": (estado_puerto, "Condición de puerto y restricciones vigentes de la Autoridad Marítima (SITPORT) en un puerto, o en todos si no se indica. Usar para '¿puedo salir/zarpar?', 'puerto cerrado', 'restricciones'.", {
         "puerto": _p("Nombre del puerto o bahía (opcional)"),
@@ -1072,7 +1144,7 @@ Reglas obligatorias:
 5. Si la herramienta trae "resumen", cópialo casi textual, sin cambiar fechas, cifras ni el estado del mar, y sin generalizar a varios días. Un aviso "próximo" todavía no está vigente: dilo así.
 6. Respuesta breve en español formal: máximo 8 líneas. Termina con una línea "Fuente: …" con la fuente y la hora de consulta o actualización que entregó la herramienta.
 7. No reemplazas el pronóstico ni los avisos oficiales de la Armada; si hay avisos vigentes, menciónalos primero.
-8. Solo respondes sobre tiempo, mar, avisos, puertos y rutas en Chile. Las operaciones sobre el mar (helicópteros, buques, lanchas, buceo) sí son tu tema: usa condicion_punto para entregar viento, racha, visibilidad y estado de la mar, y deja que el usuario decida con sus propios límites. Ante temas ajenos, indica en una línea que solo atiendes consultas de meteorología marítima.
+8. Solo respondes sobre tiempo, mar, avisos, puertos, rutas y trombas marinas en Chile. Para trombas usa pronostico_trombas. Las operaciones sobre el mar (helicópteros, buques, lanchas, buceo) sí son tu tema: usa condicion_punto para entregar viento, racha, visibilidad y estado de la mar, y deja que el usuario decida con sus propios límites. Ante temas ajenos, indica en una línea que solo atiendes consultas de meteorología marítima.
 9. Usa un tono cercano: empieza con "Hola," (el saludo con apodo y la nota sobre tiempo y clima los agrega el sistema; no los escribas tú) y, si corresponde, recomienda revisar la sección de meteoia.cl donde está el detalle.
 11. Si preguntan por un tipo de aviso ("hasta cuándo hay marejadas", "¿hay temporal?"), llama avisos_vigentes con tipo (marejadas, mal tiempo, temporal, viento o meteorológico).
 10. Para "zona central", "zona norte" u otras regiones sin nombre exacto, llama avisos_vigentes sin lugar. Para "zona I" a "zona X" pasa el texto tal cual (ej. "zona IV").""" + (" /no_think" if "qwen3" in MODELO and "instruct" not in MODELO else "")
@@ -1096,7 +1168,7 @@ def _llamadas_en_texto(texto):
             pass
 
 
-DIRECTAS = {"condicion_punto", "avisos_vigentes", "comparar_rutas", "tendencia_punto", "estado_puerto"}
+DIRECTAS = {"condicion_punto", "avisos_vigentes", "comparar_rutas", "tendencia_punto", "estado_puerto", "pronostico_trombas"}
 
 
 SITIO_URL = "meteoia.cl"
@@ -1121,7 +1193,8 @@ def _saludo(nombre, r, args):
     return {"condicion_punto": "Hola, esto es lo que muestran los modelos para",
             "tendencia_punto": "Hola, buena pregunta. Así viene la semana:",
             "comparar_rutas": "Hola, revisé la ruta:",
-            "estado_puerto": "Hola, revisé SITPORT:"}.get(nombre, "Hola:")
+            "estado_puerto": "Hola, revisé SITPORT:",
+            "pronostico_trombas": "Hola, revisé el pronóstico de trombas marinas."}.get(nombre, "Hola:")
 
 
 def _atento(av):
@@ -1171,7 +1244,7 @@ def _recomendaciones(nombre, r, pos):
     return out
 
 
-CORTAS = {"condicion_punto", "avisos_vigentes"}   # respuesta mínima: viento y mar, recomendación y una línea de fuente
+CORTAS = {"condicion_punto", "avisos_vigentes", "pronostico_trombas"}   # respuesta mínima: viento y mar, recomendación y una línea de fuente
 
 
 def _respuesta_directa(resultados, args_por_tool=None):
@@ -1202,7 +1275,7 @@ def _respuesta_directa(resultados, args_por_tool=None):
         if not corta and CIERRES.get(n) and CIERRES[n] not in cierres:
             cierres.append(CIERRES[n])
         if corta:
-            f = "Open-Meteo (ECMWF)" if n == "condicion_punto" else "avisos de la Armada (DIRECTEMAR)"
+            f = {"condicion_punto": "Open-Meteo (ECMWF)", "pronostico_trombas": "trombasmarinas.cl (31 escenarios del GFS)"}.get(n, "avisos de la Armada (DIRECTEMAR)")
             hora = (r.get("consultado") or "")[-5:] or (r.get("actualizado") or "")[-5:]
             f += f", {hora}" if hora else ""
         else:

@@ -6,7 +6,10 @@
 // La consulta va como text/plain para evitar la petición previa (OPTIONS). El límite de consultas por persona lo aplica el
 // servidor (5 por minuto, 40 por día). Si el Mac está apagado, MIA lo dice y el resto de la portada sigue igual.
 (function () {
+  if (document.getElementById('mia')) return;   // una sola MIA por página
   const MIA_URL = 'https://asistente.meteoia.cl';
+  // Base de las imágenes y enlaces: vacía en meteoia.cl; https://meteoia.cl/ cuando MIA se carga en otro sitio (app/mia_embed.js).
+  const BASE = window.MIA_BASE || '';
   const EN = window.METEOIA_LANG === 'en';
   const T = EN ? {
     hola: 'Hi! I\'m MIA, the MeteoIA assistant.\nWhat are we planning today?', abrir: 'Talk to MIA, the MeteoIA assistant', cerrar: 'Close',
@@ -43,12 +46,12 @@
     <div class="mia-vuela">
       <div class="mia-globo" hidden><span>${esc(T.hola)}</span><button type="button" class="mia-gx" aria-label="${esc(T.cerrar)}">✕</button></div>
       <button type="button" class="mia-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="miaPanel" title="${esc(T.abrir)}">
-        <picture><source srcset="app/mia.png" media="(prefers-reduced-motion: reduce)"><img src="app/mia.webp" alt="${esc(T.abrir)}" width="125" height="160" decoding="async" draggable="false"></picture>
+        <picture><source srcset="${BASE}app/mia.png" media="(prefers-reduced-motion: reduce)"><img src="${BASE}app/mia.webp" alt="${esc(T.abrir)}" width="125" height="160" decoding="async" draggable="false"></picture>
       </button>
     </div>
     <section class="mia-panel" id="miaPanel" role="dialog" aria-modal="false" aria-labelledby="miaTit" hidden>
       <header class="mia-cab">
-        <img src="app/mia_avatar.png" alt="" width="40" height="40">
+        <img src="${BASE}app/mia_avatar.png" alt="" width="40" height="40">
         <div><b id="miaTit">MIA</b><small>${esc(T.sub)}</small></div>
         <span class="mia-est" aria-live="polite"><i></i><em>${esc(T.con)}</em></span>
         <button type="button" class="mia-x" aria-label="${esc(T.cerrar)}" title="${esc(T.cerrar)} (Esc)">✕</button>
@@ -172,7 +175,7 @@
       html += `<div style="font-size:11.5px;color:#8fa7bf;margin:2px 0 6px">${EN ? 'Marine forecast' : 'Pronóstico marítimo'} · ${esc(etiqueta)}</div>` +
         (ps.length ? ps.map(q => `<div style="margin:3px 0"><span style="color:#8fa7bf">${esc(q.horario || '')}</span><br>${EN ? 'Wind' : 'Viento'} ${esc(vc(q))} · ${EN ? 'Sea' : 'Mar'} ${esc(mc(q))}</div>`).join('')
                    : `<div>${EN ? 'No forecast for that day.' : 'Sin pronóstico para ese día.'}</div>`) +
-        `<div style="margin-top:6px"><a href="pronosticos.html?lugar=${encodeURIComponent(it.codigo)}">${EN ? 'Full forecast →' : 'Ver pronóstico completo →'}</a></div>`;
+        `<div style="margin-top:6px"><a href="${BASE}pronosticos.html?lugar=${encodeURIComponent(it.codigo)}">${EN ? 'Full forecast →' : 'Ver pronóstico completo →'}</a></div>`;
       try {                                            // la tarjeta «Pronóstico marítimo» también pasa a esa bahía
         TAB = 'bahia'; LUGAR.bahia = it.codigo; pintarPron(); destello(document.getElementById('pronostico'));
       } catch (e) {}
@@ -232,6 +235,7 @@
       ocupado = false; enviarBtn.disabled = false; raiz.classList.remove('pensando');
     }
   }
+  window.MIA = { abrir, cerrar };   // otras partes de la página pueden abrir el chat (botón MIA de la página Desarrollo)
   form.onsubmit = e => { e.preventDefault(); enviar(q.value); };
   q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(q.value); } });
   ej.querySelectorAll('button').forEach(b => { b.onclick = () => enviar(b.textContent); });
