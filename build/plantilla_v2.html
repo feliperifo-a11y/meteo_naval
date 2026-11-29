@@ -592,18 +592,31 @@ function pintarAlertas() {
           .bindTooltip(`${escH(a.tipo)} · ${escH(z.nombre)} · ${e === 'V' ? 'vigente' : 'próximo'}`, { sticky: true }).addTo(g);
         configurarAvisoInteractivo(lyr, a, z, escH, fmtDM, ahora);
       } return g; } }); });
+  // Avisos que el lector no pudo interpretar: PDF escaneado o formato no reconocido. Se listan
+  // igual, con enlace al documento, porque ocultarlos deja al usuario sin saber que existen. Sin
+  // zonas no hay geometría ni vigencia, así que no van al mapa y se muestran durante 48 horas.
+  for (const a of AVISOS) {
+    if ((a.zonas || []).length || !a.revisar || !a.url) continue;
+    const m = String(a.publicado || '').match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})/);
+    const pub = m ? new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]) : new Date(a.publicado);
+    if (isNaN(+pub) || ahora - pub > 48 * 3600e3 || pub - ahora > 3600e3) continue;
+    out.push({ k: 'r:' + (a.codigo || a.url), n: 'am', ico: ICO.alerta('#f2c230'),
+      t: a.tipo || 'Aviso meteorológico', bd: 'Ver documento', html: true, sinMapa: true, url: a.url,
+      d: `${a.sector || ''}<br>Emitido ${fmtDM(pub)} · no se pudo interpretar automáticamente`,
+      capa: () => L.featureGroup() });
+  }
   capaAv.clearLayers(); CAPA_AL = {};
   for (const a of out) { const g = a.capa(); CAPA_AL[a.k] = g; if (!OCULTAS.has(a.k)) g.addTo(capaAv); }
   const el = document.getElementById('listaAlertas');
   el.innerHTML = out.length ? out.map(a => { const on = !OCULTAS.has(a.k);
-    return `<div class="alerta ${a.n}${on ? '' : ' oculta'}" data-k="${escH(a.k)}" title="Clic para ubicarla en el mapa">${a.ico}<div><b>${escH(a.t)}</b><div class="tx">${a.html ? a.d.split('<br>').map(escH).join('<br>') : escH(a.d)}</div></div><div class="der"><span class="bd ${a.n}">${escH(a.bd)}</span><button type="button" class="ojo${on ? '' : ' off'}" title="Mostrar u ocultar en el mapa">${OJO(on)}</button></div></div>`; }).join('')
+    return `<div class="alerta ${a.n}${on ? '' : ' oculta'}" data-k="${escH(a.k)}" title="${a.sinMapa ? 'Abrir el documento del aviso' : 'Clic para ubicarla en el mapa'}">${a.ico}<div><b>${escH(a.t)}</b><div class="tx">${a.html ? a.d.split('<br>').map(escH).join('<br>') : escH(a.d)}</div></div><div class="der">${a.sinMapa ? `<a class="bd am" href="${escH(a.url)}" target="_blank" rel="noopener">${escH(a.bd)}</a>` : `<span class="bd ${a.n}">${escH(a.bd)}</span><button type="button" class="ojo${on ? '' : ' off'}" title="Mostrar u ocultar en el mapa">${OJO(on)}</button>`}</div></div>`; }).join('')
     : `<div class="vacioTxt">Sin avisos vigentes ni alertas por viento u oleaje (≥ 3 m) en este momento. Umbrales de viento del PD OPE-07: ${TXT_UMBRAL_VIENTO}.</div>`;
   const btn = document.getElementById('btnTodasAl'); btn.style.display = out.length ? '' : 'none';
   const ninguna = out.every(a => OCULTAS.has(a.k)); btn.textContent = ninguna ? 'Mostrar todas en el mapa' : 'Ocultar todas del mapa';
   btn.onclick = () => { if (ninguna) out.forEach(a => OCULTAS.delete(a.k)); else out.forEach(a => OCULTAS.add(a.k)); guardarOcultas(); pintarAlertas(); };
   el.querySelectorAll('.alerta').forEach(d => {
     const k = d.dataset.k;
-    d.querySelector('.ojo').onclick = ev => { ev.stopPropagation(); OCULTAS.has(k) ? OCULTAS.delete(k) : OCULTAS.add(k); guardarOcultas(); pintarAlertas(); };
+    const ojo = d.querySelector('.ojo'); if (ojo) ojo.onclick = ev => { ev.stopPropagation(); OCULTAS.has(k) ? OCULTAS.delete(k) : OCULTAS.add(k); guardarOcultas(); pintarAlertas(); };
     d.onclick = () => { const g = CAPA_AL[k]; if (!g) return;
       if (OCULTAS.has(k)) { OCULTAS.delete(k); guardarOcultas(); pintarAlertas(); }
       if (!map.hasLayer(capaAv)) { capaAv.addTo(map); const ch = document.querySelector(`#capasPop input[data-i="${CAPAS.findIndex(c => c[1] === capaAv)}"]`); if (ch) ch.checked = true; }
