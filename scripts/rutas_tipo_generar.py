@@ -73,7 +73,7 @@ APAC = {
               'nota': 'Canal Gray: eslora máxima 230 m y calado 12,0 m, con luz diurna. Paso Summer: calado 7,35 m o UKA 0,75 m. Ambos al N.'},
  'shoal':    {'sentido': 'S'},
  'kirke':    {'sentido': 'E', 'luz': True, 'estoa': True,
-              'nota': 'Angostura Kirke (carta 10641): eslora 150 m, calado 6,3 m y manga 23,0 m. Angostura White (carta 10631): eslora 140 m y calado 7,0 m. Ambas al E, en estoa o corriente débil y con luz diurna hasta el crepúsculo civil. Las naves de más de 120 m de eslora deben contar con una embarcación menor de asistencia para la observación de la corriente.'},
+              'nota': 'Angostura Kirke (carta 10641): eslora 150 m, calado 6,3 m y manga 23,0 m. Angostura White (carta 10631): eslora 140 m y calado 7,0 m. Ambas al E, en estoa o corriente débil y con luz diurna hasta el crepúsculo civil. Las naves de más de 120 m de eslora deben contar con una embarcación menor de asistencia para la observación de la corriente. En la tabla de DIRECTEMAR estas dos angosturas no llevan sentido de tránsito, sino preferencia de paso a las naves de más de 100 m de eslora.'},
  'obrien':   {'sentido': 'W'},
  'timbales': {'sentido': 'E'},
  'mackinlay': {'sentido': 'E'},

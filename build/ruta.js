@@ -347,7 +347,7 @@ function crearRuta(L, map, ctx) {
     { n: 'Paso Galvarino', carta: '8520', eslora: 100, calado: 6, sentido: 'N' },
     { n: 'Canal Ninualac', carta: '8160', sentido: 'E', obs: 'Informar ETA a roca Engaño.' },
     { n: 'Canal Darwin', carta: '8630', sentido: 'E', obs: 'Informar ETA a la baliza luminosa de isla Quemada.' },
-    { n: 'Río Témpanos', carta: '8670', calado: 4 },
+    { n: 'Río Témpanos', carta: '8670', calado: 4, soloApac: true },
     { n: 'Canal Picton', carta: '9921', calado: 6, uka: 1, sentido: 'S', obs: 'Informar ETA a punta Peligrosa.' },
     { n: 'Canalizo W de isla Bonduca', carta: '10500', sentido: 'S', obs: 'Informar ETA a isla Bonduca.' },
     { n: 'Canal Fitz Roy', carta: '11730', eslora: 80, calado: 6.5, uka: 1, sentido: 'S',
@@ -356,10 +356,10 @@ function crearRuta(L, map, ctx) {
     { n: 'Canal Gabriel', carta: '12410', sentido: 'NW', obs: 'Informar ETA a punta Schirmer.' },
     { n: 'Canal Ocasión', carta: '12711', eslora: 80, sentido: 'E', obs: 'Informar ETA a cabo Negro y a roca Pájaros.' },
     { n: 'Paso Aguirre', carta: '12711', eslora: 120, sentido: 'W', obs: 'Autorizado solo a naves nacionales. Informar ETA a cabo Atracadero.' },
-    { n: 'Fiordo Pía', carta: '13113', calado: 4, obs: 'Calado recomendado, por la profundidad y el ancho de la entrada.' },
+    { n: 'Fiordo Pía', carta: '13113', calado: 4, soloApac: true, obs: 'Calado recomendado, por la profundidad y el ancho de la entrada.' },
     { n: 'Paso Mc Intyre', carta: '12810', sentido: 'E', obs: 'Informar ETA a la isla del Diablo.' },
   ];
-  const APAC_LEYENDA = 'Restricciones del Anexo "A" del documento de pilotaje por los canales, fiordos y estrecho de Magallanes de la APAC (marzo de 2024), que el propio anexo refiere a los Derroteros de la Costa de Chile, volúmenes 3002, 3003, 3004 y 3005. El sentido de tránsito no es una recomendación gremial: la Resolución D.G.T.M. y M.M. Exenta N° 12600/384 Vrs., del Boletín N° 12 de diciembre de 2021, da la preferencia de paso a las naves de más de 100 m de eslora y, entre dos de más de 100 m, a la que navega en el sentido establecido en el Derrotero. Estos pasos no están situados en nuestra base, así que no se comparan con la ruta ni se marcan en el mapa. Verificar en la carta y con el práctico.';
+  const APAC_LEYENDA = 'Restricciones del Anexo "A" del documento de pilotaje por los canales, fiordos y estrecho de Magallanes de la APAC (marzo de 2024), que el propio anexo refiere a los Derroteros de la Costa de Chile, volúmenes 3002, 3003, 3004 y 3005. El sentido de tránsito no es una recomendación gremial: la Resolución D.G.T.M. y M.M. Exenta N° 12600/384 Vrs., del Boletín N° 12 de diciembre de 2021, da la preferencia de paso a las naves de más de 100 m de eslora y, entre dos de más de 100 m, a la que navega en el sentido establecido en el Derrotero. Salvo donde se indique, cada paso fue contrastado contra la tabla de informaciones operacionales que publica DIRECTEMAR, con igual carta, límites y sentido. Estos pasos no están situados en nuestra base, así que no se comparan con la ruta ni se marcan en el mapa. Verificar en la carta y con el práctico.';
   function apacLim(x) {
     const p = [];
     if (x.eslora) p.push('eslora máxima ' + nf(x.eslora, 0) + ' m');
@@ -367,7 +367,8 @@ function crearRuta(L, map, ctx) {
     if (x.aereo) p.push('calado aéreo máximo ' + nf(x.aereo, 1) + ' m');
     if (x.sentido) p.push('sentido normal de tránsito ' + SENTIDO_TXT[x.sentido]);
     const t = p.length ? p.join('; ') + '.' : 'El anexo no indica límites de dimensiones.';
-    return x.obs ? t + ' ' + x.obs : t;
+    const o = x.obs ? t + ' ' + x.obs : t;
+    return x.soloApac ? o + ' Solo figura en el anexo de la APAC: no aparece en la tabla de informaciones operacionales de DIRECTEMAR.' : o;
   }
   // Compara las dimensiones del buque con los límites de la carta, sin afirmar que el paso esté en la ruta
   function apacExcede(x) {
