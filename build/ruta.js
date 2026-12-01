@@ -78,7 +78,7 @@ function crearRuta(L, map, ctx) {
   if (!opc.inf || typeof opc.inf !== 'object') opc.inf = {};
   if (opc.infAbr === false) opc.inf.abrigos = false; if (opc.infClima === false) opc.inf.clima = false; delete opc.infAbr; delete opc.infClima;
   // Secciones del informe que el usuario puede incluir o quitar (clave, rótulo, comienzo del título de la sección)
-  const INF_SECC = [['alternativas', 'Alternativas de ruta', 'Alternativas de ruta'], ['zarpe', 'Mejor hora de zarpe', 'Mejor hora de zarpe'], ['pasos', 'Canales y pasos con restricción', 'Canales, pasos'], ['nonav', 'Pasos no navegables', 'Pasos no navegables'], ['recalada', 'Recalada (Derrotero)', 'Recalada ·'], ['apac', 'Otros pasos APAC (no oficial)', 'Otros pasos recomendados'],
+  const INF_SECC = [['alternativas', 'Alternativas de ruta', 'Alternativas de ruta'], ['zarpe', 'Mejor hora de zarpe', 'Mejor hora de zarpe'], ['pasos', 'Canales y pasos con restricción', 'Canales, pasos'], ['nonav', 'Pasos no navegables', 'Pasos no navegables'], ['recalada', 'Recalada (Derrotero)', 'Recalada ·'], ['apac', 'Otros pasos APAC (sin posición)', 'Otros pasos del Anexo'],
     ['abrigos', 'Abrigos del Derrotero', 'Abrigos y fondeaderos'], ['clima', 'Clima regional (Derrotero)', 'Clima regional'],
     ['condiciones', 'Condiciones a la hora de paso', 'Condiciones a la hora'], ['avisos', 'Avisos vigentes', 'Avisos vigentes'],
     ['probables', 'Avisos probables', 'Avisos probables'], ['sitport', 'Puertos (SITPORT)', 'Puertos (SITPORT)'],
@@ -339,25 +339,35 @@ function crearRuta(L, map, ctx) {
   const SENTIDO_TXT = { N: 'al norte', NE: 'al noreste', E: 'al este', SE: 'al sureste', S: 'al sur', SW: 'al suroeste', W: 'al oeste', NW: 'al noroeste' };
   // Pasos que la carta de la APAC regula y que el Derrotero no sitúa: van como referencia, sin
   // georreferenciar, porque no hay fuente trazable de su posición y no se pueden cruzar con la ruta
+  // Pasos del Anexo "A" del documento de pilotaje de la APAC (PAC J. M. Brander, marzo de 2024)
+  // que el Derrotero no sitúa con posición en nuestra base: van como referencia, sin georreferenciar,
+  // así que no se cruzan con la traza. Cada uno con su carta SHOA, como los da el anexo.
   const APAC_SIN_POS = [
-    { n: 'Canal Yal', aereo: 42 },
-    { n: 'Paso Galvarino', eslora: 100, calado: 6, sentido: 'N' },
-    { n: 'Laguna San Rafael', eslora: 150, calado: 6 },
-    { n: 'Paso Picton', calado: 6, uka: 1, sentido: 'S' },
-    { n: 'Canal Fitzroy', eslora: 80, calado: 6.8, uka: 1, sentido: 'S' },
-    { n: 'Canal Bonduca', sentido: 'S' },
-    { n: 'Canal Gabriel', sentido: 'NW' },
-    { n: 'Canal Ocasión', eslora: 80, sentido: 'E' },
-    { n: 'Paso Mc Intyre', sentido: 'E' },
+    { n: 'Canal Yal', carta: '7370', aereo: 42, sentido: 'S' },
+    { n: 'Paso Galvarino', carta: '8520', eslora: 100, calado: 6, sentido: 'N' },
+    { n: 'Canal Ninualac', carta: '8160', sentido: 'E', obs: 'Informar ETA a roca Engaño.' },
+    { n: 'Canal Darwin', carta: '8630', sentido: 'E', obs: 'Informar ETA a la baliza luminosa de isla Quemada.' },
+    { n: 'Río Témpanos', carta: '8670', calado: 4 },
+    { n: 'Canal Picton', carta: '9921', calado: 6, uka: 1, sentido: 'S', obs: 'Informar ETA a punta Peligrosa.' },
+    { n: 'Canalizo W de isla Bonduca', carta: '10500', sentido: 'S', obs: 'Informar ETA a isla Bonduca.' },
+    { n: 'Canal Fitz Roy', carta: '11730', eslora: 80, calado: 6.5, uka: 1, sentido: 'S',
+      obs: 'Luz diurna y estoa o corriente débil. Viento máximo 25 kt y visibilidad mínima de 1 milla.' },
+    { n: 'Paso Tortuoso', carta: '11230', obs: 'Dar preferencia de paso a las supernaves tipo VLCC o de más de 200 m de eslora. Informar ETA a punta Crosstide.' },
+    { n: 'Canal Gabriel', carta: '12410', sentido: 'NW', obs: 'Informar ETA a punta Schirmer.' },
+    { n: 'Canal Ocasión', carta: '12711', eslora: 80, sentido: 'E', obs: 'Informar ETA a cabo Negro y a roca Pájaros.' },
+    { n: 'Paso Aguirre', carta: '12711', eslora: 120, sentido: 'W', obs: 'Autorizado solo a naves nacionales. Informar ETA a cabo Atracadero.' },
+    { n: 'Fiordo Pía', carta: '13113', calado: 4, obs: 'Calado recomendado, por la profundidad y el ancho de la entrada.' },
+    { n: 'Paso Mc Intyre', carta: '12810', sentido: 'E', obs: 'Informar ETA a la isla del Diablo.' },
   ];
-  const APAC_LEYENDA = 'Pasos que regula la Carta de Rutas Normales de Navegación de la APAC (marzo de 2024) y que el Derrotero de la Costa de Chile no describe con posición. Se reproducen porque son la recomendación de los prácticos de canales: la información no es oficial y no aparece en los derroteros. Al no tener posición, estos pasos no se comparan con la ruta ni se marcan en el mapa. Verificar en la carta y con el práctico.';
+  const APAC_LEYENDA = 'Restricciones del Anexo "A" del documento de pilotaje por los canales, fiordos y estrecho de Magallanes de la APAC (marzo de 2024), que el propio anexo refiere a los Derroteros de la Costa de Chile, volúmenes 3002, 3003, 3004 y 3005. El sentido de tránsito no es una recomendación gremial: la Resolución D.G.T.M. y M.M. Exenta N° 12600/384 Vrs., del Boletín N° 12 de diciembre de 2021, da la preferencia de paso a las naves de más de 100 m de eslora y, entre dos de más de 100 m, a la que navega en el sentido establecido en el Derrotero. Estos pasos no están situados en nuestra base, así que no se comparan con la ruta ni se marcan en el mapa. Verificar en la carta y con el práctico.';
   function apacLim(x) {
     const p = [];
     if (x.eslora) p.push('eslora máxima ' + nf(x.eslora, 0) + ' m');
     if (x.calado) p.push('calado máximo ' + nf(x.calado, 1) + ' m' + (x.uka ? ' o UKA ' + nf(x.uka, 1) + ' m' : ''));
     if (x.aereo) p.push('calado aéreo máximo ' + nf(x.aereo, 1) + ' m');
     if (x.sentido) p.push('sentido normal de tránsito ' + SENTIDO_TXT[x.sentido]);
-    return p.length ? p.join('; ') + '.' : 'La carta no indica límites de dimensiones.';
+    const t = p.length ? p.join('; ') + '.' : 'El anexo no indica límites de dimensiones.';
+    return x.obs ? t + ' ' + x.obs : t;
   }
   // Compara las dimensiones del buque con los límites de la carta, sin afirmar que el paso esté en la ruta
   function apacExcede(x) {
@@ -846,10 +856,10 @@ function crearRuta(L, map, ctx) {
       `<p><b>${escH(x.q.n)}</b> · carta ${escH(x.q.carta)} · milla ${nf(x.mn, 0)} · paso estimado <b>${hf(x.eta)}</b> ${x.q.luz ? `<span class="sar-pill" style="background:${x.dia ? '#2e9d57' : '#d32f2f'}">${x.dia ? 'de día' : 'de noche'}</span>` : ''}` +
       `${x.prob.length ? `<br><span class="sar-error">Atención: ${escH(x.prob.join('; '))}.</span>` : ''}${x.ruta ? `<br><b>Con este buque: ${escH(x.ruta)}.</b>` : ''}<br><small>${escH(x.q.nota)} (${escH(x.q.ref)})</small>` +
       `${x.apac ? `<br><small><b>APAC:</b> ${x.apac.sentido ? `sentido normal ${escH(SENTIDO_TXT[x.apac.sentido])}${x.rv != null ? ` · la ruta lo cruza al rumbo ${Math.round(x.rv)}°` : ''}. ` : ''}${escH(x.apac.nota || '')} (${escH(x.apac.ref)})</small>` : ''}</p>`).join('') +
-      `<p class="sar-nota">${eslora || calado ? '' : 'Ingresa la eslora, el calado y el calado aéreo del buque para compararlos con los máximos. '}Restricciones de la tabla "Información operacional y restricciones en canales, pasos y angosturas" del Derrotero de la Costa de Chile. El sentido normal de tránsito y los límites de calado aéreo provienen de la Carta de Rutas Normales de Navegación de la APAC; entre el canal Chacao y las islas Diego Ramírez el pilotaje es obligatorio. La navegación por canales exige práctico o capitán habilitado según la reglamentación vigente. Estoas y corrientes: no se calculan aquí.</p></div>`;
+      `<p class="sar-nota">${eslora || calado ? '' : 'Ingresa la eslora, el calado y el calado aéreo del buque para compararlos con los máximos. '}Restricciones de la tabla "Información operacional y restricciones en canales, pasos y angosturas" del Derrotero de la Costa de Chile. El sentido normal de tránsito y los límites de calado aéreo provienen del Anexo "A" del documento de pilotaje de la APAC (marzo de 2024), que los refiere a los Derroteros 3002 a 3005. La Resolución D.G.T.M. y M.M. Exenta N° 12600/384 Vrs. (Boletín N° 12, diciembre de 2021) da la preferencia de paso a las naves de más de 100 m de eslora y, entre dos de más de 100 m, a la que navega en el sentido del Derrotero. El pilotaje es obligatorio en aguas interiores entre el canal Chacao y el cabo de Hornos. La navegación por canales exige práctico o capitán habilitado según la reglamentación vigente. Estoas y corrientes: no se calculan aquí.</p></div>`;
     // Pasos de la carta APAC que el Derrotero no sitúa: referencia, no se cruzan con la ruta
-    if (selA) h += `<div class="sar-blq"><details class="ruta-apac"><summary>Otros pasos recomendados por los prácticos (APAC) <span class="ruta-inf-n">${APAC_SIN_POS.length} pasos · información no oficial</span></summary>` +
-      APAC_SIN_POS.map(x => `<p><b>${escH(x.n)}</b><br><small>${escH(apacLim(x))}</small>${apacExcede(x) ? `<br><span class="sar-error">Este buque excede: ${escH(apacExcede(x))}.</span>` : ''}</p>`).join('') +
+    if (selA) h += `<div class="sar-blq"><details class="ruta-apac"><summary>Otros pasos recomendados por los prácticos (APAC) <span class="ruta-inf-n">${APAC_SIN_POS.length} pasos · sin posición en nuestra base</span></summary>` +
+      APAC_SIN_POS.map(x => `<p><b>${escH(x.n)}</b>${x.carta ? ` · carta ${escH(x.carta)}` : ''}<br><small>${escH(apacLim(x))}</small>${apacExcede(x) ? `<br><span class="sar-error">Este buque excede: ${escH(apacExcede(x))}.</span>` : ''}</p>`).join('') +
       `<p class="sar-nota">${escH(APAC_LEYENDA)}</p></details></div>`;
     // Pasos no navegables y recalada (Derrotero)
     if (ultimo.noNav && ultimo.noNav.length) h += `<div class="sar-blq ruta-nonav"><h3>Pasos no navegables en la ruta</h3>` + ultimo.noNav.map(x =>
@@ -986,8 +996,8 @@ function crearRuta(L, map, ctx) {
           x.apac && x.apac.sentido ? SENTIDO_TXT[x.apac.sentido] + (x.rv != null ? ` (ruta ${Math.round(x.rv)}°)` : '') : '–',
           [...x.prob, x.ruta].filter(Boolean).join('; ') || '–', x.q.nota + ' (' + x.q.ref + ')']) },
         nota: (eslora || calado || aereo ? `Buque: ${[eslora ? 'eslora ' + nf(eslora, 0) + ' m' : '', calado ? 'calado ' + nf(calado, 1) + ' m' : '', aereo ? 'calado aéreo ' + nf(aereo, 1) + ' m' : ''].filter(Boolean).join(', ')}. ` : '') + 'Sentido normal de tránsito y calado aéreo: Carta de Rutas Normales de Navegación de la APAC, marzo de 2024. Entre el canal Chacao y las islas Diego Ramírez el pilotaje es obligatorio. La navegación por canales exige práctico o capitán habilitado. Estoas y corrientes no calculadas.' });
-      sec.push({ titulo: 'Otros pasos recomendados por los prácticos (APAC)', tabla: { cab: ['Paso', 'Sentido APAC', 'Límites de la carta APAC', 'Este buque'], anchos: [1.6, 1.1, 3.4, 1.1],
-        filas: APAC_SIN_POS.map(x => [x.n, x.sentido ? SENTIDO_TXT[x.sentido] : '–', apacLim(x), apacExcede(x) ? 'excede ' + apacExcede(x) : '–']) },
+      sec.push({ titulo: 'Otros pasos del Anexo "A" de la APAC, sin posición', tabla: { cab: ['Paso', 'Carta', 'Sentido', 'Restricciones del anexo', 'Este buque'], anchos: [1.5, 0.7, 1.0, 3.1, 0.9],
+        filas: APAC_SIN_POS.map(x => [x.n, x.carta || '–', x.sentido ? SENTIDO_TXT[x.sentido] : '–', apacLim(x), apacExcede(x) ? 'excede ' + apacExcede(x) : '–']) },
         nota: APAC_LEYENDA });
     }
     if (ultimo.ventanas && ultimo.ventanas.top && ultimo.ventanas.top.length) sec.push({ titulo: 'Mejor hora de zarpe', tabla: { cab: ['Zarpe', 'Llegada', 'Alternativa', 'Rojo', 'Amarillo', 'Avisos', 'Pasos de noche', 'Viento máx.', 'Ola máx.'], anchos: [1.2, 1.2, 1.8, .5, .6, .5, .7, .7, .6],

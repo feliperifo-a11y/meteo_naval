@@ -60,7 +60,7 @@ PASOS.update({
 # Canal Chacao a Islas Diego Ramírez, edición de marzo de 2024. Zona de pilotaje obligatorio.
 # Aporta el sentido de tránsito normal de cada paso y límites que el Derrotero no expresa como cifra
 # (calado aéreo, manga, UKA). Donde ambas fuentes dan la misma cifra, coinciden.
-APAC_REF = 'Carta de Rutas Normales de Navegación, APAC, marzo de 2024'
+APAC_REF = 'Anexo A del Pilotaje por los canales, fiordos y estrecho de Magallanes, APAC, marzo de 2024'
 APAC = {
  'chacao':   {'sentido': 'E', 'aereo': 59},
  'dalcahue': {'sentido': 'S', 'calado': 4.0, 'aereo': 44.34},
@@ -73,7 +73,7 @@ APAC = {
               'nota': 'Canal Gray: eslora máxima 230 m y calado 12,0 m, con luz diurna. Paso Summer: calado 7,35 m o UKA 0,75 m. Ambos al N.'},
  'shoal':    {'sentido': 'S'},
  'kirke':    {'sentido': 'E', 'luz': True, 'estoa': True,
-              'nota': 'Angostura Kirke: eslora 150 m, calado 6,3 m y manga 23,0 m. Angostura White: eslora 140 m y calado 7,0 m. Ambas al E, con estoa y luz diurna.'},
+              'nota': 'Angostura Kirke (carta 10641): eslora 150 m, calado 6,3 m y manga 23,0 m. Angostura White (carta 10631): eslora 140 m y calado 7,0 m. Ambas al E, en estoa o corriente débil y con luz diurna hasta el crepúsculo civil. Las naves de más de 120 m de eslora deben contar con una embarcación menor de asistencia para la observación de la corriente.'},
  'obrien':   {'sentido': 'W'},
  'timbales': {'sentido': 'E'},
  'mackinlay': {'sentido': 'E'},
