@@ -806,11 +806,12 @@ function resaltarAviso(a) {
   if (ls[0].getPopup()?.options.className !== 'aviso-hover') ls[0].openPopup();
 }
 function actualizarBarraAv() {
-  const tot = document.querySelectorAll('#avList .avChk input').length, vis = document.querySelectorAll('#avList .avChk input:checked').length;
+  // Solo los avisos dibujables: los «por revisar» llevan la casilla inhabilitada y no cuentan.
+  const tot = document.querySelectorAll('#avList .avChk input:not(:disabled)').length, vis = document.querySelectorAll('#avList .avChk input:not(:disabled):checked').length;
   document.getElementById('avVisTxt').textContent = `${vis} de ${tot} en el mapa`;
 }
 function setTodosAv(ver) {
-  document.querySelectorAll('#avList .avChk input').forEach(cb => { cb.checked = ver; const n = +cb.dataset.n; if (ver) avOculto.delete(n); else avOculto.add(n); });
+  document.querySelectorAll('#avList .avChk input:not(:disabled)').forEach(cb => { cb.checked = ver; const n = +cb.dataset.n; if (ver) avOculto.delete(n); else avOculto.add(n); });
   if (ver && !map.hasLayer(LAYERS.av.lyr)) { document.getElementById('chk_av').checked = true; LAYERS.av.set(true); }
   refreshAvLayer(); actualizarBarraAv();
 }
@@ -829,14 +830,15 @@ function renderAvisos() {
     return { a, k, ini, fin, areas: AREA_ORD.filter(id => a.zonas.some(z => z.areas.includes(id))) };
   }).filter(r => showExp || r.k !== 'X');
   const lbl = { V: 'Vigente', P: 'Próximo', X: 'Expirado', R: 'Por revisar' };
-  const nV = rows.filter(r => r.k === 'V').length, nP = rows.filter(r => r.k === 'P').length;
-  document.getElementById('avCount').textContent = `${nV} vigente${nV === 1 ? '' : 's'} · ${nP} próximo${nP === 1 ? '' : 's'}`;
-  box.innerHTML = rows.length ? rows.map(r => `<div class="av" data-n="${r.a.num}" title="Clic para ver la extensión del aviso en el mapa"><div class="avT"><b><label class="avChk" title="Mostrar u ocultar este aviso en el mapa"><input type="checkbox" data-n="${r.a.num}"${avOculto.has(r.a.num) ? '' : ' checked'}${r.k === 'R' ? ' disabled' : ''}></label><span class="avN" style="background:${AV_COL[r.k]}">${r.a.num}</span>${escH(r.a.tipo)}</b><span class="pill ${r.k}">${lbl[r.k]}</span></div>` +
+  const nV = rows.filter(r => r.k === 'V').length, nP = rows.filter(r => r.k === 'P').length, nR = rows.filter(r => r.k === 'R').length;
+  // Los avisos «por revisar» no traen sector legible, así que no se dibujan: se cuentan aparte para no prometer algo que no está en el mapa.
+  document.getElementById('avCount').textContent = `${nV} vigente${nV === 1 ? '' : 's'} · ${nP} próximo${nP === 1 ? '' : 's'}${nR ? ` · ${nR} por revisar` : ''}`;
+  box.innerHTML = rows.length ? rows.map(r => `<div class="av" data-n="${r.a.num}" title="Clic para ver la extensión del aviso en el mapa"><div class="avT"><b><label class="avChk" title="${r.k === 'R' ? 'Sin sector legible: este aviso no se puede dibujar en el mapa' : 'Mostrar u ocultar este aviso en el mapa'}"><input type="checkbox" data-n="${r.a.num}"${r.k === 'R' ? ' disabled' : (avOculto.has(r.a.num) ? '' : ' checked')}></label><span class="avN" style="background:${AV_COL[r.k]}">${r.a.num}</span>${escH(r.a.tipo)}</b><span class="pill ${r.k}">${lbl[r.k]}</span></div>` +
     `<div class="avM">${escH(r.a.sector)}</div>` +
     (r.k === 'R' ? `<div class="avD" style="color:var(--warn)">${escH(r.a.motivo || 'No se pudo leer automáticamente.')} Consulte el documento original.</div>` :
     `<div class="avD">${r.k === 'P' ? 'Inicia' : 'Desde'} ${fmtLocal(r.ini)} · hasta ${fmtLocal(r.fin)}${r.k === 'V' ? ` <span style="color:var(--muted)">(${edad(r.fin - ahora)} restantes)</span>` : ''}</div>`) +
     (r.a.resumen ? `<div class="avD" style="color:var(--muted)">${escH(r.a.resumen)}</div>` : '') +
-    `<div class="avA"><span style="font-size:11px;color:var(--muted)">Subáreas:</span>${r.areas.map(id => `<span class="tag" data-area="${escH(id)}" title="${escH(nombreArea(id))}">${escH(corto(id))}</span>`).join('')}</div>` +
+    (r.areas.length ? `<div class="avA"><span style="font-size:11px;color:var(--muted)">Subáreas:</span>${r.areas.map(id => `<span class="tag" data-area="${escH(id)}" title="${escH(nombreArea(id))}">${escH(corto(id))}</span>`).join('')}</div>` : '') +
     `<div class="avL">${escH(r.a.codigo)} · <a href="${escH(r.a.url)}" target="_blank" rel="noopener">documento ↗</a></div></div>`).join('')
     : `<div class="av" style="color:var(--muted)">${AVISOS_META.actualizado ? 'No hay avisos vigentes ni próximos.' : 'Cargando avisos…'}</div>`;
   box.querySelectorAll('.av[data-n]').forEach(d => d.addEventListener('click', ev => {
