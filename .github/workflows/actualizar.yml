@@ -12,10 +12,12 @@ on:
         default: false
   push:
     branches: [main]
-    # data/estaciones.json NO está en esta lista a propósito: el equipo local lo envía cada 20 minutos y, al
-    # dispararse por cada envío, la publicación pasaba a depender de que ese equipo estuviera encendido, y las
-    # ejecuciones programadas quedaban desplazadas por el grupo de concurrencia. La cadencia la da el cron.
-    paths: ["build/**", "app/**", "media/**", "sw.js", "sw-app.js", "favicon.ico", "ia.html", "pronosticos.html", "hielos.html", "nuevo.html", "dashboard.html", "carta.html", "rutas.html", "casosar.html", "data/avisos_manual.json", "data/estaciones_extra.json", "data/wrf_ia.json", "data/traducciones_en.json", "data/geo/**", "scripts/**"]
+    # data/estaciones.json tiene que seguir en esta lista. El cron de arriba casi no entra: GitHub descarta la
+    # mayoría de las ejecuciones programadas en repositorios con mucho uso de Actions, y desde octubre viene
+    # entrando entre 2 y 5 veces al día en vez de 72. Lo que sostiene la cadencia de 20 minutos son los envíos
+    # del equipo local, que disparan por esta ruta. La contrapartida es que la publicación depende de ese
+    # equipo, y por eso existe .github/workflows/vigilancia.yml, que avisa si el ciclo deja de publicar.
+    paths: ["build/**", "app/**", "media/**", "sw.js", "sw-app.js", "favicon.ico", "ia.html", "pronosticos.html", "hielos.html", "nuevo.html", "dashboard.html", "carta.html", "rutas.html", "casosar.html", "data/avisos_manual.json", "data/estaciones.json", "data/estaciones_extra.json", "data/wrf_ia.json", "data/traducciones_en.json", "data/geo/**", "scripts/**"]
 
 permissions:
   contents: write
