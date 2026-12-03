@@ -10,8 +10,19 @@ Revisa:
   · estaciones.json    la hora del último envío de observaciones y su antigüedad
   · wrf_ia.json        la hora del último pronóstico redactado, con el mismo criterio que la portada
 
-Uso:  python scripts/vigilancia.py            (revisa y termina 1 si algo crítico falla)
-      python scripts/vigilancia.py --local    (lee data/ en vez del sitio publicado, para probar)
+Se ejecuta en dos lugares, porque ninguno basta solo:
+
+  · .github/workflows/vigilancia.yml, cada 30 min, contra el sitio publicado. Es el único que puede
+    detectar que el ciclo entero se detuvo. GitHub descarta buena parte de las ejecuciones programadas
+    en este repositorio, así que entra pocas veces al día: sirve para no pasar días sin enterarse, no
+    para enterarse en minutos.
+  · al final de cada publicación, con --en-ciclo, sobre los archivos recién construidos. Ese sí corre
+    unas 80 veces al día y es el que detecta a tiempo un producto que se quedó viejo, como los
+    pronósticos redactados. No puede detectar que el ciclo se detuvo, porque si se detuvo no corre.
+
+Uso:  python scripts/vigilancia.py             (revisa el sitio publicado; termina 1 si algo crítico falla)
+      python scripts/vigilancia.py --local     (lee data/ en vez del sitio publicado, para probar)
+      python scripts/vigilancia.py --en-ciclo  (implica --local y omite la edad del ciclo)
 """
 from __future__ import annotations
 
@@ -83,7 +94,8 @@ def edad_min(iso: str | None) -> float | None:
 
 
 def main() -> int:
-    local = "--local" in sys.argv
+    en_ciclo = "--en-ciclo" in sys.argv
+    local = en_ciclo or "--local" in sys.argv
     criticos: list[str] = []
     avisos: list[str] = []
     lineas: list[str] = []
@@ -101,11 +113,13 @@ def main() -> int:
             (criticos if critico else avisos).append(f"{etiqueta} con {h} de antigüedad")
 
     # --- el ciclo ---
+    # Dentro del propio ciclo esta comprobación no dice nada: el ciclo acaba de correr. Se omite.
     estado, err = leer("estado.json", local)
     if err:
-        criticos.append(f"no se pudo leer estado.json ({err})")
+        (avisos if en_ciclo else criticos).append(f"no se pudo leer estado.json ({err})")
     else:
-        revisar_edad("última ejecución del ciclo", estado.get("ejecucion"), LIM_CICLO)
+        if not en_ciclo:
+            revisar_edad("última ejecución del ciclo", estado.get("ejecucion"), LIM_CICLO)
         if not estado.get("estaciones_ok", True):
             avisos.append("la recolección de estaciones se marcó como fallida en la última ejecución")
         if not estado.get("avisos_ok", True):

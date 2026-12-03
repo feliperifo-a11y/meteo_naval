@@ -347,6 +347,14 @@ jobs:
         if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
+      - name: Vigilancia de los productos
+        # Va al final, después de publicar, y no detiene nada: solo deja la anotación en el resumen de la
+        # ejecución. El correo de alerta lo manda vigilancia.yml, que es el único que puede detectar que el
+        # ciclo se detuvo. Si este paso fallara la ejecución, con unas 80 publicaciones diarias el aviso se
+        # convertiría en 80 correos al día y dejaría de leerse.
+        continue-on-error: true
+        run: python scripts/vigilancia.py --en-ciclo
+
       - name: Latido semanal
         if: github.event.schedule == '17 12 * * 1'
         run: |
