@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import subprocess
 import sys
 import time
 import urllib.error
@@ -43,10 +44,28 @@ def leer(nombre: str, local: bool):
         return json.loads(p.read_text(encoding="utf-8")), None
     # El parámetro de tiempo evita que una copia en caché se lea como si fuera la publicación actual
     url = f"{BASE}/data/{nombre}?v={int(time.time())}"
+    # El sitio pasa por Cloudflare, que rechaza el agente por omisión de urllib con un 403. Se identifica
+    # la petición y, si aun así la rechaza, se repite con curl, que es lo que usa el flujo de publicación.
+    pet = urllib.request.Request(url, headers={
+        "User-Agent": "MeteoIA-vigilancia/1.0 (+https://meteoia.cl)",
+        "Cache-Control": "no-cache",
+        "Accept": "application/json",
+    })
     try:
-        with urllib.request.urlopen(url, timeout=30) as r:
+        with urllib.request.urlopen(pet, timeout=30) as r:
             return json.loads(r.read().decode("utf-8")), None
+    except urllib.error.HTTPError as e:
+        if e.code not in (403, 429):
+            return None, f"HTTP {e.code}"
     except (urllib.error.URLError, json.JSONDecodeError, TimeoutError) as e:
+        return None, f"{type(e).__name__}: {e}"
+    try:
+        salida = subprocess.run(["curl", "-fsSL", "-H", "Cache-Control: no-cache", url],
+                                capture_output=True, timeout=40)
+        if salida.returncode != 0:
+            return None, f"curl terminó con {salida.returncode}"
+        return json.loads(salida.stdout.decode("utf-8")), None
+    except (OSError, json.JSONDecodeError, subprocess.TimeoutExpired) as e:
         return None, f"{type(e).__name__}: {e}"
 
 
