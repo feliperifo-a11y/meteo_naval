@@ -39,7 +39,7 @@ ORIGENES = {"https://meteoia.cl", "https://www.meteoia.cl", "https://feliperifo-
             "https://trombasmarinas.cl", "https://www.trombasmarinas.cl"}
 HORIZONTE_DIAS = 5          # el sitio publica viento y oleaje de 0 a 120 h
 MAX_RONDAS = 4              # llamadas a herramientas por pregunta
-VERSION = "2.6"
+VERSION = "2.7"
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 
 
@@ -1519,6 +1519,120 @@ def cupo(ip):
     return None
 
 
+# ------------------------------------------------------------------ WhatsApp (plataforma oficial de Meta, Cloud API)
+# Meta envía cada mensaje a https://asistente.meteoia.cl/whatsapp (webhook); MIA responde con la API de Meta.
+# Credenciales en whatsapp.json, junto a este programa (lo crea configurar_whatsapp.sh; nunca van al repositorio):
+#   {"token": "...", "phone_number_id": "...", "app_secret": "...", "verify_token": "..."}
+import hashlib, hmac
+WA_ARCHIVO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "whatsapp.json")
+WA_VERSION = os.environ.get("MN_WA_VERSION", "v24.0")
+WA_LIM_DIA = int(os.environ.get("MN_WA_LIMITE_DIA", "30"))   # respuestas por número y día (Meta cobra sobre 1000 al mes)
+_wa_vistos, _wa_hist, _wa_lock = {}, {}, threading.Lock()
+
+
+def wa_config():
+    try:
+        with open(WA_ARCHIVO, encoding="utf-8") as f:
+            c = json.load(f)
+        return c if all(c.get(k) for k in ("token", "phone_number_id", "app_secret", "verify_token")) else None
+    except Exception:
+        return None
+
+
+def wa_firma_ok(cuerpo, firma, secreto):
+    esperada = "sha256=" + hmac.new(secreto.encode(), cuerpo, hashlib.sha256).hexdigest()
+    return bool(firma) and hmac.compare_digest(esperada, firma)
+
+
+def wa_api(cfg, datos):
+    req = urllib.request.Request(f"https://graph.facebook.com/{WA_VERSION}/{cfg['phone_number_id']}/messages",
+                                 data=json.dumps(datos).encode(), method="POST",
+                                 headers={"Authorization": "Bearer " + cfg["token"], "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=20, context=SSL) as r:
+        return json.loads(r.read() or b"{}")
+
+
+def wa_texto(respuesta):
+    """Ajusta la respuesta de MIA a WhatsApp: sin la línea de herramientas, hasta 4000 caracteres, con el enlace al sitio."""
+    t = (respuesta or "").strip()
+    if len(t) > 3800:
+        t = t[:3800].rsplit("\n", 1)[0] + "\n…"
+    return t + "\n\nMás detalle en meteoia.cl"
+
+
+def wa_atender(cfg, msg):
+    """Procesa un mensaje entrante (en un hilo aparte: Meta exige responder el webhook en pocos segundos)."""
+    de, mid, tipo = msg.get("from"), msg.get("id"), msg.get("type")
+    try:   # marcar como leído y mostrar "escribiendo…" mientras MIA consulta
+        wa_api(cfg, {"messaging_product": "whatsapp", "status": "read", "message_id": mid, "typing_indicator": {"type": "text"}})
+    except Exception:
+        pass
+    if tipo == "text":
+        pregunta = (msg.get("text") or {}).get("body", "").strip()[:1000]
+    elif tipo == "location":   # ubicación compartida: condición del mar hoy en ese punto, sin pasar por el modelo
+        loc = msg.get("location") or {}
+        try:
+            r = ejecutar("condicion_punto", {"lat": loc.get("latitude"), "lon": loc.get("longitude")})
+            pos = r.pop("_pos", None)
+            texto = _respuesta_directa([("condicion_punto", r, pos)], {"condicion_punto": {"lugar": "tu ubicación"}}) if not r.get("error") else r["error"]
+        except Exception:
+            texto = "No pude consultar el pronóstico para esa ubicación. Intenta de nuevo en un momento."
+        try:
+            wa_api(cfg, {"messaging_product": "whatsapp", "to": de, "type": "text", "context": {"message_id": mid},
+                         "text": {"body": wa_texto(texto), "preview_url": False}})
+        except Exception as e:
+            sys.stderr.write(f"WhatsApp: no se pudo enviar: {e}\n")
+        return
+    else:
+        pregunta = ""
+    if not pregunta:
+        texto = "Hola, soy MIA, la asistente de MeteoIA. Por ahora leo mensajes de texto y ubicaciones compartidas. Pregúntame por el mar, el viento, los avisos, un puerto o una ruta."
+    else:
+        espera = cupo("wa:" + de) if WA_LIM_DIA else None
+        with _uso_lock:
+            hoy_n = sum(1 for x in _uso.get("wa-dia:" + de, []) if time.time() - x < 86400)
+            if not espera and hoy_n >= WA_LIM_DIA:
+                espera = f"Alcanzaste el máximo de {WA_LIM_DIA} consultas por día por WhatsApp. Te espero mañana, o revisa meteoia.cl."
+            if not espera:
+                _uso.setdefault("wa-dia:" + de, []).append(time.time())
+        if espera:
+            texto = espera
+        else:
+            with _wa_lock:
+                hist = [h for h in _wa_hist.get(de, []) if time.time() - h[0] < 7200]
+            try:
+                r = preguntar(pregunta, [{"rol": rol, "texto": tx} for _, rol, tx in hist[-6:]])
+                texto = wa_texto(r.get("respuesta") or r.get("error") or "No logré responder. Intenta de nuevo.")
+                with _wa_lock:
+                    _wa_hist[de] = (hist + [(time.time(), "usuario", pregunta), (time.time(), "asistente", r.get("respuesta") or "")])[-12:]
+            except Exception as e:
+                texto = "MIA tuvo un problema para consultar los datos. Intenta en un momento."
+                sys.stderr.write(f"WhatsApp: error al responder {mid}: {e}\n")
+    try:
+        wa_api(cfg, {"messaging_product": "whatsapp", "to": de, "type": "text",
+                     "context": {"message_id": mid}, "text": {"body": texto, "preview_url": False}})
+    except urllib.error.HTTPError as e:
+        sys.stderr.write(f"WhatsApp: Meta rechazó el envío ({e.code}): {e.read()[:300]!r}\n")
+    except Exception as e:
+        sys.stderr.write(f"WhatsApp: no se pudo enviar: {e}\n")
+
+
+def wa_recibir(cfg, carga):
+    for ent in carga.get("entry", []):
+        for cam in ent.get("changes", []):
+            for msg in (cam.get("value") or {}).get("messages", []) or []:
+                mid = msg.get("id")
+                with _wa_lock:   # Meta reintenta: cada mensaje se atiende una sola vez
+                    ahora = time.time()
+                    if mid in _wa_vistos:
+                        continue
+                    _wa_vistos[mid] = ahora
+                    if len(_wa_vistos) > 5000:
+                        for k in [k for k, v in _wa_vistos.items() if ahora - v > 86400]:
+                            _wa_vistos.pop(k, None)
+                threading.Thread(target=wa_atender, args=(cfg, msg), daemon=True).start()
+
+
 class Manejador(BaseHTTPRequestHandler):
     def _cors(self):
         o = self.headers.get("Origin", "")
@@ -1549,11 +1663,32 @@ class Manejador(BaseHTTPRequestHandler):
         if ruta in ("/", "/index.html"):
             self._enviar(200, PAGINA, "text/html; charset=utf-8")
         elif ruta == "/salud":
-            self._enviar(200, {"ok": True, "modelo": MODELO, "ollama": ollama_ok(), "version": VERSION})
+            self._enviar(200, {"ok": True, "modelo": MODELO, "ollama": ollama_ok(), "version": VERSION, "whatsapp": bool(wa_config())})
+        elif ruta == "/whatsapp":   # verificación del webhook al configurarlo en Meta
+            q = dict(urllib.parse.parse_qsl(self.path.split("?", 1)[1] if "?" in self.path else ""))
+            cfg = wa_config()
+            if cfg and q.get("hub.mode") == "subscribe" and hmac.compare_digest(q.get("hub.verify_token", ""), cfg["verify_token"]):
+                self._enviar(200, q.get("hub.challenge", ""), "text/plain; charset=utf-8")
+            else:
+                self._enviar(403, {"error": "verificación rechazada"})
         else:
             self._enviar(404, {"error": "no existe"})
 
     def do_POST(self):
+        if self.path.split("?")[0] == "/whatsapp":
+            cfg = wa_config()
+            n = min(int(self.headers.get("Content-Length", "0")), 200000)
+            cuerpo = self.rfile.read(n)
+            if not cfg:
+                return self._enviar(503, {"error": "WhatsApp no configurado"})
+            if not wa_firma_ok(cuerpo, self.headers.get("X-Hub-Signature-256", ""), cfg["app_secret"]):
+                return self._enviar(401, {"error": "firma inválida"})
+            self._enviar(200, {"ok": True})   # Meta necesita la confirmación de inmediato; la respuesta va en otro hilo
+            try:
+                wa_recibir(cfg, json.loads(cuerpo or b"{}"))
+            except Exception as e:
+                sys.stderr.write(f"WhatsApp: carga no reconocida: {e}\n")
+            return
         if self.path.split("?")[0] != "/preguntar":
             return self._enviar(404, {"error": "no existe"})
         try:

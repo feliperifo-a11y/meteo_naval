@@ -47,3 +47,12 @@ Para que cualquier visitante pueda preguntar, `asistente.meteoia.cl` debe respon
 3. Comprobar `https://asistente.meteoia.cl/salud` desde un navegador sin sesión: debe entregar `{"ok": true, …}`.
 
 El servidor sigue limitando 5 consultas por minuto y 40 por día por persona (IP que entrega Cloudflare), atiende una consulta a la vez y solo responde sobre meteorología marítima. Con el Mac apagado, MIA informa que está descansando y el resto de la portada no se ve afectado. `?mia` en la dirección abre el chat directamente.
+
+## WhatsApp (MIA como bot de atención)
+
+MIA responde por WhatsApp con la plataforma oficial de Meta (Cloud API). Meta envía cada mensaje a `https://asistente.meteoia.cl/whatsapp` (mismo túnel) y MIA contesta con la API de Meta.
+
+- Texto: misma lógica que el chat del sitio (herramientas, respuestas cortas, despedida). Ubicación compartida: condición del mar hoy en ese punto. Audio, fotos y otros: responde que por ahora lee texto y ubicaciones.
+- Seguridad: cada llamada de Meta se verifica con la firma `X-Hub-Signature-256` (clave secreta de la app); cada mensaje se responde una sola vez aunque Meta reintente.
+- Límites: 5 por minuto y 30 por día por número (`MN_WA_LIMITE_DIA`). Meta da 1.000 mensajes de servicio gratis al mes por número de teléfono; desde el 1 de octubre de 2026 cobra los siguientes, y si no hay medio de pago, deja de entregar.
+- Credenciales: `configurar_whatsapp.sh` las pide en la Terminal y las guarda solo en el Mac (`whatsapp.json`, permisos 600).
