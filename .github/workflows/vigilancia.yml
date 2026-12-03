@@ -1,0 +1,29 @@
+name: Vigilancia
+
+# Revisa el sitio ya publicado y falla cuando el ciclo se detiene o un producto queda viejo.
+# El fallo es la alerta: GitHub manda correo al dueño del repositorio cuando una tarea programada falla.
+# No toca el repositorio ni la publicación, solo lee.
+
+on:
+  schedule:
+    - cron: "13,43 * * * *"   # cada 30 min, fuera de los minutos del ciclo (:07, :27, :47)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vigilancia
+  cancel-in-progress: true
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Revisar el sitio publicado
+        run: python scripts/vigilancia.py
