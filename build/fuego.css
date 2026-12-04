@@ -1,3 +1,5 @@
+.btnFuego{background:#b71c1c!important;color:#fff!important;box-shadow:0 0 0 2px rgba(255,138,101,.45)!important}
+.btnFuego[aria-pressed="true"]{box-shadow:0 0 0 3px #ffd54f!important}
 /* Fuego y humo (página Desarrollo) */
 .fuegoSw{display:inline-block;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle,#ffd54f 0 30%,#f4511e 31% 65%,#b71c1c 66%);border:1px solid #fff;box-shadow:0 0 0 1px #6b7280}
 .fuego-panel .fuego-etq{font-size:11px;color:#f2a900;margin:4px 0}

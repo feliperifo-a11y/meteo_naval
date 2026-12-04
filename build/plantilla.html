@@ -408,6 +408,7 @@ html.soloRuta #baseStatus{background:#0e2136f2;color:#e8f1fa;border:1px solid #1
     <button type="button" class="btnCarta btnEval" id="btnEvaluacionIA" title="Evaluación con pauta fija del pronóstico WRF, el borrador IA y el pronóstico profesional contra las estaciones de Iquique, Valparaíso y Talcahuano, por versión de prompt">EVALUACIÓN IA</button>
     <button type="button" class="btnCarta btnBorr" id="btnBorrador" title="Borrador del boletín de bahía de las 16:00 redactado por IA a partir del WRF + IA y el oleaje WW3, imitando al especialista">BORRADOR BOLETÍN</button>
     <button type="button" class="btnCarta btnBorr" id="btnQC" title="Control de calidad de las estaciones con aprendizaje automático (Isolation Forest): lecturas sospechosas y sensores pegados en las últimas 72 h">CONTROL DE CALIDAD</button>
+    <button type="button" class="btnCarta btnFuego" id="btnFuego" aria-pressed="false" title="Fuego y humo en Chile: focos de calor satelitales (NASA FIRMS) de las últimas 24 h, factor 30-30-30 y MP2,5 pronosticado en ciudades">FUEGO Y HUMO</button>
     <button type="button" class="btnCarta btnAsis" id="btnAsistente" title="MIA, la asistente de MeteoIA: pregunte por un lugar y día, avisos, una bahía, un puerto o una ruta">MIA</button>
     <button type="button" class="btnCarta btnTromba" id="btnTrombas" hidden title="Perspectiva experimental de ambientes favorables a trombas marinas a 72 h (STP, SHERBE y NST sobre el GFS) y ficha técnica con umbrales y referencias">TROMBAS</button>
     <button type="button" class="btnCarta btnSAR" id="btnRuta" title="Condiciones meteorológicas y oceanográficas a lo largo de una ruta: zarpe, puntos intermedios y destino, a la velocidad de la embarcación">RUTA</button><a class="btnCarta btnSAR" id="btnMonan" href="monan.html" style="text-decoration:none;display:inline-flex;align-items:center" title="Modelo MONAN 3 km (corrida propia): campos, comparación con el pronóstico local y verificación contra estaciones">MODELO MONAN</a><button type="button" class="btnCarta btnSAR" id="btnCasoSAR" hidden title="Cuadro ambiental y ventanas de operación para la posición de un caso de búsqueda y salvamento">CASO SAR</button><div class="capuertos-acceso"><button type="button" class="btnCarta" id="btnCapuertos" aria-expanded="false" aria-controls="menuCapuertos">Capuertos</button><div class="capuertos-menu" id="menuCapuertos" role="group" aria-label="Capuertos disponibles" hidden><button type="button" id="btnCapuertoValpo">Capuerto Valparaíso</button><button type="button" id="btnCapuertoTalc">Capuerto Talcahuano</button></div></div>
@@ -1949,6 +1950,20 @@ document.getElementById('btnAlertaViento').onclick = () => { cerrarPaneles('vto'
 document.getElementById('btnEvaluacionIA').onclick = () => { cerrarPaneles('eval'); evalIA.abrir(); };
 document.getElementById('btnBorrador').onclick = () => { cerrarPaneles('borr'); borrador.abrir(); };
 document.getElementById('btnRuta').onclick = () => { cerrarPaneles('ruta'); ruta.abrir(); };
+// Botón superior de la capa Fuego y humo: la activa o desactiva (sincronizado con su casilla) y lleva al mapa.
+(() => {
+  const btn = document.getElementById('btnFuego'), chk = document.getElementById('chk_fuego');
+  if (!btn || !chk || !LAYERS.fuego) return;
+  const marcar = () => btn.setAttribute('aria-pressed', String(chk.checked));
+  chk.addEventListener('change', marcar);
+  btn.onclick = () => {
+    chk.checked = !chk.checked; LAYERS.fuego.set(chk.checked); marcar();
+    if (!chk.checked) return;
+    if (window.innerWidth <= 600) { document.getElementById('layerBox').classList.add('min'); document.getElementById('lbBtn').textContent = '▴'; }
+    document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    map.flyToBounds([[-41.5, -74.5], [-32.0, -70.0]], { duration: 0.8 });
+  };
+})();
 // Buscador de lugares del Derrotero (caletas, bahías, puertos, fondeaderos) con opción de usarlos en la ruta
 const buscadorDerrotero = crearBuscadorDerrotero(L, map, { escH, usar: (x, rol) => { cerrarPaneles('ruta'); ruta.usarLugar(x, rol); } });
 // Página pública de rutas: la ficha se abre sola y el botón del encabezado la vuelve a mostrar
