@@ -62,7 +62,7 @@ def png_rgba(canales, valido, ruta):
     for k, c in enumerate(canales):
         img[..., k] = np.clip(np.rint(np.nan_to_num(c) * 255), 0, 255)
     img[..., 3] = np.where(valido, 255, 0)
-    Image.fromarray(img, "RGBA").save(ruta, optimize=True)
+    Image.fromarray(img).save(ruta, optimize=True)
 
 
 def main():
@@ -108,7 +108,7 @@ def main():
                 d = np.clip(np.rint(np.nan_to_num(mb) / 10), 0, 65535).astype(np.uint16)
                 img = np.zeros(d.shape + (4,), np.uint8)
                 img[..., 0], img[..., 1], img[..., 3] = d >> 8, d & 255, np.where(np.isfinite(mb), 255, 0)
-                Image.fromarray(img, "RGBA").save(os.path.join(sal, "base_" + nombre), optimize=True)
+                Image.fromarray(img).save(os.path.join(sal, "base_" + nombre), optimize=True)
                 campos.append({"archivo": nombre, "base": "base_" + nombre, "dominio": dom, "valido": valido, **g})
     if not campos:
         raise SystemExit("exportar_nubes: no encontré wrfout con los plazos del viento")
