@@ -143,6 +143,105 @@ main{flex:1;display:grid;grid-template-columns:72px 340px minmax(0,1fr) 410px;mi
   .leyV{width:210px;padding:5px 9px 4px;bottom:8px;left:8px}.leyV small{display:none}.leyV b{font-size:11.5px}
   .btnV{padding:7px 10px}
 }
+/* ============ Vista WRF MIA ============
+   Diseño propio del modelo del Mac mini M6: más aire, tipografía mayor y
+   tarjetas grandes en vez de pestañas chicas. Vive bajo body.mia, así que la
+   pestaña WRF conserva intacta la presentación de siempre. Claro por defecto,
+   oscuro cuando el sistema lo pide. */
+body.mia{
+  --bg:#eaf0f7;--panel:#fff;--line:#dce6f0;--ink:#102a44;--mut:#64809b;
+  --acc:#0a84ff;--chip:#eef4fb;--mn:#1668c4;--mx:#e05a45;
+  --sup:#f5f9fd;--hov:#f0f6fd;--sel:#e4f0ff;--ink2:#3d5a76;
+  --glass:rgba(255,255,255,.95);--onmap:#12263a;--onmapbg:rgba(255,255,255,.9);
+  --mapbg:#dbe8f3;--sombra:0 6px 20px rgba(16,42,68,.12);--borde:14px;
+}
+@media (prefers-color-scheme:dark){body.mia{
+  --bg:#0b1623;--panel:#13202f;--line:#25384f;--ink:#e9f0f7;--mut:#90a5ba;
+  --acc:#2f8cff;--chip:#17283a;--mn:#6fb2ff;--mx:#ff7a6b;
+  --sup:#0e1b2a;--hov:#1a2b3f;--sel:#1c3350;--ink2:#c3d4e5;
+  --glass:rgba(13,26,42,.95);--onmap:#fff;--onmapbg:rgba(9,24,40,.62);
+  --mapbg:#0b2033;--sombra:0 6px 20px rgba(0,0,0,.45);
+}}
+/* superficies que tenían el color escrito a mano */
+body.mia{background:var(--bg)}
+body.mia a{color:var(--acc)}
+body.mia header{background:var(--panel);border-bottom:1px solid var(--line)}
+body.mia .tit h1{color:var(--ink);font-size:21px}
+body.mia .rail{background:var(--sup)}
+body.mia .rail button{color:var(--ink2)}
+body.mia .rail button:hover:not(.on){background:var(--hov)}
+body.mia .buscar input,body.mia .btnS{background:var(--chip)}
+body.mia .chips button:not(.on),body.mia .tabsG button:not(.on){background:var(--chip)}
+body.mia .zH{background:var(--sup);color:var(--mut)}
+body.mia .bi{border-bottom:1px solid var(--line)}
+body.mia .bi:hover{background:var(--hov)}
+body.mia .bi.sel{background:var(--sel);border-left-color:var(--acc)}
+body.mia .bi .ln{color:var(--ink2)}
+body.mia .res{color:var(--ink2);background:var(--chip);border:1px solid var(--line)}
+body.mia .fav{color:var(--mut)}
+body.mia #map{background:var(--mapbg)}
+body.mia #capasMapa,body.mia #baseStatus{background:var(--glass);box-shadow:var(--sombra)}
+body.mia #capasMapa select{background:var(--chip);color:var(--ink)}
+body.mia .cm:hover:not(:has(input:checked)){background:var(--hov)}
+body.mia .leyV{background:var(--glass);box-shadow:var(--sombra);border-radius:var(--borde)}
+body.mia .leyV .esc{color:var(--ink2)}
+body.mia .btnV:hover,body.mia .diaNav button:hover:not(:disabled){background:var(--hov)}
+body.mia .det{background:var(--bg)}
+body.mia .card{border-radius:var(--borde);box-shadow:var(--sombra)}
+body.mia .badge,body.mia .leyG,body.mia .ia p,body.mia .d3 .r{color:var(--ink2)}
+body.mia .d3 .pp{color:var(--acc)}
+body.mia .mLbl span{color:var(--onmap);background:var(--onmapbg);border-color:var(--line);text-shadow:none;box-shadow:var(--sombra);font-size:13.5px;padding:3px 9px;border-radius:8px}
+body.mia .iaChip{background:var(--onmapbg);border-color:var(--line);color:var(--onmap);box-shadow:var(--sombra)}
+body.mia .iaN{color:var(--onmap)}
+body.mia .leaflet-tooltip.tipIA{background:var(--glass);color:var(--ink)}
+body.mia #firmaAutor{color:var(--ink2);background:var(--onmapbg)}
+/* cabecera de la bahía: nombre, zona, resolución y la mínima y máxima del día */
+.bInfo{display:contents}
+body:not(.mia) .zr{display:none}
+.subC{display:none}
+.mtemp{display:none}
+body.mia .banner{background:var(--panel);border-radius:var(--borde);box-shadow:var(--sombra);
+  display:flex;align-items:center;flex-wrap:wrap;gap:12px 14px;padding:15px 16px;min-height:0}
+body.mia .banner .olas{display:none}
+body.mia .banner .fav{position:static;order:3;margin-left:4px}
+body.mia .bInfo{display:block;flex:1 1 150px;min-width:0}
+body.mia .banner h2{color:var(--ink);font-size:clamp(21px,2vw,26px);letter-spacing:-.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.mia .banner .z{color:var(--mut);font-size:13.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.mia .banner .tags{display:none}
+body.mia .mtemp{display:flex;align-items:center;gap:10px;border-left:1px solid var(--line);padding-left:14px;flex:0 0 auto;margin-left:auto}
+body.mia .mtemp svg{width:38px;height:38px}
+body.mia .mtemp .tv{font-size:23px;font-weight:700;line-height:1.1;white-space:nowrap}
+body.mia .mtemp .tl{font-size:11px;color:var(--mut);letter-spacing:.3px}
+/* Viento, Oleaje y Temperatura como tarjetas grandes */
+.tabsG .ti,.tabsG .ch{display:none}
+body.mia #tabsG{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+body.mia #tabsG button{display:grid;grid-template-columns:1fr auto;gap:10px 4px;padding:11px 10px;
+  border-radius:var(--borde);font-size:12.5px;font-weight:700;text-align:left;box-shadow:var(--sombra)}
+body.mia #tabsG button>span{grid-column:1/-1;grid-row:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.mia #tabsG button:hover:not(.on){background:var(--hov)}
+body.mia #tabsG .ti{display:inline-flex;grid-column:1;grid-row:1;color:var(--acc)}
+body.mia #tabsG .ti svg{width:24px;height:24px}
+body.mia #tabsG button.on .ti{color:#fff}
+body.mia #tabsG .ch{display:block;grid-column:2;grid-row:1;align-self:center;font-size:19px;opacity:.55;line-height:1}
+body.mia #tabsG .btnS{grid-column:1/-1;text-align:center;padding:9px}
+/* el selector de modelo se queda como píldoras, solo más legibles */
+body.mia #tabsFuente button{padding:7px 16px;border-radius:999px;font-weight:700}
+/* el resto del aire */
+body.mia .det{gap:14px;padding:14px}
+body.mia .card h3{font-size:15.5px}
+body.mia .cond .v{font-size:21px}
+body.mia .d3 .n{font-size:14px}
+/* la columna de detalle se angosta antes que el nombre de la tarjeta */
+@media (max-width:1400px){body.mia #tabsG{gap:7px}body.mia #tabsG button{padding:11px 8px;font-size:12px}}
+@media (max-width:1000px){
+  body.mia .banner{padding:14px}
+  body.mia .banner h2{font-size:24px}
+  body.mia .mtemp{padding-left:12px;gap:9px}
+  body.mia .mtemp .tv{font-size:22px}
+  body.mia #tabsG{gap:8px}
+  body.mia #tabsG button{padding:12px 10px;font-size:13.5px}
+  body.mia .subC{display:inline}body.mia .subL{display:none}
+}
 #firmaAutor{position:fixed;right:10px;bottom:6px;z-index:4000;font:500 10.5px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;background:rgba(15,42,68,.72);padding:3px 8px;border-radius:5px;letter-spacing:.2px;pointer-events:none;white-space:nowrap}
 @media print{#firmaAutor{display:none}}
 </style>
@@ -504,12 +603,13 @@ function pintarDetalle() {
   const b = DATOS && DATOS.bahias.find(x => x.codigo === SEL);
   if (!b) { el.innerHTML = '<div class="card vacio">Elige una bahía en la lista o en el mapa para ver su pronóstico.</div>'; return; }
   const p = b.pronostico, pos = IA_POS[b.codigo], fav = FAV.has(b.codigo);
+  const hoyF = hoyChile(), dHoy = diaDe(b, hoyF), dSel = diaDe(b, fechaDia()) || dHoy;
   const ban = `<div class="banner"><svg class="olas" viewBox="0 0 400 46" preserveAspectRatio="none"><path d="M0 22c40-14 80 14 120 0s80-14 120 0 80 14 160-4v28H0Z" fill="#1f6fb0" opacity=".7"/><path d="M0 32c50-12 90 10 140-2s90-10 130 2 90 8 130-6v20H0Z" fill="#0b3a66"/></svg>
     <button type="button" class="fav${fav ? ' on' : ''}" data-f="${escH(b.codigo)}" title="${fav ? 'Quitar de favoritos' : 'Agregar a favoritos'}">${fav ? ICO.estrellaOn : ICO.estrella}</button>
-    <h2>${escH(b.nombre)}</h2><div class="z">${escH(b.zona)}</div>
-    <div class="tags"><span>WRF ${escH(b.resolucion || '3 km')}</span>${pos ? `<span>${Math.abs(pos[0]).toFixed(2)}° S · ${Math.abs(pos[1]).toFixed(2)}° O</span>` : ''}</div></div>`;
+    <div class="bInfo"><h2>${escH(b.nombre)}</h2><div class="z">${escH(b.zona)}<span class="zr"> · WRF ${escH(b.resolucion || '3 km')}</span></div>
+    <div class="tags"><span>WRF ${escH(b.resolucion || '3 km')}</span>${pos ? `<span>${Math.abs(pos[0]).toFixed(2)}° S · ${Math.abs(pos[1]).toFixed(2)}° O</span>` : ''}</div></div>${dSel ? `<div class="mtemp">${svgNub(dSel.nubosidad, 42)}<div><div class="tv"><b class="mn">${tG(dSel.temp_min)}</b> / <b class="mx">${tG(dSel.temp_max)}</b></div><div class="tl">Mín. / Máx.</div></div></div>` : ''}</div>`;
   // condiciones actuales: estación costera más cercana con dato reciente
-  const ec = pos && estacionCercana(pos), hoyF = hoyChile(), dHoy = diaDe(b, hoyF), oHoy = olaDe(b, hoyF);
+  const ec = pos && estacionCercana(pos), oHoy = olaDe(b, hoyF);
   let cond;
   if (ec) { const s = ec.s, kt = aKt(s.vel, s.uVel), ra = aKt(s.racha, s.uVel);
     cond = `<div class="cond">
@@ -519,7 +619,8 @@ function pintarDetalle() {
       <div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#5fb0ff" stroke-width="1.8" stroke-linecap="round"><path d="M2 12c2 0 2-2 5-2s3 2 5 2 2-2 5-2 3 2 5 2M2 17c2 0 2-2 5-2s3 2 5 2 2-2 5-2 3 2 5 2"/></svg><div><div class="v" style="font-size:16px">${oHoy ? escH(oHoy.rango) : '–'}</div><div class="l">Oleaje hoy (pronóstico)</div></div></div></div>
       <div class="notaC">Estación ${escH(nombreEst(s))} · dato de las ${escH(fmtDM(ec.t).split(' ')[1] || '')} (${Math.round((Date.now() - ec.t) / 60000)} min).</div>`; }
   else cond = `<div class="cond"><div style="grid-column:1/-1;color:var(--mut);font-size:12.5px">No hay una estación costera cercana con datos recientes.${dHoy ? ` Pronóstico de hoy: <b class="mn">${tG(dHoy.temp_min)}</b> / <b class="mx">${tG(dHoy.temp_max)}</b>, viento ${escH(dHoy.viento)}${oHoy ? `, oleaje ${escH(oHoy.rango)}` : ''}.` : ''}</div></div>`;
-  const tabs = [['viento', 'Viento'], ['oleaje', 'Oleaje'], ['temp', 'Temperatura']].map(([k, n]) => `<button type="button" data-t="${k}" class="${TAB === k ? 'on' : ''}">${n}</button>`).join('');
+  const ICOT = { viento: ICO.viento, oleaje: ICO.ola, temp: ICO.term };
+  const tabs = [['viento', 'Viento'], ['oleaje', 'Oleaje'], ['temp', 'Temperatura']].map(([k, n]) => `<button type="button" data-t="${k}" class="${TAB === k ? 'on' : ''}"><i class="ti">${ICOT[k]}</i><span>${n}</span><i class="ch">\u203a</i></button>`).join('');
   const ia = p ? `<div class="card ia"><h3>${ICO.ia}Análisis IA</h3><div class="gen">Generado ${escH(fmtHora(b.generado))} (hora Chile) · corrida WRF ${fmtInit(p.inicializacion_utc)}</div><p>${escH(p.situacion_sinoptica || '')}</p></div>`
     : `<div class="card ia"><h3>${ICO.ia}Análisis IA</h3><p class="err">${escH(b.error || 'Pronóstico aún no generado')}</p></div>`;
   const dias = p ? (p.dias || []).map(d => { const o = olaDe(b, d.fecha), vr = vientoRango(d.viento);
@@ -529,7 +630,7 @@ function pintarDetalle() {
     return `<div style="border-top:1px solid var(--line);padding:6px 0"><b style="text-transform:capitalize">${escH(fDia(d.fecha, true))}</b><div>${escH(d.nubosidad)}${d.nubosidad_detalle ? ' · ' + escH(d.nubosidad_detalle) : ''}</div><div>Viento: ${escH(d.viento)}</div>${o ? `<div>Oleaje: ${escH(o.rango)} · ${escH(o.estado.toLowerCase())} (${escH(o.dir_txt || '–')}${o.periodo != null ? ', ' + String(o.periodo).replace('.', ',') + ' s' : ''})</div>` : sinOla(b) ? '<div>Oleaje: sin cobertura del modelo</div>' : ''}${d.precipitacion ? `<div style="color:#7fc4ff">${escH(d.precipitacion)}</div>` : ''}</div>`; }).join('')}</div></details>` : '';
   el.innerHTML = ban +
     `<div class="card"><h3>Condiciones actuales</h3>${cond}</div>` +
-    `<div class="card"><h3><svg width="20" height="20" viewBox="0 0 24 24" fill="#2f8cff"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5" fill="#0d2136"/></svg>Pronóstico WRF + IA <span class="badge der">Experimental</span></h3><div class="tabsG" id="tabsG">${tabs}<a class="btnS" style="margin-left:auto" href="${escH(b.imagen)}" target="_blank" rel="noopener">Meteograma ↗</a></div><div id="graf">${grafico(b)}</div></div>` +
+    `<div class="card"><h3><svg width="20" height="20" viewBox="0 0 24 24" fill="#2f8cff"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5" fill="#0d2136"/></svg>Pronóstico ${FUENTE === 'mia' ? 'WRF MIA' : 'WRF + IA'} <span class="badge der">Experimental</span></h3><div class="tabsG" id="tabsG">${tabs}<a class="btnS" style="margin-left:auto" href="${escH(b.imagen)}" target="_blank" rel="noopener">Meteograma ↗</a></div><div id="graf">${grafico(b)}</div></div>` +
     ia +
     (dias ? `<div class="card"><h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Resumen próximos días<a class="btnS der" href="pronosticos.html" title="Pronósticos marítimos publicados">Ver más →</a></h3><div class="dias3">${dias}</div>${tabla}</div>` : '') +
     `<div class="pieN">Generado automáticamente por inteligencia artificial (Claude) a partir de los meteogramas del modelo WRF (3 km; 9 km donde no hay 3 km; 10 km en la Antártica; 27 km en Juan Fernández). Oleaje: altura significativa máxima del día del modelo marino de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, en rangos de 1 m; no resuelve fiordos ni canales angostos. Producto <b>referencial y experimental</b>: no reemplaza los pronósticos y avisos oficiales.</div>`;
@@ -551,6 +652,7 @@ function seleccionar(cod, volar) {
 // ============================ Carga ============================
 async function cargar() {
   try {
+    document.body.classList.toggle('mia', FUENTE === 'mia');
     DATOS = await leerJSON(ARCHIVO[FUENTE]);
     const [o, e] = await Promise.all([leerJSON('data/oleaje.json').catch(() => null), leerJSON('data/estaciones.json').catch(() => null)]);
     if (o) OLA = o;
@@ -569,7 +671,10 @@ async function cargar() {
     }
     const n = DATOS.bahias.filter(b => b.pronostico).length;
     const org = FUENTE === 'mia' ? ' · modelo propio, corrida ' + escH(String(DATOS.ciclo || '')) : '';
-    document.getElementById('sub').textContent = `${n} de ${DATOS.bahias.length} lugares con pronóstico${org} · revisado ${fmtHora(DATOS.actualizado)} (hora Chile)`;
+    // En pantalla chica el subtítulo se reduce a lo que identifica la vista.
+    document.getElementById('sub').innerHTML =
+      `<span class="subC">${DATOS.bahias.length} bahías · ${FUENTE === 'mia' ? 'WRF MIA' : 'WRF'}</span>` +
+      `<span class="subL">${n} de ${DATOS.bahias.length} lugares con pronóstico${org} · revisado ${escH(fmtHora(DATOS.actualizado))} (hora Chile)</span>`;
     pintarDia(); pintarChips(); todo();
     if (PRIMERA) { encuadrar(); const li = document.querySelector('#lista .bi.sel'); if (li && innerWidth > 1000) li.scrollIntoView({ block: 'center' }); }
     PRIMERA = false;
