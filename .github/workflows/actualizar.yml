@@ -17,7 +17,7 @@ on:
     # entrando entre 2 y 5 veces al día en vez de 72. Lo que sostiene la cadencia de 20 minutos son los envíos
     # del equipo local, que disparan por esta ruta. La contrapartida es que la publicación depende de ese
     # equipo, y por eso existe .github/workflows/vigilancia.yml, que avisa si el ciclo deja de publicar.
-    paths: ["build/**", "app/**", "media/**", "sw.js", "sw-app.js", "favicon.ico", "ia.html", "pronosticos.html", "hielos.html", "nuevo.html", "dashboard.html", "carta.html", "rutas.html", "casosar.html", "data/avisos_manual.json", "data/estaciones.json", "data/estaciones_extra.json", "data/wrf_ia.json", "data/wrf_propio.json", "data/viento_mia/**", "data/traducciones_en.json", "data/geo/**", "scripts/**"]
+    paths: ["build/**", "app/**", "media/**", "sw.js", "sw-app.js", "favicon.ico", "ia.html", "pronosticos.html", "hielos.html", "nuevo.html", "dashboard.html", "carta.html", "rutas.html", "casosar.html", "data/avisos_manual.json", "data/estaciones.json", "data/estaciones_extra.json", "data/wrf_ia.json", "data/wrf_propio.json", "data/viento_mia/**", "data/nubes_mia/**", "data/traducciones_en.json", "data/geo/**", "scripts/**"]
 
 permissions:
   contents: write
@@ -299,6 +299,7 @@ jobs:
           [ -f data/wrf_ia.json ] && cp data/wrf_ia.json _site/data/ || true
           [ -f data/wrf_propio.json ] && cp data/wrf_propio.json _site/data/ || true
           [ -d data/viento_mia ] && cp -r data/viento_mia _site/data/ || true
+          [ -d data/nubes_mia ] && cp -r data/nubes_mia _site/data/ || true
           [ -f data/wrf_ia_ajuste.json ] && cp data/wrf_ia_ajuste.json _site/data/ || true
           [ -f data/oleaje.json ] && cp data/oleaje.json _site/data/ || true
           cp data/hielo_cubierta_*.png _site/data/ 2>/dev/null || true
