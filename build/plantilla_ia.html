@@ -111,6 +111,7 @@ main{flex:1;display:grid;grid-template-columns:72px 340px minmax(0,1fr) 410px;mi
 .cond .l{font-size:11px;color:var(--mut);line-height:1.2}
 .cond svg{flex:none}
 .notaC{font-size:11.5px;color:var(--mut);margin-top:8px}
+.d3 .r.rach{color:#f0b429}
 .tabsG{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
 .tabsG button{border:1px solid var(--line);background:#0a1a2c;border-radius:8px;padding:6px 12px;font-size:12.5px;cursor:pointer}
 .tabsG button.on{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -523,7 +524,7 @@ function pintarDetalle() {
     : `<div class="card ia"><h3>${ICO.ia}Análisis IA</h3><p class="err">${escH(b.error || 'Pronóstico aún no generado')}</p></div>`;
   const dias = p ? (p.dias || []).map(d => { const o = olaDe(b, d.fecha), vr = vientoRango(d.viento);
     return `<div class="d3"><div class="n">${escH(fDia(d.fecha).replace(/ \S+$/, ''))}</div>${svgNub(d.nubosidad, 34)}<div class="t"><b class="mn">${tG(d.temp_min)}</b> / <b class="mx">${tG(d.temp_max)}</b></div>
-      <div class="r" title="${escH(d.viento)}">${ICO.viento}${vr ? `${vr[0]}–${vr[1]} kt` : escH(vientoCorto(d.viento))}</div>${o ? `<div class="r">${ICO.ola}${escH(o.rango)}</div>` : ''}${d.precipitacion ? `<div class="pp">${escH(d.precipitacion)}</div>` : ''}</div>`; }).join('') : '';
+      <div class="r" title="${escH(d.viento)}">${ICO.viento}${vr ? `${vr[0]}–${vr[1]} kt` : escH(vientoCorto(d.viento))}</div>${d.racha_max_kt ? `<div class="r rach" title="Racha máxima prevista en el día (máximo del viento a 10 m resuelto por el modelo, no una racha turbulenta parametrizada)">racha ${Math.round(d.racha_max_kt)} kt</div>` : ''}${o ? `<div class="r">${ICO.ola}${escH(o.rango)}</div>` : ''}${d.precipitacion ? `<div class="pp">${escH(d.precipitacion)}</div>` : ''}</div>`; }).join('') : '';
   const tabla = p ? `<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px;color:#7fb8ff">Detalle por día</summary><div style="font-size:12.5px;margin-top:6px">${(p.dias || []).map(d => { const o = olaDe(b, d.fecha);
     return `<div style="border-top:1px solid var(--line);padding:6px 0"><b style="text-transform:capitalize">${escH(fDia(d.fecha, true))}</b><div>${escH(d.nubosidad)}${d.nubosidad_detalle ? ' · ' + escH(d.nubosidad_detalle) : ''}</div><div>Viento: ${escH(d.viento)}</div>${o ? `<div>Oleaje: ${escH(o.rango)} · ${escH(o.estado.toLowerCase())} (${escH(o.dir_txt || '–')}${o.periodo != null ? ', ' + String(o.periodo).replace('.', ',') + ' s' : ''})</div>` : sinOla(b) ? '<div>Oleaje: sin cobertura del modelo</div>' : ''}${d.precipitacion ? `<div style="color:#7fc4ff">${escH(d.precipitacion)}</div>` : ''}</div>`; }).join('')}</div></details>` : '';
   el.innerHTML = ban +
