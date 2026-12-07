@@ -394,32 +394,46 @@ function colorKt(v) {
   for (let i = 1; i < ESCALA.length; i++) if (v <= ESCALA[i][0]) { const [a, ca] = ESCALA[i - 1], [b, cb] = ESCALA[i], t = (v - a) / (b - a); return ca.map((c, k) => Math.round(c + (cb[k] - c) * t)); }
   return ESCALA[0][1];
 }
-let VIENTO = null; const capaViento = L.layerGroup();
-function interp(lat, lon) {
-  const V = VIENTO; if (!V) return null;
+let VIENTO = null;      // metadatos de la capa vigente (validez, etiqueta)
+let CAMPOS = [];        // campos de viento ordenados del más fino al más grueso
+const capaViento = L.layerGroup();
+function interpEn(V, lat, lon) {
+  if (!V) return null;
   const fi = (V.lat0 - lat) / -V.dlat, fj = (lon - V.lon0) / V.dlon;
   if (fi < 0 || fj < 0 || fi > V.nlat - 1 || fj > V.nlon - 1) return null;
   const i = Math.floor(fi), j = Math.floor(fj), di = fi - i, dj = fj - j, i1 = Math.min(i + 1, V.nlat - 1), j1 = Math.min(j + 1, V.nlon - 1);
   const g = arr => { const a = arr[i * V.nlon + j], b = arr[i * V.nlon + j1], c = arr[i1 * V.nlon + j], d = arr[i1 * V.nlon + j1]; return a * (1 - di) * (1 - dj) + b * (1 - di) * dj + c * di * (1 - dj) + d * di * dj; };
-  return [g(V.u), g(V.v)];
+  const u = g(V.u), v = g(V.v);
+  // Un campo recortado trae huecos fuera del dominio: ahí no hay valor que dar.
+  return (isFinite(u) && isFinite(v)) ? [u, v] : null;
 }
-function pintarCampo() {
-  capaViento.clearLayers(); if (!VIENTO) return;
-  const V = VIENTO, n = V.lat0, s = V.lat0 + V.dlat * (V.nlat - 1), w = V.lon0, e = V.lon0 + V.dlon * (V.nlon - 1);
-  const W = 640, my = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)), y0 = my(n), y1 = my(s);
+// El dominio de 3 km va primero; fuera de él responde el de 12 km.
+function interp(lat, lon) {
+  for (const V of CAMPOS) { const r = interpEn(V, lat, lon); if (r) return r; }
+  return null;
+}
+function imagenDe(V) {
+  const n = V.lat0, s = V.lat0 + V.dlat * (V.nlat - 1), w = V.lon0, e = V.lon0 + V.dlon * (V.nlon - 1);
+  const W = V.ancho || 640, my = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)), y0 = my(n), y1 = my(s);
   const H = Math.round(W * (y0 - y1) / ((e - w) * Math.PI / 180));
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d'); const img = ctx.createImageData(W, H);
   for (let y = 0; y < H; y++) {
     const la = (2 * Math.atan(Math.exp(y0 - (y0 - y1) * (y + 0.5) / H)) - Math.PI / 2) * 180 / Math.PI;
     for (let x = 0; x < W; x++) {
-      const lo = w + (e - w) * (x + 0.5) / W, uv = interp(la, lo), k = (y * W + x) * 4; if (!uv) continue;
+      const lo = w + (e - w) * (x + 0.5) / W, uv = interpEn(V, la, lo), k = (y * W + x) * 4; if (!uv) continue;
       const c = colorKt(Math.hypot(uv[0], uv[1])); img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
     }
   }
   ctx.putImageData(img, 0, 0);
-  L.imageOverlay(cv.toDataURL(), [[s, w], [n, e]], { pane: 'vientoPane', opacity: 0.55, interactive: false }).addTo(capaViento);
-  const d = new Date(V.valido);
-  document.getElementById('vientoHora').textContent = isNaN(d) ? '' : `GFS · válido ${fmtDM(d)} (hora Chile)`;
+  return L.imageOverlay(cv.toDataURL(), [[s, w], [n, e]], { pane: 'vientoPane', opacity: 0.55, interactive: false });
+}
+function pintarCampo() {
+  capaViento.clearLayers(); if (!CAMPOS.length || !VIENTO) return;
+  // Del más grueso al más fino, para que el de 3 km quede encima.
+  for (let i = CAMPOS.length - 1; i >= 0; i--) capaViento.addLayer(imagenDe(CAMPOS[i]));
+  const d = new Date(VIENTO.valido);
+  document.getElementById('vientoHora').textContent =
+    isNaN(d) ? '' : `${VIENTO.etiqueta || 'GFS'} · válido ${fmtDM(d)} (hora Chile)`;
 }
 const Flechas = L.Layer.extend({
   onAdd(m) { this._m = m; this._c = L.DomUtil.create('canvas', ''); this._c.style.position = 'absolute'; m.getPane('flechasPane').appendChild(this._c); m.on('moveend zoomend resize', this._dib, this); this._dib(); },
@@ -442,8 +456,50 @@ const Flechas = L.Layer.extend({
   }
 });
 const capaFlechas = new Flechas();
+// El campo propio viaja como PNG: la componente este en el rojo, la norte en el
+// verde y la validez en el alfa. Pesa del orden de veinte veces menos que el
+// mismo dato en JSON, que es lo que permite publicar varios plazos al día.
+function campoDesdePng(c, escalaMs) {
+  return new Promise(res => {
+    const im = new Image();
+    im.onload = () => {
+      const cv = document.createElement('canvas'); cv.width = c.nlon; cv.height = c.nlat;
+      const cx = cv.getContext('2d', { willReadFrequently: true });
+      cx.drawImage(im, 0, 0);
+      let px; try { px = cx.getImageData(0, 0, c.nlon, c.nlat).data; } catch (e) { return res(null); }
+      const n = c.nlat * c.nlon, u = new Float32Array(n), v = new Float32Array(n), K = 1.943844;
+      for (let i = 0; i < n; i++) {
+        const k = i * 4;
+        // Solo hay dos alfas, 0 y 255, así que el canal no sufre premultiplicado.
+        if (px[k + 3] < 128) { u[i] = NaN; v[i] = NaN; continue; }
+        u[i] = (px[k] / 127.5 - 1) * escalaMs * K;
+        v[i] = (px[k + 1] / 127.5 - 1) * escalaMs * K;
+      }
+      res(Object.assign({}, c, { u, v, ancho: Math.min(560, Math.max(320, Math.round(c.nlon * 1.4))) }));
+    };
+    im.onerror = () => res(null);
+    im.src = 'data/viento_mia/' + c.archivo;
+  });
+}
+async function cargarVientoMia() {
+  const ind = await leerJSON('data/viento_mia/indice.json');
+  const t = c => Date.parse(c.valido), ahora = Date.now();
+  // De todos los plazos publicados se toma el más cercano a la hora actual: la
+  // corrida es diaria y sin esto el mapa mostraría el campo de la madrugada.
+  const cerca = ind.campos.reduce((a, b) => Math.abs(t(b) - ahora) < Math.abs(t(a) - ahora) ? b : a);
+  const lote = ind.campos.filter(c => c.valido === cerca.valido)
+    .sort((a, b) => Math.abs(a.dlon) - Math.abs(b.dlon));
+  const campos = [];
+  for (const c of lote) { const d = await campoDesdePng(c, ind.escala_ms); if (d) campos.push(d); }
+  if (!campos.length) throw new Error('sin campos legibles');
+  const res = campos.map(c => c.resolucion).join(' y ');
+  return [Object.assign({}, campos[0], { etiqueta: `WRF propio ${res}` }), campos];
+}
 async function cargarViento() {
-  try { VIENTO = await leerJSON('data/viento_gfs.json'); } catch (e) { VIENTO = null; }
+  try {
+    if (FUENTE === 'mia') { [VIENTO, CAMPOS] = await cargarVientoMia(); }
+    else { VIENTO = await leerJSON('data/viento_gfs.json'); CAMPOS = [VIENTO]; }
+  } catch (e) { VIENTO = null; CAMPOS = []; }
   pintarCampo(); if (capaFlechas._m) capaFlechas._dib(); leyendaViento();
 }
 const leyendaViento = () => { document.getElementById('leyV').style.display = VIENTO && map.hasLayer(capaViento) ? '' : 'none'; };
@@ -630,7 +686,7 @@ function pintarDetalle() {
     return `<div style="border-top:1px solid var(--line);padding:6px 0"><b style="text-transform:capitalize">${escH(fDia(d.fecha, true))}</b><div>${escH(d.nubosidad)}${d.nubosidad_detalle ? ' · ' + escH(d.nubosidad_detalle) : ''}</div><div>Viento: ${escH(d.viento)}</div>${o ? `<div>Oleaje: ${escH(o.rango)} · ${escH(o.estado.toLowerCase())} (${escH(o.dir_txt || '–')}${o.periodo != null ? ', ' + String(o.periodo).replace('.', ',') + ' s' : ''})</div>` : sinOla(b) ? '<div>Oleaje: sin cobertura del modelo</div>' : ''}${d.precipitacion ? `<div style="color:#7fc4ff">${escH(d.precipitacion)}</div>` : ''}</div>`; }).join('')}</div></details>` : '';
   el.innerHTML = ban +
     `<div class="card"><h3>Condiciones actuales</h3>${cond}</div>` +
-    `<div class="card"><h3><svg width="20" height="20" viewBox="0 0 24 24" fill="#2f8cff"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5" fill="#0d2136"/></svg>Pronóstico ${FUENTE === 'mia' ? 'WRF MIA' : 'WRF + IA'} <span class="badge der">Experimental</span></h3><div class="tabsG" id="tabsG">${tabs}<a class="btnS" style="margin-left:auto" href="${escH(b.imagen)}" target="_blank" rel="noopener">Meteograma ↗</a></div><div id="graf">${grafico(b)}</div></div>` +
+    `<div class="card"><h3><svg width="20" height="20" viewBox="0 0 24 24" fill="#2f8cff"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5" fill="#0d2136"/></svg>Pronóstico ${FUENTE === 'mia' ? 'WRF MIA' : 'WRF + IA'} <span class="badge der">Experimental</span></h3><div class="tabsG" id="tabsG">${tabs}${b.imagen ? `<a class="btnS" style="margin-left:auto" href="${escH(b.imagen)}" target="_blank" rel="noopener">Meteograma ↗</a>` : ''}</div><div id="graf">${grafico(b)}</div></div>` +
     ia +
     (dias ? `<div class="card"><h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Resumen próximos días<a class="btnS der" href="pronosticos.html" title="Pronósticos marítimos publicados">Ver más →</a></h3><div class="dias3">${dias}</div>${tabla}</div>` : '') +
     `<div class="pieN">Generado automáticamente por inteligencia artificial (Claude) a partir de los meteogramas del modelo WRF (3 km; 9 km donde no hay 3 km; 10 km en la Antártica; 27 km en Juan Fernández). Oleaje: altura significativa máxima del día del modelo marino de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, en rangos de 1 m; no resuelve fiordos ni canales angostos. Producto <b>referencial y experimental</b>: no reemplaza los pronósticos y avisos oficiales.</div>`;
@@ -694,7 +750,7 @@ leerJSON(ARCHIVO.mia).then(j => {
     if (bt.dataset.f === FUENTE) return;
     FUENTE = bt.dataset.f;
     g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === bt));
-    cargar();
+    cargar(); cargarViento();
   });
 }).catch(() => {});
 cargar(); cargarViento();
