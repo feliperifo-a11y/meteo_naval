@@ -26,7 +26,7 @@
   const EX = {
     'Inteligencia artificial para decisiones marítimas más seguras': 'Artificial intelligence for safer maritime decisions',
     'MeteoIA · Inteligencia artificial para decisiones marítimas más seguras': 'MeteoIA · Artificial intelligence for safer maritime decisions',
-    'Cargando datos…': 'Loading data…', 'Cargando…': 'Loading…', 'Instalar app gratis': 'Install free app', '▶ Ver el video de presentación': '▶ Watch the intro video',     'Desarrollo': 'Development', 'NUEVO': 'NEW', 'Con atraso · la corrida diaria del modelo propio no se ha completado': 'Delayed · the daily run of our own model has not completed', 'Desarrollo →': 'Development →',
+    'Cargando datos…': 'Loading data…', 'Cargando…': 'Loading…', 'Instalar app gratis': 'Install free app', '▶ Ver el video de presentación': '▶ Watch the intro video',     'Desarrollo': 'Development', 'NUEVO': 'NEW', 'Con atraso · se actualizará solo cuando la fuente vuelva a publicar': 'Delayed · it will update on its own when the source publishes again', 'Desarrollo →': 'Development →',
     'Nuevo: condiciones a lo largo de la ruta de su nave, con avisos y estado de puerto': 'New: conditions along your vessel’s route, with warnings and port status',
     // Mapa y capas
     'Mapa de viento y áreas marítimas': 'Wind and maritime areas map', 'Usa dos dedos para mover el mapa, o ábrelo en pantalla completa': 'Use two fingers to move the map, or open it full screen', 'Capas': 'Layers', 'Ver todo Chile': 'View all of Chile', 'Pantalla completa': 'Full screen',
@@ -80,7 +80,7 @@
     'Sin pronósticos disponibles.': 'No forecasts available.', 'Hoy': 'Today', 'Mañana': 'Tomorrow', 'Sin pronóstico para este día': 'No forecast for this day', 'Sin pronósticos por ahora.': 'No forecasts for now.',
     'Carta de superficie': 'Surface chart', 'Ver mapa →': 'View map →', 'Isobaras GFS cada 4 hPa · A: alta presión · B: baja presión': 'GFS isobars every 4 hPa · A: high pressure · B: low pressure', 'Isobaras no disponibles por ahora.': 'Isobars not available for now.',
     'Monitoreo de hielos': 'Ice monitoring', 'Sin hielo': 'Ice free', '9–10 décimos': '9–10 tenths', 'Sin datos de hielo por ahora.': 'No ice data for now.',
-    'Modelo WRF': 'WRF model', 'Ver detalle →': 'View details →', 'Hoy · pronóstico por bahía redactado desde la salida del modelo WRF propio': 'Today · bay forecast drafted from our own WRF model output',
+    'Modelo WRF': 'WRF model', 'Ver detalle →': 'View details →', 'Hoy · pronóstico por bahía generado con IA a partir del modelo WRF': 'Today · bay forecast generated with AI from the WRF model',
     // Pie, sugerencias, video, SAR
     '¿Sugerencias o comentarios? Escríbenos': 'Suggestions or comments? Write to us', 'Sugerencias': 'Suggestions', 'Envíe sus sugerencias o comentarios': 'Send your suggestions or comments', 'Cerrar': 'Close',
     'MeteoIA es una página pública y': 'MeteoIA is a public,', 'sin fines de lucro': 'non-profit', ', creada para apoyar la toma de decisiones y la seguridad en la navegación.': 'website, created to support decision-making and safety of navigation.',
