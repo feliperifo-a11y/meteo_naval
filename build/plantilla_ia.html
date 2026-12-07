@@ -378,7 +378,17 @@ function ponerBase(k) { if (base) map.removeLayer(base); base = BASES[k]; base.a
   setTimeout(() => { if (!ok && base === BASES.sat) { ponerBase('cos'); bs.classList.add('on'); bs.querySelector('.txt').textContent = 'Sin acceso a mapas en línea: se usa la costa incorporada.'; } }, 9000);
   ponerBase(navigator.onLine === false ? 'cos' : 'sat');
 })();
-document.getElementById('selBase').onchange = e => ponerBase(e.target.value);
+let BASE_ELEGIDA = false;
+document.getElementById('selBase').onchange = e => { BASE_ELEGIDA = true; ponerBase(e.target.value); };
+// La imagen satelital es oscura y saturada, y bajo ella un campo de viento flojo
+// se pierde. En la vista propia con tema claro conviene un fondo callado, salvo
+// que la persona ya haya elegido uno a mano o esté sin conexión.
+function baseSegunVista() {
+  if (BASE_ELEGIDA || navigator.onLine === false || base === BASES.cos) return;
+  const claro = FUENTE === 'mia' && !matchMedia('(prefers-color-scheme: dark)').matches;
+  const quiere = claro ? 'oc' : 'sat';
+  if (base !== BASES[quiere]) ponerBase(quiere);
+}
 // METAREA XV: contornos blancos con rótulos
 const capaMet = L.layerGroup().addTo(map);
 const nombreArea = p => p.tipo === 'costera' ? `Área ${p.id} · ${p.nombre}` : p.nombre;
@@ -425,7 +435,7 @@ function imagenDe(V) {
     }
   }
   ctx.putImageData(img, 0, 0);
-  return L.imageOverlay(cv.toDataURL(), [[s, w], [n, e]], { pane: 'vientoPane', opacity: 0.55, interactive: false });
+  return L.imageOverlay(cv.toDataURL(), [[s, w], [n, e]], { pane: 'vientoPane', opacity: V.opacidad || 0.55, interactive: false });
 }
 function pintarCampo() {
   capaViento.clearLayers(); if (!CAMPOS.length || !VIENTO) return;
@@ -475,7 +485,7 @@ function campoDesdePng(c, escalaMs) {
         u[i] = (px[k] / 127.5 - 1) * escalaMs * K;
         v[i] = (px[k + 1] / 127.5 - 1) * escalaMs * K;
       }
-      res(Object.assign({}, c, { u, v, ancho: Math.min(560, Math.max(320, Math.round(c.nlon * 1.4))) }));
+      res(Object.assign({}, c, { u, v, opacidad: 0.78, ancho: Math.min(560, Math.max(320, Math.round(c.nlon * 1.4))) }));
     };
     im.onerror = () => res(null);
     im.src = 'data/viento_mia/' + c.archivo;
@@ -500,6 +510,7 @@ async function cargarViento() {
     if (FUENTE === 'mia') { [VIENTO, CAMPOS] = await cargarVientoMia(); }
     else { VIENTO = await leerJSON('data/viento_gfs.json'); CAMPOS = [VIENTO]; }
   } catch (e) { VIENTO = null; CAMPOS = []; }
+  baseSegunVista();
   pintarCampo(); if (capaFlechas._m) capaFlechas._dib(); leyendaViento();
 }
 const leyendaViento = () => { document.getElementById('leyV').style.display = VIENTO && map.hasLayer(capaViento) ? '' : 'none'; };
@@ -741,6 +752,7 @@ async function cargar() {
       : '<div class="vacio">Los pronósticos aún no están disponibles. Se generan con la próxima corrida del modelo.</div>';
   }
 }
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', baseSegunVista); } catch (e) {}
 map.fitBounds(VISTA_INI);
 // La pestaña del modelo propio se muestra solo cuando hay una corrida publicada, para no ofrecer una vista vacía.
 leerJSON(ARCHIVO.mia).then(j => {
