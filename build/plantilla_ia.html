@@ -149,7 +149,7 @@ main{flex:1;display:grid;grid-template-columns:72px 340px minmax(0,1fr) 410px;mi
 <body>
 <header>
   <a class="marca" href="./" title="MeteoIA · volver al inicio"><img src="app/logo-meteoia.png" alt="MeteoIA"></a>
-  <div class="tit"><h1>Pronósticos WRF · Bahías</h1><div class="sub" id="sub">Cargando…</div></div>
+  <div class="tit"><h1>Pronósticos WRF · Bahías</h1><div class="tabsG" id="tabsFuente" data-i18n="no" hidden><button type="button" data-f="servicio" class="on">WRF</button><button type="button" data-f="mia">WRF MIA</button></div><div class="sub" id="sub">Cargando…</div></div>
   <div class="hDer">
     <div class="diaNav"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><b id="diaTxt">Hoy</b></span><button type="button" id="diaAnt" aria-label="Día anterior">‹</button><button type="button" id="diaSig" aria-label="Día siguiente">›</button></div>
     <a class="btnV" href="wrfia.html" title="Pronósticos de bahía redactados con IA">WRF + IA</a><a class="btnV" href="monan.html" title="Modelo MONAN 3 km (corrida propia)">MONAN</a><a class="btnV" href="./">← Volver al inicio</a>
@@ -235,6 +235,10 @@ const ICO = {
 const flechaDir = (g, px = 26) => g == null ? '' : `<svg width="${px}" height="${px}" viewBox="0 0 24 24" style="transform:rotate(${(g + 180) % 360}deg)"><path d="M12 3 18 19 12 15.5 6 19Z" fill="#cfe3f7"/></svg>`;
 
 let DATOS = null, OLA = null, EST = [], ZONA = '', VISTA = 'todas', BUSCA = '', DIA = 0, SEL = null, PRIMERA = true, TAB = 'viento';
+// Dos modelos para las mismas bahías: el de los meteogramas, que cubre toda la costa, y el propio del Mac mini M6,
+// que corre una vez al día y por ahora llega a menos lugares. Cada uno en su archivo, para que no se pisen.
+const ARCHIVO = { servicio: 'data/wrf_ia.json', mia: 'data/wrf_propio.json' };
+let FUENTE = 'servicio';
 let FAV = new Set(); try { FAV = new Set(JSON.parse(localStorage.getItem('ia_fav') || '[]')); ZONA = localStorage.getItem('ia_zona') || ''; } catch (e) {}
 const guardarFav = () => { try { localStorage.setItem('ia_fav', JSON.stringify([...FAV])); } catch (e) {} };
 const olaDe = (b, fecha) => { const o = OLA && OLA.bahias && OLA.bahias[b.codigo]; return o && !o.sin_cobertura ? (o.dias || []).find(x => x.fecha === fecha) || null : null; };
@@ -546,7 +550,7 @@ function seleccionar(cod, volar) {
 // ============================ Carga ============================
 async function cargar() {
   try {
-    DATOS = await leerJSON('data/wrf_ia.json');
+    DATOS = await leerJSON(ARCHIVO[FUENTE]);
     const [o, e] = await Promise.all([leerJSON('data/oleaje.json').catch(() => null), leerJSON('data/estaciones.json').catch(() => null)]);
     if (o) OLA = o;
     if (e) EST = (e.datos || []).map(x => ({ nombre: x.nombre, codigo: x.codigo, fecha: x.fecha, lat: +x.latitud, lon: +x.longitud, dirG: num(x.viento), vel: num(x.velocidadDelViento), temp: num(x.temperatura), racha: num(x._racha), uVel: x._unidad_viento || '', cambio: x._cambio ? new Date(x._cambio) : null, sinDatos: !!x._sin_datos }))
@@ -556,19 +560,37 @@ async function cargar() {
       let q = null; try { q = new URLSearchParams(location.search).get('bahia') || localStorage.getItem('ia_sel'); } catch (x) {}
       const b = (q && DATOS.bahias.find(x => x.codigo === q)) || DATOS.bahias.find(x => /^VALPARAISO/.test(x.codigo)) || DATOS.bahias[0];
       SEL = b ? b.codigo : null;
+    } else if (!DATOS.bahias.some(x => x.codigo === SEL)) {   // la bahía elegida no está en este modelo
+      const b = DATOS.bahias.find(x => /^VALPARAISO/.test(x.codigo)) || DATOS.bahias[0];
+      SEL = b ? b.codigo : null;
+      if (ZONA && !DATOS.bahias.some(x => x.zona === ZONA)) ZONA = '';
       if (ZONA && !DATOS.bahias.some(x => x.zona === ZONA)) ZONA = '';
     }
     const n = DATOS.bahias.filter(b => b.pronostico).length;
-    document.getElementById('sub').textContent = `${n} de ${DATOS.bahias.length} lugares con pronóstico · revisado ${fmtHora(DATOS.actualizado)} (hora Chile)`;
+    const org = FUENTE === 'mia' ? ' · modelo propio, corrida ' + escH(String(DATOS.ciclo || '')) : '';
+    document.getElementById('sub').textContent = `${n} de ${DATOS.bahias.length} lugares con pronóstico${org} · revisado ${fmtHora(DATOS.actualizado)} (hora Chile)`;
     pintarDia(); pintarChips(); todo();
     if (PRIMERA) { encuadrar(); const li = document.querySelector('#lista .bi.sel'); if (li && innerWidth > 1000) li.scrollIntoView({ block: 'center' }); }
     PRIMERA = false;
   } catch (e) {
     document.getElementById('sub').textContent = 'Sin datos';
-    document.getElementById('lista').innerHTML = '<div class="vacio">Los pronósticos aún no están disponibles. Se generan con la próxima corrida del modelo.</div>';
+    document.getElementById('lista').innerHTML = FUENTE === 'mia'
+      ? '<div class="vacio">El modelo propio todavía no ha publicado una corrida. Corre una vez al día, de madrugada.</div>'
+      : '<div class="vacio">Los pronósticos aún no están disponibles. Se generan con la próxima corrida del modelo.</div>';
   }
 }
 map.fitBounds(VISTA_INI);
+// La pestaña del modelo propio se muestra solo cuando hay una corrida publicada, para no ofrecer una vista vacía.
+leerJSON(ARCHIVO.mia).then(j => {
+  if (!j || !(j.bahias || []).length) return;
+  const g = document.getElementById('tabsFuente'); g.hidden = false;
+  g.querySelectorAll('button').forEach(bt => bt.onclick = () => {
+    if (bt.dataset.f === FUENTE) return;
+    FUENTE = bt.dataset.f;
+    g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === bt));
+    cargar();
+  });
+}).catch(() => {});
 cargar(); cargarViento();
 setInterval(cargar, 10 * 60000); setInterval(cargarViento, 30 * 60000);
 setInterval(async () => {
