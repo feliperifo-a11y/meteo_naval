@@ -22,6 +22,9 @@ const IA_POS = {
   A_BAHIAWHISKY_Antartica_d02: [-63.930, -57.950], A_BASEOHIGGINS_Antartica_d02: [-63.320, -57.900], A_ANTARCTIC_Antartica_d02: [-63.400, -56.900],
   A_CALETASNOW_Antartica_d02: [-62.750, -61.350], A_GERLACHE_Antartica_d02: [-64.500, -62.300], A_BAHIAPARAISO_Antartica_d02: [-64.850, -62.900],
   A_BAHIASOUTH_Antartica_d02: [-64.880, -63.580],
+  // Bases que solo trae el dominio antártico propio (WRF MIA Antártica). Posición referencial.
+  A_ESPERANZA_Antartica: [-63.398, -56.998], A_MARAMBIO_Antartica: [-64.240, -56.627], A_PALMER_Antartica: [-64.774, -64.053],
+  A_CARVAJAL_Antartica: [-67.761, -68.914], A_ROTHERA_Antartica: [-67.568, -68.127],
 };
 const ICO_NUB = {
   Despejado: '<circle cx="12" cy="12" r="5" fill="#f2b705"/><g stroke="#f2b705" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g>',

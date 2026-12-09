@@ -72,6 +72,8 @@ main{flex:1;display:grid;grid-template-columns:72px 340px minmax(0,1fr) 410px;mi
 .leyV b{font-size:12.5px}.leyV small{color:var(--mut);font-size:11px;margin-left:6px}
 .leyV .barra{height:10px;border-radius:6px;margin:6px 0 3px;background:linear-gradient(90deg,#3b1f9e 0%,#2253d6 12.5%,#1fa2e0 25%,#21c79a 37.5%,#9be23c 50%,#f5e23a 62.5%,#f59a23 75%,#e53935 87.5%,#b21fd0 100%)}
 .leyV .esc{display:flex;justify-content:space-between;font-size:10.5px;color:#c9d9ea}
+#leyN{margin-top:6px}
+.leyV .barN{background:linear-gradient(90deg,#3d5a76 0%,#8496a8 25%,#b9c6d3 50%,#dfe7ef 75%,#ffffff 100%)}
 #baseStatus{position:absolute;left:50%;transform:translateX(-50%);top:10px;z-index:900;background:rgba(10,26,44,.94);border:1px solid var(--line);border-radius:7px;padding:5px 10px;font-size:12px;display:none}
 #baseStatus.on{display:block}
 .mLbl{background:none;border:0}
@@ -249,7 +251,7 @@ body.mia .d3 .n{font-size:14px}
 <body>
 <header>
   <a class="marca" href="./" title="MeteoIA · volver al inicio"><img src="app/logo-meteoia.png" alt="MeteoIA"></a>
-  <div class="tit"><h1>Pronósticos WRF · Bahías</h1><div class="tabsG" id="tabsFuente" data-i18n="no" hidden><button type="button" data-f="servicio" class="on">WRF</button><button type="button" data-f="mia">WRF MIA</button></div><div class="sub" id="sub">Cargando…</div></div>
+  <div class="tit"><h1>Pronósticos WRF · Bahías</h1><div class="tabsG" id="tabsFuente" data-i18n="no" hidden><button type="button" data-f="servicio" class="on">WRF</button><button type="button" data-f="mia">WRF MIA</button><button type="button" data-f="antartica" hidden>WRF MIA Antártica</button></div><div class="sub" id="sub">Cargando…</div></div>
   <div class="hDer">
     <div class="diaNav"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><b id="diaTxt">Hoy</b></span><button type="button" id="diaAnt" aria-label="Día anterior">‹</button><button type="button" id="diaSig" aria-label="Día siguiente">›</button></div>
     <a class="btnV" href="wrfia.html" title="Pronósticos de bahía redactados con IA">WRF + IA</a><a class="btnV" href="monan.html" title="Modelo MONAN 3 km (corrida propia)">MONAN</a><a class="btnV" href="./">← Volver al inicio</a>
@@ -273,13 +275,14 @@ body.mia .d3 .n{font-size:14px}
     <button type="button" id="btnCapasM" title="Capas del mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></button>
     <div id="capasMapa">
       <label class="cm"><input type="checkbox" data-c="viento" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/></svg>Viento (color)</label>
+      <label class="cm" id="cmNubes" hidden><input type="checkbox" data-c="nubes" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 18Z"/></svg>Nubosidad</label>
       <label class="cm"><input type="checkbox" data-c="flechas" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 19 19 5M19 5h-7M19 5v7"/></svg>Flechas de viento</label>
       <label class="cm"><input type="checkbox" data-c="met" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg>METAREA XV</label>
       <label class="cm"><input type="checkbox" data-c="chips" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="7" width="18" height="10" rx="3"/><circle cx="8" cy="12" r="2"/></svg>Etiquetas</label>
       <div class="t">Mapa base</div>
       <select id="selBase" aria-label="Mapa base"><option value="sat">Imagen satelital</option><option value="oc">Océano (claro)</option><option value="cos">Sin conexión (costa)</option></select>
     </div>
-    <div class="leyV" id="leyV" style="display:none"><b>Viento a 10 m (kt)</b><small id="vientoHora"></small><div class="barra"></div><div class="esc"><span>0</span><span>5</span><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span><span>35</span><span>40+</span></div></div>
+    <div class="leyV" id="leyV" style="display:none"><b>Viento a 10 m (kt)</b><small id="vientoHora"></small><div class="barra"></div><div class="esc"><span>0</span><span>5</span><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span><span>35</span><span>40+</span></div><div id="leyN" style="display:none"><b>Nubosidad total (octas)</b><small id="nubesHora"></small><div class="barra barN"></div><div class="esc"><span>0</span><span>2</span><span>4</span><span>6</span><span>8</span></div></div></div>
     <div id="baseStatus"><span class="txt"></span></div>
   </section>
   <aside class="det" id="det"><div class="card vacio">Elige una bahía en la lista o en el mapa.</div></aside>
@@ -337,7 +340,12 @@ const flechaDir = (g, px = 26) => g == null ? '' : `<svg width="${px}" height="$
 let DATOS = null, OLA = null, EST = [], ZONA = '', VISTA = 'todas', BUSCA = '', DIA = 0, SEL = null, PRIMERA = true, TAB = 'viento';
 // Dos modelos para las mismas bahías: el de los meteogramas, que cubre toda la costa, y el propio del Mac mini M6,
 // que corre una vez al día y por ahora llega a menos lugares. Cada uno en su archivo, para que no se pisen.
-const ARCHIVO = { servicio: 'data/wrf_ia.json', mia: 'data/wrf_propio.json' };
+const ARCHIVO = { servicio: 'data/wrf_ia.json', mia: 'data/wrf_propio.json', antartica: 'data/wrf_antartica.json' };
+// Campos del modelo propio por pestaña: el de Chile y el antártico (12 km + 4 km) viven en carpetas separadas.
+const CARPETA = { mia: { viento: 'data/viento_mia/', nubes: 'data/nubes_mia/' },
+  antartica: { viento: 'data/viento_mia_antartica/', nubes: 'data/nubes_mia_antartica/' } };
+const PROPIO = () => FUENTE !== 'servicio';
+const ETIQ = { servicio: 'WRF', mia: 'WRF MIA', antartica: 'WRF MIA Antártica' };
 let FUENTE = 'servicio';
 let FAV = new Set(); try { FAV = new Set(JSON.parse(localStorage.getItem('ia_fav') || '[]')); ZONA = localStorage.getItem('ia_zona') || ''; } catch (e) {}
 const guardarFav = () => { try { localStorage.setItem('ia_fav', JSON.stringify([...FAV])); } catch (e) {} };
@@ -360,6 +368,7 @@ L.control.zoom({ position: 'topleft' }).addTo(map);
 L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map);
 map.createPane('landPane').style.zIndex = 250;
 map.createPane('vientoPane').style.zIndex = 330;
+map.createPane('nubesPane').style.zIndex = 335; map.getPane('nubesPane').style.pointerEvents = 'none';
 map.createPane('flechasPane').style.zIndex = 340; map.getPane('flechasPane').style.pointerEvents = 'none';
 map.createPane('metPane').style.zIndex = 360;
 map.createPane('lblPane').style.zIndex = 450; map.getPane('lblPane').style.pointerEvents = 'none';
@@ -385,7 +394,7 @@ document.getElementById('selBase').onchange = e => { BASE_ELEGIDA = true; ponerB
 // que la persona ya haya elegido uno a mano o esté sin conexión.
 function baseSegunVista() {
   if (BASE_ELEGIDA || navigator.onLine === false || base === BASES.cos) return;
-  const claro = FUENTE === 'mia' && !matchMedia('(prefers-color-scheme: dark)').matches;
+  const claro = PROPIO() && !matchMedia('(prefers-color-scheme: dark)').matches;
   const quiere = claro ? 'oc' : 'sat';
   if (base !== BASES[quiere]) ponerBase(quiere);
 }
@@ -469,7 +478,7 @@ const capaFlechas = new Flechas();
 // El campo propio viaja como PNG: la componente este en el rojo, la norte en el
 // verde y la validez en el alfa. Pesa del orden de veinte veces menos que el
 // mismo dato en JSON, que es lo que permite publicar varios plazos al día.
-function campoDesdePng(c, escalaMs) {
+function campoDesdePng(c, escalaMs, dir) {
   return new Promise(res => {
     const im = new Image();
     im.onload = () => {
@@ -488,40 +497,112 @@ function campoDesdePng(c, escalaMs) {
       res(Object.assign({}, c, { u, v, opacidad: 0.78, ancho: Math.min(560, Math.max(320, Math.round(c.nlon * 1.4))) }));
     };
     im.onerror = () => res(null);
-    im.src = 'data/viento_mia/' + c.archivo;
+    im.src = dir + c.archivo;
   });
 }
-async function cargarVientoMia() {
-  const ind = await leerJSON('data/viento_mia/indice.json');
+// De todos los plazos publicados se toma el más cercano a la hora actual: la
+// corrida es diaria y sin esto el mapa mostraría el campo de la madrugada.
+// Del lote de ese plazo, el dominio más fino va primero.
+function plazoCercano(campos) {
   const t = c => Date.parse(c.valido), ahora = Date.now();
-  // De todos los plazos publicados se toma el más cercano a la hora actual: la
-  // corrida es diaria y sin esto el mapa mostraría el campo de la madrugada.
-  const cerca = ind.campos.reduce((a, b) => Math.abs(t(b) - ahora) < Math.abs(t(a) - ahora) ? b : a);
-  const lote = ind.campos.filter(c => c.valido === cerca.valido)
-    .sort((a, b) => Math.abs(a.dlon) - Math.abs(b.dlon));
+  const cerca = campos.reduce((a, b) => Math.abs(t(b) - ahora) < Math.abs(t(a) - ahora) ? b : a);
+  return campos.filter(c => c.valido === cerca.valido).sort((a, b) => Math.abs(a.dlon) - Math.abs(b.dlon));
+}
+async function cargarVientoMia(dir) {
+  const ind = await leerJSON(dir + 'indice.json');
   const campos = [];
-  for (const c of lote) { const d = await campoDesdePng(c, ind.escala_ms); if (d) campos.push(d); }
+  for (const c of plazoCercano(ind.campos)) { const d = await campoDesdePng(c, ind.escala_ms, dir); if (d) campos.push(d); }
   if (!campos.length) throw new Error('sin campos legibles');
   const res = campos.map(c => c.resolucion).join(' y ');
-  return [Object.assign({}, campos[0], { etiqueta: `WRF propio ${res}` }), campos];
+  return [Object.assign({}, campos[0], { etiqueta: `WRF propio ${res} · corrida ${fmtCiclo(ind.ciclo)}` }), campos];
 }
+const fmtCiclo = c => { const m = String(c || '').match(/^(\d{4})(\d{2})(\d{2})(\d{2})/); return m ? `${m[3]}/${m[2]} ${m[4]}Z` : escH(c || '–'); };
 async function cargarViento() {
   try {
-    if (FUENTE === 'mia') { [VIENTO, CAMPOS] = await cargarVientoMia(); }
+    if (PROPIO()) { [VIENTO, CAMPOS] = await cargarVientoMia(CARPETA[FUENTE].viento); }
     else { VIENTO = await leerJSON('data/viento_gfs.json'); CAMPOS = [VIENTO]; }
   } catch (e) { VIENTO = null; CAMPOS = []; }
   baseSegunVista();
   pintarCampo(); if (capaFlechas._m) capaFlechas._dib(); leyendaViento();
+  cargarNubes();
 }
-const leyendaViento = () => { document.getElementById('leyV').style.display = VIENTO && map.hasLayer(capaViento) ? '' : 'none'; };
+
+// ---- Nubosidad del modelo propio. Cada PNG trae la fracción de nubes baja,
+// media y alta en rojo, verde y azul (0 a 255) y el alfa marca dónde hay dato.
+// Se dibuja la nubosidad total por superposición máxima, la misma convención de
+// exportar_nubes.py: blanco con opacidad según la fracción, en octas.
+const capaNubes = L.layerGroup();
+let NUBES = null;
+function nubesDesdePng(c, dir) {
+  return new Promise(res => {
+    const im = new Image();
+    im.onload = () => {
+      const cv = document.createElement('canvas'); cv.width = c.nlon; cv.height = c.nlat;
+      const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0);
+      let px; try { px = cx.getImageData(0, 0, c.nlon, c.nlat).data; } catch (e) { return res(null); }
+      const n = c.nlat * c.nlon, f = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const k = i * 4; f[i] = px[k + 3] < 128 ? NaN : Math.max(px[k], px[k + 1], px[k + 2]) / 255; }
+      res(Object.assign({}, c, { f }));
+    };
+    im.onerror = () => res(null);
+    im.src = dir + c.archivo;
+  });
+}
+function fraccionEn(N, lat, lon) {
+  const fi = (N.lat0 - lat) / -N.dlat, fj = (lon - N.lon0) / N.dlon;
+  if (fi < 0 || fj < 0 || fi > N.nlat - 1 || fj > N.nlon - 1) return null;
+  const v = N.f[Math.round(fi) * N.nlon + Math.round(fj)];
+  return isFinite(v) ? v : null;
+}
+function imagenNubes(N, fino) {
+  const n = N.lat0, s = N.lat0 + N.dlat * (N.nlat - 1), w = N.lon0, e = N.lon0 + N.dlon * (N.nlon - 1);
+  const W = Math.min(560, Math.max(320, Math.round(N.nlon * 1.4))), my = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)), y0 = my(n), y1 = my(s);
+  const H = Math.round(W * (y0 - y1) / ((e - w) * Math.PI / 180));
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d'); const img = ctx.createImageData(W, H);
+  for (let y = 0; y < H; y++) {
+    const la = (2 * Math.atan(Math.exp(y0 - (y0 - y1) * (y + 0.5) / H)) - Math.PI / 2) * 180 / Math.PI;
+    for (let x = 0; x < W; x++) {
+      const lo = w + (e - w) * (x + 0.5) / W;
+      // Donde hay un dominio más fino, el grueso no pinta: si no, se sumarían dos capas blancas.
+      if (fino && fraccionEn(fino, la, lo) != null) continue;
+      const fr = fraccionEn(N, la, lo), k = (y * W + x) * 4; if (fr == null || fr < 0.125) continue;
+      img.data[k] = 245; img.data[k + 1] = 248; img.data[k + 2] = 252; img.data[k + 3] = Math.round(40 + 175 * fr);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return L.imageOverlay(cv.toDataURL(), [[s, w], [n, e]], { pane: 'nubesPane', opacity: 0.85, interactive: false });
+}
+async function cargarNubes() {
+  capaNubes.clearLayers(); NUBES = null;
+  document.getElementById('cmNubes').hidden = !PROPIO();
+  if (PROPIO()) {
+    try {
+      const dir = CARPETA[FUENTE].nubes, ind = await leerJSON(dir + 'indice.json'), lote = [];
+      for (const c of plazoCercano(ind.campos)) { const d = await nubesDesdePng(c, dir); if (d) lote.push(d); }
+      if (lote.length) {
+        NUBES = { valido: lote[0].valido, ciclo: ind.ciclo, res: lote.map(c => c.resolucion).join(' y ') };
+        lote.forEach((N, i) => capaNubes.addLayer(imagenNubes(N, i > 0 ? lote[0] : null)));
+        const d = new Date(NUBES.valido);
+        document.getElementById('nubesHora').textContent = `WRF propio ${NUBES.res} · corrida ${fmtCiclo(NUBES.ciclo)} · válido ${isNaN(d) ? '–' : fmtDM(d)} (hora Chile)`;
+      }
+    } catch (e) { NUBES = null; }
+  }
+  leyendaViento();
+}
+const leyendaViento = () => {
+  const v = VIENTO && map.hasLayer(capaViento), nb = NUBES && map.hasLayer(capaNubes);
+  document.getElementById('leyV').style.display = v || nb ? '' : 'none';
+  document.getElementById('leyV').querySelectorAll(':scope > b, :scope > small, :scope > .barra, :scope > .esc').forEach(el => el.style.display = v ? '' : 'none');
+  document.getElementById('leyN').style.display = nb ? '' : 'none';
+};
 
 // ---- Capas del mapa (menú flotante)
 let capaIA = L.layerGroup();
-const CAPAS_M = { viento: capaViento, flechas: capaFlechas, met: capaMet, chips: capaIA };
+const CAPAS_M = { viento: capaViento, nubes: capaNubes, flechas: capaFlechas, met: capaMet, chips: capaIA };
 let ESTC = {}; try { ESTC = JSON.parse(localStorage.getItem('ia_capas') || '{}'); } catch (e) {}
 document.querySelectorAll('#capasMapa input').forEach(ch => {
   const k = ch.dataset.c; if (k in ESTC) ch.checked = !!ESTC[k];
-  const aplicar = () => { const l = CAPAS_M[k]; if (ch.checked) { if (!map.hasLayer(l)) l.addTo(map); } else if (map.hasLayer(l)) map.removeLayer(l); if (k === 'viento') leyendaViento(); if (k === 'chips' && ch.checked) setTimeout(despejar, 0); };
+  const aplicar = () => { const l = CAPAS_M[k]; if (ch.checked) { if (!map.hasLayer(l)) l.addTo(map); } else if (map.hasLayer(l)) map.removeLayer(l); if (k === 'viento' || k === 'nubes') leyendaViento(); if (k === 'chips' && ch.checked) setTimeout(despejar, 0); };
   ch.onchange = () => { ESTC[k] = ch.checked; try { localStorage.setItem('ia_capas', JSON.stringify(ESTC)); } catch (e) {} aplicar(); };
   aplicar();
 });
@@ -559,7 +640,7 @@ const N2_IA = ['PUERTOCHACABUCO', 'ISLAROBINSONCRUSOE', 'CALDERA', 'COQUIMBO', '
 const baseIA = c => c.replace(/_(norte|centro|sur|1dom|Antartica)_d\d+$/, '');
 const NIVEL = c => N1_IA.includes(baseIA(c)) ? 1 : N2_IA.includes(baseIA(c)) ? 2 : 3;
 const nivelZoom = () => { const z = map.getZoom(); return z < 5.5 ? 1 : z < 6.5 ? 2 : 3; };
-function chipVisible(c) { const b = DATOS.bahias.find(x => x.codigo === c) || {}; return c === SEL || NIVEL(c) <= nivelZoom() || ((ZONA || VISTA === 'fav' || BUSCA) && coincide(b) && map.getZoom() >= 5); }
+function chipVisible(c) { if (FUENTE === 'antartica') return true; const b = DATOS.bahias.find(x => x.codigo === c) || {}; return c === SEL || NIVEL(c) <= nivelZoom() || ((ZONA || VISTA === 'fav' || BUSCA) && coincide(b) && map.getZoom() >= 5); }
 const CIUDADES = ['ARICA','IQUIQUE','ANTOFAGASTA','CHANARAL','CALDERA','HUASCO','COQUIMBO','LOSVILOS','QUINTERO','VALPARAISO','TALCAHUANO','CORRAL','PUERTOMONTT','CASTRO','QUELLON','CMORALEDA','PUERTOCHACABUCO','GOLFOPENAS','PUERTONATALES','PUNTAARENAS','PUERTOWILLIAMS','A_FILDES'];
 const PRINCIPALES = ['ARICA','IQUIQUE','ANTOFAGASTA','VALPARAISO','TALCAHUANO','PUERTOMONTT','PUNTAARENAS','PUERTOWILLIAMS','A_FILDES'];
 const PRIORIDAD = c => c === SEL ? -1 : PRINCIPALES.includes(baseIA(c)) ? 0 : CIUDADES.includes(baseIA(c)) ? 1 : 2;
@@ -585,8 +666,11 @@ function despejar() {
 }
 map.on('zoomend', () => setTimeout(despejar, 0));
 const VISTA_INI = [[-56.5, -82], [-17.5, -66]];
+// Drake, Shetland del Sur y Península hasta Bahía Margarita
+const VISTA_ANT = [[-68.3, -72], [-61.2, -54]];
 function encuadrar() {
   const pts = visibles().map(b => IA_POS[b.codigo]).filter(Boolean);
+  if (FUENTE === 'antartica' && !BUSCA && VISTA !== 'fav') { map.fitBounds(VISTA_ANT); return; }
   if (!pts.length || (!ZONA && VISTA !== 'fav' && !BUSCA)) { map.fitBounds(VISTA_INI); return; }
   map.fitBounds(L.latLngBounds(pts).pad(0.15), { maxZoom: 8, paddingTopLeft: [20, 20], paddingBottomRight: [150, 20] });
 }
@@ -697,10 +781,11 @@ function pintarDetalle() {
     return `<div style="border-top:1px solid var(--line);padding:6px 0"><b style="text-transform:capitalize">${escH(fDia(d.fecha, true))}</b><div>${escH(d.nubosidad)}${d.nubosidad_detalle ? ' · ' + escH(d.nubosidad_detalle) : ''}</div><div>Viento: ${escH(d.viento)}</div>${o ? `<div>Oleaje: ${escH(o.rango)} · ${escH(o.estado.toLowerCase())} (${escH(o.dir_txt || '–')}${o.periodo != null ? ', ' + String(o.periodo).replace('.', ',') + ' s' : ''})</div>` : sinOla(b) ? '<div>Oleaje: sin cobertura del modelo</div>' : ''}${d.precipitacion ? `<div style="color:#7fc4ff">${escH(d.precipitacion)}</div>` : ''}</div>`; }).join('')}</div></details>` : '';
   el.innerHTML = ban +
     `<div class="card"><h3>Condiciones actuales</h3>${cond}</div>` +
-    `<div class="card"><h3><svg width="20" height="20" viewBox="0 0 24 24" fill="#2f8cff"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5" fill="#0d2136"/></svg>Pronóstico ${FUENTE === 'mia' ? 'WRF MIA' : 'WRF + IA'} <span class="badge der">Experimental</span></h3><div class="tabsG" id="tabsG">${tabs}${b.imagen ? `<a class="btnS" style="margin-left:auto" href="${escH(b.imagen)}" target="_blank" rel="noopener">Meteograma ↗</a>` : ''}</div><div id="graf">${grafico(b)}</div></div>` +
+    `<div class="card"><h3><svg width="20" height="20" viewBox="0 0 24 24" fill="#2f8cff"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5" fill="#0d2136"/></svg>Pronóstico ${PROPIO() ? ETIQ[FUENTE] : 'WRF + IA'} <span class="badge der">Experimental</span></h3><div class="tabsG" id="tabsG">${tabs}${b.imagen ? `<a class="btnS" style="margin-left:auto" href="${escH(b.imagen)}" target="_blank" rel="noopener">Meteograma ↗</a>` : ''}</div><div id="graf">${grafico(b)}</div></div>` +
     ia +
     (dias ? `<div class="card"><h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Resumen próximos días<a class="btnS der" href="pronosticos.html" title="Pronósticos marítimos publicados">Ver más →</a></h3><div class="dias3">${dias}</div>${tabla}</div>` : '') +
-    `<div class="pieN">Generado automáticamente por inteligencia artificial (Claude) a partir de los meteogramas del modelo WRF (3 km; 9 km donde no hay 3 km; 10 km en la Antártica; 27 km en Juan Fernández). Oleaje: altura significativa máxima del día del modelo marino de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, en rangos de 1 m; no resuelve fiordos ni canales angostos. Producto <b>referencial y experimental</b>: no reemplaza los pronósticos y avisos oficiales.</div>`;
+    (FUENTE === 'antartica' ? `<div class="pieN">Redacción automática (sin IA) desde la salida del modelo propio WRF 4.8.1 (ARW), corrido en el Mac mini M6 con condiciones iniciales NOAA GFS 0,25°: 4 km en las Shetland del Sur, el Estrecho Bransfield y el Gerlache; 12 km en el Paso Drake y el resto de la Península. Hielo marino fraccionario del GFS. Nubosidad en octas según la fracción de nubes del modelo. Posiciones de las bases referenciales. Producto <b>referencial y experimental</b>: no reemplaza los pronósticos y avisos oficiales.</div>` :
+    `<div class="pieN">Generado automáticamente por inteligencia artificial (Claude) a partir de los meteogramas del modelo WRF (3 km; 9 km donde no hay 3 km; 10 km en la Antártica; 27 km en Juan Fernández). Oleaje: altura significativa máxima del día del modelo marino de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, en rangos de 1 m; no resuelve fiordos ni canales angostos. Producto <b>referencial y experimental</b>: no reemplaza los pronósticos y avisos oficiales.</div>`);
   el.querySelectorAll('.fav').forEach(bt => bt.onclick = () => alternarFav(bt.dataset.f));
   el.querySelectorAll('#tabsG button').forEach(bt => bt.onclick = () => { TAB = bt.dataset.t; el.querySelectorAll('#tabsG button').forEach(x => x.classList.toggle('on', x === bt)); document.getElementById('graf').innerHTML = grafico(b); });
 }
@@ -719,7 +804,7 @@ function seleccionar(cod, volar) {
 // ============================ Carga ============================
 async function cargar() {
   try {
-    document.body.classList.toggle('mia', FUENTE === 'mia');
+    document.body.classList.toggle('mia', PROPIO());
     DATOS = await leerJSON(ARCHIVO[FUENTE]);
     const [o, e] = await Promise.all([leerJSON('data/oleaje.json').catch(() => null), leerJSON('data/estaciones.json').catch(() => null)]);
     if (o) OLA = o;
@@ -737,17 +822,19 @@ async function cargar() {
       if (ZONA && !DATOS.bahias.some(x => x.zona === ZONA)) ZONA = '';
     }
     const n = DATOS.bahias.filter(b => b.pronostico).length;
-    const org = FUENTE === 'mia' ? ' · modelo propio, corrida ' + escH(String(DATOS.ciclo || '')) : '';
+    const org = PROPIO() ? ' · modelo propio, corrida ' + escH(String(DATOS.ciclo || '')) : '';
+    const lug = FUENTE === 'antartica' ? 'bases' : 'bahías';
     // En pantalla chica el subtítulo se reduce a lo que identifica la vista.
     document.getElementById('sub').innerHTML =
-      `<span class="subC">${DATOS.bahias.length} bahías · ${FUENTE === 'mia' ? 'WRF MIA' : 'WRF'}</span>` +
+      `<span class="subC">${DATOS.bahias.length} ${lug} · ${ETIQ[FUENTE]}</span>` +
       `<span class="subL">${n} de ${DATOS.bahias.length} lugares con pronóstico${org} · revisado ${escH(fmtHora(DATOS.actualizado))} (hora Chile)</span>`;
     pintarDia(); pintarChips(); todo();
+    if (REENCUADRAR) { REENCUADRAR = false; encuadrar(); }
     if (PRIMERA) { encuadrar(); const li = document.querySelector('#lista .bi.sel'); if (li && innerWidth > 1000) li.scrollIntoView({ block: 'center' }); }
     PRIMERA = false;
   } catch (e) {
     document.getElementById('sub').textContent = 'Sin datos';
-    document.getElementById('lista').innerHTML = FUENTE === 'mia'
+    document.getElementById('lista').innerHTML = PROPIO()
       ? '<div class="vacio">El modelo propio todavía no ha publicado una corrida. Corre una vez al día, de madrugada.</div>'
       : '<div class="vacio">Los pronósticos aún no están disponibles. Se generan con la próxima corrida del modelo.</div>';
   }
@@ -755,16 +842,23 @@ async function cargar() {
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', baseSegunVista); } catch (e) {}
 map.fitBounds(VISTA_INI);
 // La pestaña del modelo propio se muestra solo cuando hay una corrida publicada, para no ofrecer una vista vacía.
-leerJSON(ARCHIVO.mia).then(j => {
-  if (!j || !(j.bahias || []).length) return;
+// Lo mismo para la Antártica: el botón aparece cuando hay corrida antártica publicada.
+let REENCUADRAR = false;
+const hayCorrida = f => leerJSON(ARCHIVO[f]).then(j => !!(j && (j.bahias || []).length)).catch(() => false);
+Promise.all([hayCorrida('mia'), hayCorrida('antartica')]).then(([mia, ant]) => {
+  if (!mia && !ant) return;
   const g = document.getElementById('tabsFuente'); g.hidden = false;
+  g.querySelector('[data-f="mia"]').hidden = !mia;
+  g.querySelector('[data-f="antartica"]').hidden = !ant;
   g.querySelectorAll('button').forEach(bt => bt.onclick = () => {
     if (bt.dataset.f === FUENTE) return;
-    FUENTE = bt.dataset.f;
+    const antes = FUENTE; FUENTE = bt.dataset.f;
     g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === bt));
+    // Al entrar o salir de la Antártica el mapa cambia de región
+    if (antes === 'antartica' || FUENTE === 'antartica') { REENCUADRAR = true; ZONA = ''; }
     cargar(); cargarViento();
   });
-}).catch(() => {});
+});
 cargar(); cargarViento();
 setInterval(cargar, 10 * 60000); setInterval(cargarViento, 30 * 60000);
 setInterval(async () => {

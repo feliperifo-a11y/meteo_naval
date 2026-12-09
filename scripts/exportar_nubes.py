@@ -69,13 +69,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--wrf", required=True, help="carpeta con los wrfout_d0?_* de la corrida")
     ap.add_argument("--repo", required=True, help="raíz del repositorio meteo_naval")
+    ap.add_argument("--viento", default="viento_mia", help="carpeta de data/ con el viento (da malla y plazos)")
+    ap.add_argument("--salida", default="nubes_mia", help="carpeta de data/ donde dejar la nubosidad")
     a = ap.parse_args()
-    ind_v = json.load(open(os.path.join(a.repo, "data", "viento_mia", "indice.json"), encoding="utf-8"))
+    ind_v = json.load(open(os.path.join(a.repo, "data", a.viento, "indice.json"), encoding="utf-8"))
     mallas, plazos = {}, set()
     for c in ind_v["campos"]:
         mallas[c["dominio"]] = {k: c[k] for k in ("lat0", "dlat", "nlat", "lon0", "dlon", "nlon", "resolucion")}
         plazos.add(c["valido"])
-    sal = os.path.join(a.repo, "data", "nubes_mia")
+    sal = os.path.join(a.repo, "data", a.salida)
     os.makedirs(sal, exist_ok=True)
     for f in glob.glob(os.path.join(sal, "*.png")):
         os.remove(f)
@@ -113,7 +115,7 @@ def main():
     if not campos:
         raise SystemExit("exportar_nubes: no encontré wrfout con los plazos del viento")
     json.dump({"fuente": ind_v.get("fuente", "WRF propio").replace("viento a 10 m", "nubosidad (CLDFRA)"),
-               "ciclo": ind_v.get("ciclo"), "generado": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+               "ciclo": ind_v.get("ciclo"), "dominio": ind_v.get("dominio", "chile"), "generado": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                "capas": {"rojo": "baja (0–2000 m)", "verde": "media (2000–6000 m)", "azul": "alta (> 6000 m)"},
                "base": {"unidad": "m", "escala": 10, "umbral_cldfra": UMBRAL_BASE, "max_m": BASE_MAX_M},
                "campos": sorted(campos, key=lambda c: (c["valido"], c["dominio"]))},
