@@ -340,10 +340,10 @@ const flechaDir = (g, px = 26) => g == null ? '' : `<svg width="${px}" height="$
 let DATOS = null, OLA = null, EST = [], ZONA = '', VISTA = 'todas', BUSCA = '', DIA = 0, SEL = null, PRIMERA = true, TAB = 'viento';
 // Dos modelos para las mismas bahías: el de los meteogramas, que cubre toda la costa, y el propio del Mac mini M6,
 // que corre una vez al día y por ahora llega a menos lugares. Cada uno en su archivo, para que no se pisen.
-const ARCHIVO = { servicio: 'data/wrf_ia.json', mia: 'data/wrf_propio.json', antartica: 'data/wrf_antartica.json' };
+const ARCHIVO = { servicio: 'data/wrf_ia.json', mia: 'data/wrf_propio.json', antartica: 'data/nubes_mia/antartica/wrf_antartica.json' };
 // Campos del modelo propio por pestaña: el de Chile y el antártico (12 km + 4 km) viven en carpetas separadas.
 const CARPETA = { mia: { viento: 'data/viento_mia/', nubes: 'data/nubes_mia/' },
-  antartica: { viento: 'data/viento_mia_antartica/', nubes: 'data/nubes_mia_antartica/' } };
+  antartica: { viento: 'data/nubes_mia/antartica/viento/', nubes: 'data/nubes_mia/antartica/nubes/' } };
 const PROPIO = () => FUENTE !== 'servicio';
 const ETIQ = { servicio: 'WRF', mia: 'WRF MIA', antartica: 'WRF MIA Antártica' };
 let FUENTE = 'servicio';
