@@ -1,0 +1,11 @@
+# Dependabot propone una vez al mes la actualización de las acciones de GitHub fijadas por commit
+# en .github/workflows/. Cada propuesta llega como pull request y no se aplica sola.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      acciones:
+        patterns: ["*"]
