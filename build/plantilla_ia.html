@@ -497,7 +497,8 @@ function campoDesdePng(c, escalaMs, dir) {
       res(Object.assign({}, c, { u, v, opacidad: 0.78, ancho: Math.min(560, Math.max(320, Math.round(c.nlon * 1.4))) }));
     };
     im.onerror = () => res(null);
-    im.src = dir + c.archivo;
+    // El nombre del PNG se repite si se republica el mismo ciclo: la versión evita el caché viejo.
+    im.src = dir + c.archivo + (c.ver ? '?v=' + encodeURIComponent(c.ver) : '');
   });
 }
 // De todos los plazos publicados se toma el más cercano a la hora actual: la
@@ -511,7 +512,7 @@ function plazoCercano(campos) {
 async function cargarVientoMia(dir) {
   const ind = await leerJSON(dir + 'indice.json');
   const campos = [];
-  for (const c of plazoCercano(ind.campos)) { const d = await campoDesdePng(c, ind.escala_ms, dir); if (d) campos.push(d); }
+  for (const c of plazoCercano(ind.campos)) { const d = await campoDesdePng(Object.assign({ ver: ind.generado || ind.ciclo }, c), ind.escala_ms, dir); if (d) campos.push(d); }
   if (!campos.length) throw new Error('sin campos legibles');
   const res = campos.map(c => c.resolucion).join(' y ');
   return [Object.assign({}, campos[0], { etiqueta: `WRF propio ${res} · corrida ${fmtCiclo(ind.ciclo)}` }), campos];
@@ -545,7 +546,8 @@ function nubesDesdePng(c, dir) {
       res(Object.assign({}, c, { f }));
     };
     im.onerror = () => res(null);
-    im.src = dir + c.archivo;
+    // El nombre del PNG se repite si se republica el mismo ciclo: la versión evita el caché viejo.
+    im.src = dir + c.archivo + (c.ver ? '?v=' + encodeURIComponent(c.ver) : '');
   });
 }
 function fraccionEn(N, lat, lon) {
@@ -578,7 +580,7 @@ async function cargarNubes() {
   if (PROPIO()) {
     try {
       const dir = CARPETA[FUENTE].nubes, ind = await leerJSON(dir + 'indice.json'), lote = [];
-      for (const c of plazoCercano(ind.campos)) { const d = await nubesDesdePng(c, dir); if (d) lote.push(d); }
+      for (const c of plazoCercano(ind.campos)) { const d = await nubesDesdePng(Object.assign({ ver: ind.generado || ind.ciclo }, c), dir); if (d) lote.push(d); }
       if (lote.length) {
         NUBES = { valido: lote[0].valido, ciclo: ind.ciclo, res: lote.map(c => c.resolucion).join(' y ') };
         lote.forEach((N, i) => capaNubes.addLayer(imagenNubes(N, i > 0 ? lote[0] : null)));
