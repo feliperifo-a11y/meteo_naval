@@ -16,7 +16,8 @@ Uso
   python3 asistente_local.py --pregunta "…"        una pregunta por la terminal
   python3 asistente_local.py --probar              prueba las herramientas sin el modelo
 
-Variables: MN_MODELO (qwen3:4b), MN_HOSTS (127.0.0.1), MN_PUERTO (8765), MN_OLLAMA (http://127.0.0.1:11434).
+Variables: MN_MODELO (qwen3:4b), MN_HOSTS (127.0.0.1), MN_PUERTO (8765), MN_OLLAMA (http://127.0.0.1:11434),
+MN_ORIGENES_LOCALES (0; con 1 acepta páginas servidas en localhost para pruebas).
 Solo biblioteca estándar de Python 3.9+.
 """
 import json, math, os, re, ssl, sys, threading, time, unicodedata, difflib, urllib.request, urllib.parse
@@ -37,6 +38,17 @@ RAW = "https://raw.githubusercontent.com/feliperifo-a11y/meteo_naval/main/"
 SITIO = os.environ.get("MN_SITIO", "https://meteoia.cl/").rstrip("/") + "/"   # datos vivos (GitHub Pages)
 ORIGENES = {"https://meteoia.cl", "https://www.meteoia.cl", "https://feliperifo-a11y.github.io",
             "https://trombasmarinas.cl", "https://www.trombasmarinas.cl"}
+# Orígenes locales (http://localhost:PUERTO, http://127.0.0.1:PUERTO) solo para probar el sitio en este equipo.
+# Desactivados por defecto: cualquier página o programa del equipo podría usar el asistente con la cookie de
+# Cloudflare Access. Se activan con MN_ORIGENES_LOCALES=1. Se compara el host exacto: "http://localhost.otro.com" no pasa.
+ORIGENES_LOCALES = os.environ.get("MN_ORIGENES_LOCALES", "") == "1"
+
+
+def origen_local(o):
+    m = re.fullmatch(r"http://(localhost|127\.0\.0\.1)(:\d{1,5})?", o or "")
+    return m is not None
+
+
 HORIZONTE_DIAS = 5          # el sitio publica viento y oleaje de 0 a 120 h
 MAX_RONDAS = 4              # llamadas a herramientas por pregunta
 VERSION = "2.7"
@@ -1636,7 +1648,7 @@ def wa_recibir(cfg, carga):
 class Manejador(BaseHTTPRequestHandler):
     def _cors(self):
         o = self.headers.get("Origin", "")
-        if o in ORIGENES or o.startswith("http://localhost") or o.startswith("http://127.0.0.1"):
+        if o in ORIGENES or (ORIGENES_LOCALES and origen_local(o)):
             self.send_header("Access-Control-Allow-Origin", o)
             self.send_header("Access-Control-Allow-Credentials", "true")   # cookie de Cloudflare Access
             self.send_header("Vary", "Origin")
