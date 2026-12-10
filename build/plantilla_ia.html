@@ -74,6 +74,21 @@ main{flex:1;display:grid;grid-template-columns:72px 340px minmax(0,1fr) 410px;mi
 .leyV .esc{display:flex;justify-content:space-between;font-size:10.5px;color:#c9d9ea}
 #leyN{margin-top:6px}
 .leyV .barN{background:linear-gradient(90deg,#3d5a76 0%,#8496a8 25%,#b9c6d3 50%,#dfe7ef 75%,#ffffff 100%)}
+/* nubosidad por niveles: una barra por capa, todas con la misma escala en octas */
+.filN{display:flex;align-items:center;gap:8px}.filN>span{flex:0 0 40px;font-size:11px;color:var(--mut)}
+.leyV .filN .barra{flex:1;height:8px;margin:3px 0}
+.leyV .barB{background:linear-gradient(90deg,#3d5a76,#f0f4f8)}
+.leyV .barM{background:linear-gradient(90deg,#3d5a76,#6eb9ff)}
+.leyV .barA{background:linear-gradient(90deg,#3d5a76,#cda0ff)}
+.leyV .escN{margin-left:48px}
+#cmNubes .cm svg path{stroke:none}
+/* condiciones del modelo bajo el cursor */
+#curTip{position:absolute;z-index:850;pointer-events:none;padding:7px 10px;white-space:nowrap}#curTip[hidden]{display:none}
+.cur{min-width:215px;font-size:12px;line-height:1.35}
+.cur .curH b{display:block;font-size:12.5px}.cur .curH span{color:var(--mut);font-size:10.5px}
+.cur .curG{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin-top:6px}
+.cur .curG span{color:var(--mut)}.cur .curG b{text-align:right;font-weight:700}
+.cur .curP{margin-top:5px;color:var(--mut);font-size:10.5px;white-space:normal;max-width:230px}
 #baseStatus{position:absolute;left:50%;transform:translateX(-50%);top:10px;z-index:900;background:rgba(10,26,44,.94);border:1px solid var(--line);border-radius:7px;padding:5px 10px;font-size:12px;display:none}
 #baseStatus.on{display:block}
 .mLbl{background:none;border:0}
@@ -275,14 +290,14 @@ body.mia .d3 .n{font-size:14px}
     <button type="button" id="btnCapasM" title="Capas del mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></button>
     <div id="capasMapa">
       <label class="cm"><input type="checkbox" data-c="viento" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/></svg>Viento (color)</label>
-      <label class="cm" id="cmNubes" hidden><input type="checkbox" data-c="nubes" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 18Z"/></svg>Nubosidad</label>
+      <div id="cmNubes" hidden><label class="cm"><input type="checkbox" data-c="nubA" checked><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 18Z" fill="#cda0ff" stroke="#3d5a76" stroke-width="1"/></svg>Nubosidad alta</label><label class="cm"><input type="checkbox" data-c="nubM" checked><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 18Z" fill="#6eb9ff" stroke="#3d5a76" stroke-width="1"/></svg>Nubosidad media</label><label class="cm"><input type="checkbox" data-c="nubB" checked><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 18Z" fill="#f0f4f8" stroke="#3d5a76" stroke-width="1"/></svg>Nubosidad baja</label></div>
       <label class="cm"><input type="checkbox" data-c="flechas" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 19 19 5M19 5h-7M19 5v7"/></svg>Flechas de viento</label>
       <label class="cm"><input type="checkbox" data-c="met" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg>METAREA XV</label>
       <label class="cm"><input type="checkbox" data-c="chips" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="7" width="18" height="10" rx="3"/><circle cx="8" cy="12" r="2"/></svg>Etiquetas</label>
       <div class="t">Mapa base</div>
       <select id="selBase" aria-label="Mapa base"><option value="sat">Imagen satelital</option><option value="oc">Océano (claro)</option><option value="cos">Sin conexión (costa)</option></select>
     </div>
-    <div class="leyV" id="leyV" style="display:none"><b>Viento a 10 m (kt)</b><small id="vientoHora"></small><div class="barra"></div><div class="esc"><span>0</span><span>5</span><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span><span>35</span><span>40+</span></div><div id="leyN" style="display:none"><b>Nubosidad total (octas)</b><small id="nubesHora"></small><div class="barra barN"></div><div class="esc"><span>0</span><span>2</span><span>4</span><span>6</span><span>8</span></div></div></div>
+    <div class="leyV" id="leyV" style="display:none"><b>Viento a 10 m (kt)</b><small id="vientoHora"></small><div class="barra"></div><div class="esc"><span>0</span><span>5</span><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span><span>35</span><span>40+</span></div><div id="leyN" style="display:none"><b>Nubosidad por niveles (octas)</b><small id="nubesHora"></small><div class="filN" data-n="nubA"><span>Alta</span><div class="barra barA"></div></div><div class="filN" data-n="nubM"><span>Media</span><div class="barra barM"></div></div><div class="filN" data-n="nubB"><span>Baja</span><div class="barra barB"></div></div><div class="esc escN"><span>0</span><span>2</span><span>4</span><span>6</span><span>8</span></div></div></div>
     <div id="baseStatus"><span class="txt"></span></div>
   </section>
   <aside class="det" id="det"><div class="card vacio">Elige una bahía en la lista o en el mapa.</div></aside>
@@ -342,8 +357,9 @@ let DATOS = null, OLA = null, EST = [], ZONA = '', VISTA = 'todas', BUSCA = '', 
 // que corre una vez al día y por ahora llega a menos lugares. Cada uno en su archivo, para que no se pisen.
 const ARCHIVO = { servicio: 'data/wrf_ia.json', mia: 'data/wrf_propio.json', antartica: 'data/nubes_mia/antartica/wrf_antartica.json' };
 // Campos del modelo propio por pestaña: el de Chile y el antártico (12 km + 4 km) viven en carpetas separadas.
-const CARPETA = { mia: { viento: 'data/viento_mia/', nubes: 'data/nubes_mia/' },
-  antartica: { viento: 'data/nubes_mia/antartica/viento/', nubes: 'data/nubes_mia/antartica/nubes/' } };
+// superficie: temperatura a 2 m, presión reducida al nivel del mar y precipitación (scripts/exportar_superficie.py).
+const CARPETA = { mia: { viento: 'data/viento_mia/', nubes: 'data/nubes_mia/', sup: 'data/nubes_mia/superficie/' },
+  antartica: { viento: 'data/nubes_mia/antartica/viento/', nubes: 'data/nubes_mia/antartica/nubes/', sup: 'data/nubes_mia/antartica/superficie/' } };
 const PROPIO = () => FUENTE !== 'servicio';
 const ETIQ = { servicio: 'WRF', mia: 'WRF MIA', antartica: 'WRF MIA Antártica' };
 let FUENTE = 'servicio';
@@ -368,7 +384,7 @@ L.control.zoom({ position: 'topleft' }).addTo(map);
 L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map);
 map.createPane('landPane').style.zIndex = 250;
 map.createPane('vientoPane').style.zIndex = 330;
-map.createPane('nubesPane').style.zIndex = 335; map.getPane('nubesPane').style.pointerEvents = 'none';
+[['nubAPane', 333], ['nubMPane', 334], ['nubBPane', 335]].forEach(([n, z]) => { map.createPane(n).style.zIndex = z; map.getPane(n).style.pointerEvents = 'none'; });
 map.createPane('flechasPane').style.zIndex = 340; map.getPane('flechasPane').style.pointerEvents = 'none';
 map.createPane('metPane').style.zIndex = 360;
 map.createPane('lblPane').style.zIndex = 450; map.getPane('lblPane').style.pointerEvents = 'none';
@@ -525,38 +541,59 @@ async function cargarViento() {
   } catch (e) { VIENTO = null; CAMPOS = []; }
   baseSegunVista();
   pintarCampo(); if (capaFlechas._m) capaFlechas._dib(); leyendaViento();
-  cargarNubes();
+  cargarNubes(); cargarSuperficie();
 }
 
-// ---- Nubosidad del modelo propio. Cada PNG trae la fracción de nubes baja,
-// media y alta en rojo, verde y azul (0 a 255) y el alfa marca dónde hay dato.
-// Se dibuja la nubosidad total por superposición máxima, la misma convención de
-// exportar_nubes.py: blanco con opacidad según la fracción, en octas.
-const capaNubes = L.layerGroup();
-let NUBES = null;
-function nubesDesdePng(c, dir) {
+// ---- Nubosidad del modelo propio. Cada PNG trae la fracción de nubes baja (0–2000 m),
+// media (2000–6000 m) y alta (> 6000 m) en rojo, verde y azul (0 a 255), y el alfa marca
+// dónde hay dato (scripts/exportar_nubes.py). Cada nivel se dibuja como capa propia, con
+// opacidad según la fracción, en octas; el menú permite encender cada una por separado.
+const NIVELES_NUB = [
+  { k: 'nubA', canal: 2, nombre: 'alta', col: [205, 160, 255], op: 0.7, pane: 'nubAPane' },
+  { k: 'nubM', canal: 1, nombre: 'media', col: [110, 185, 255], op: 0.75, pane: 'nubMPane' },
+  { k: 'nubB', canal: 0, nombre: 'baja', col: [240, 244, 248], op: 0.85, pane: 'nubBPane' },
+];
+const CAPA_NUB = { nubA: L.layerGroup(), nubM: L.layerGroup(), nubB: L.layerGroup() };
+let NUBES = null, LOTE_NUB = [];
+// Lee un PNG de la malla regular y devuelve sus píxeles RGBA, o null si no se pudo.
+function pixelesPng(src, c) {
   return new Promise(res => {
     const im = new Image();
     im.onload = () => {
       const cv = document.createElement('canvas'); cv.width = c.nlon; cv.height = c.nlat;
       const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0);
-      let px; try { px = cx.getImageData(0, 0, c.nlon, c.nlat).data; } catch (e) { return res(null); }
-      const n = c.nlat * c.nlon, f = new Float32Array(n);
-      for (let i = 0; i < n; i++) { const k = i * 4; f[i] = px[k + 3] < 128 ? NaN : Math.max(px[k], px[k + 1], px[k + 2]) / 255; }
-      res(Object.assign({}, c, { f }));
+      try { res(cx.getImageData(0, 0, c.nlon, c.nlat).data); } catch (e) { res(null); }
     };
     im.onerror = () => res(null);
-    // El nombre del PNG se repite si se republica el mismo ciclo: la versión evita el caché viejo.
-    im.src = dir + c.archivo + (c.ver ? '?v=' + encodeURIComponent(c.ver) : '');
+    im.src = src;
   });
 }
-function fraccionEn(N, lat, lon) {
+// El nombre del PNG se repite si se republica el mismo ciclo: la versión evita el caché viejo.
+const conVer = (dir, archivo, ver) => dir + archivo + (ver ? '?v=' + encodeURIComponent(ver) : '');
+async function nubesDesdePng(c, dir) {
+  const px = await pixelesPng(conVer(dir, c.archivo, c.ver), c); if (!px) return null;
+  const n = c.nlat * c.nlon, f = [new Float32Array(n), new Float32Array(n), new Float32Array(n)];
+  for (let i = 0; i < n; i++) { const k = i * 4, ok = px[k + 3] >= 128; for (let q = 0; q < 3; q++) f[q][i] = ok ? px[k + q] / 255 : NaN; }
+  // Altura de la base de la nube (primer nivel con CLDFRA ≥ 0,5, bajo 4000 m), en decenas de metros en rojo y verde.
+  let base = null;
+  if (c.base) {
+    const pb = await pixelesPng(conVer(dir, c.base, c.ver), c);
+    if (pb) { base = new Float32Array(n); for (let i = 0; i < n; i++) { const k = i * 4; base[i] = pb[k + 3] < 128 ? NaN : ((pb[k] << 8) | pb[k + 1]) * 10; } }
+  }
+  return Object.assign({}, c, { f, base });
+}
+// Índice de la celda más cercana de la malla N, o -1 fuera de ella.
+function celdaEn(N, lat, lon) {
   const fi = (N.lat0 - lat) / -N.dlat, fj = (lon - N.lon0) / N.dlon;
-  if (fi < 0 || fj < 0 || fi > N.nlat - 1 || fj > N.nlon - 1) return null;
-  const v = N.f[Math.round(fi) * N.nlon + Math.round(fj)];
+  if (fi < 0 || fj < 0 || fi > N.nlat - 1 || fj > N.nlon - 1) return -1;
+  return Math.round(fi) * N.nlon + Math.round(fj);
+}
+function fraccionEn(N, lat, lon, canal) {
+  const i = celdaEn(N, lat, lon); if (i < 0) return null;
+  const v = N.f[canal][i];
   return isFinite(v) ? v : null;
 }
-function imagenNubes(N, fino) {
+function imagenNubes(N, fino, nv) {
   const n = N.lat0, s = N.lat0 + N.dlat * (N.nlat - 1), w = N.lon0, e = N.lon0 + N.dlon * (N.nlon - 1);
   const W = Math.min(560, Math.max(320, Math.round(N.nlon * 1.4))), my = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)), y0 = my(n), y1 = my(s);
   const H = Math.round(W * (y0 - y1) / ((e - w) * Math.PI / 180));
@@ -565,46 +602,129 @@ function imagenNubes(N, fino) {
     const la = (2 * Math.atan(Math.exp(y0 - (y0 - y1) * (y + 0.5) / H)) - Math.PI / 2) * 180 / Math.PI;
     for (let x = 0; x < W; x++) {
       const lo = w + (e - w) * (x + 0.5) / W;
-      // Donde hay un dominio más fino, el grueso no pinta: si no, se sumarían dos capas blancas.
-      if (fino && fraccionEn(fino, la, lo) != null) continue;
-      const fr = fraccionEn(N, la, lo), k = (y * W + x) * 4; if (fr == null || fr < 0.125) continue;
-      img.data[k] = 245; img.data[k + 1] = 248; img.data[k + 2] = 252; img.data[k + 3] = Math.round(40 + 175 * fr);
+      // Donde hay un dominio más fino, el grueso no pinta: si no, se sumarían dos capas.
+      if (fino && fraccionEn(fino, la, lo, nv.canal) != null) continue;
+      const fr = fraccionEn(N, la, lo, nv.canal), k = (y * W + x) * 4; if (fr == null || fr < 0.125) continue;
+      img.data[k] = nv.col[0]; img.data[k + 1] = nv.col[1]; img.data[k + 2] = nv.col[2]; img.data[k + 3] = Math.round(40 + 175 * fr);
     }
   }
   ctx.putImageData(img, 0, 0);
-  return L.imageOverlay(cv.toDataURL(), [[s, w], [n, e]], { pane: 'nubesPane', opacity: 0.85, interactive: false });
+  return L.imageOverlay(cv.toDataURL(), [[s, w], [n, e]], { pane: nv.pane, opacity: nv.op, interactive: false });
 }
 async function cargarNubes() {
-  capaNubes.clearLayers(); NUBES = null;
+  Object.values(CAPA_NUB).forEach(g => g.clearLayers()); NUBES = null; LOTE_NUB = [];
   document.getElementById('cmNubes').hidden = !PROPIO();
   if (PROPIO()) {
     try {
       const dir = CARPETA[FUENTE].nubes, ind = await leerJSON(dir + 'indice.json'), lote = [];
       for (const c of plazoCercano(ind.campos)) { const d = await nubesDesdePng(Object.assign({ ver: ind.generado || ind.ciclo }, c), dir); if (d) lote.push(d); }
       if (lote.length) {
+        LOTE_NUB = lote;
         NUBES = { valido: lote[0].valido, ciclo: ind.ciclo, res: lote.map(c => c.resolucion).join(' y ') };
-        lote.forEach((N, i) => capaNubes.addLayer(imagenNubes(N, i > 0 ? lote[0] : null)));
+        for (const nv of NIVELES_NUB) lote.forEach((N, i) => CAPA_NUB[nv.k].addLayer(imagenNubes(N, i > 0 ? lote[0] : null, nv)));
         const d = new Date(NUBES.valido);
         document.getElementById('nubesHora').textContent = `WRF propio ${NUBES.res} · corrida ${fmtCiclo(NUBES.ciclo)} · válido ${isNaN(d) ? '–' : fmtDM(d)} (hora Chile)`;
       }
-    } catch (e) { NUBES = null; }
+    } catch (e) { NUBES = null; LOTE_NUB = []; }
   }
   leyendaViento();
 }
 const leyendaViento = () => {
-  const v = VIENTO && map.hasLayer(capaViento), nb = NUBES && map.hasLayer(capaNubes);
+  const v = VIENTO && map.hasLayer(capaViento), activas = NIVELES_NUB.filter(nv => map.hasLayer(CAPA_NUB[nv.k])), nb = NUBES && activas.length;
   document.getElementById('leyV').style.display = v || nb ? '' : 'none';
   document.getElementById('leyV').querySelectorAll(':scope > b, :scope > small, :scope > .barra, :scope > .esc').forEach(el => el.style.display = v ? '' : 'none');
   document.getElementById('leyN').style.display = nb ? '' : 'none';
+  document.querySelectorAll('#leyN .filN').forEach(el => el.style.display = activas.some(nv => nv.k === el.dataset.n) ? '' : 'none');
 };
+
+// ---- Superficie del modelo propio (scripts/exportar_superficie.py): un PNG por dominio y plazo con la
+// temperatura a 2 m en rojo, la presión reducida al nivel del mar en verde y la precipitación acumulada desde
+// el plazo anterior en azul (raíz cuadrada, para dar resolución a los montos chicos). Solo alimenta el
+// recuadro del cursor; si la corrida aún no la publica, el recuadro muestra viento y nubosidad.
+let SUP = null;
+async function cargarSuperficie() {
+  SUP = null;
+  if (!PROPIO()) return;
+  try {
+    const dir = CARPETA[FUENTE].sup, ind = await leerJSON(dir + 'indice.json'), cod = ind.codificacion || {}, lote = [];
+    const t = cod.t2 || { offset: -60, paso: 0.5 }, p = cod.slp || { offset: 900, paso: 0.6 }, r = cod.precip || { raiz: 16 };
+    for (const c of plazoCercano(ind.campos)) {
+      const px = await pixelesPng(conVer(dir, c.archivo, ind.generado || ind.ciclo), c); if (!px) continue;
+      const n = c.nlat * c.nlon, T = new Float32Array(n), P = new Float32Array(n), R = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const k = i * 4;
+        if (px[k + 3] < 128) { T[i] = P[i] = R[i] = NaN; continue; }
+        T[i] = t.offset + px[k] * t.paso; P[i] = p.offset + px[k + 1] * p.paso; R[i] = (px[k + 2] / r.raiz) ** 2;
+      }
+      lote.push(Object.assign({}, c, { T, P, R }));
+    }
+    if (lote.length) SUP = { lote, horas: ind.precip_horas || 6 };
+  } catch (e) { SUP = null; }
+}
+
+// ---- Condiciones del modelo bajo el cursor (vistas WRF MIA y WRF MIA Antártica). En pantallas táctiles,
+// donde no hay cursor, el mismo recuadro aparece al tocar el mapa fuera de una bahía.
+// Recuadro propio y no un tooltip de Leaflet: así queda sobre el menú de capas y la leyenda, que viven fuera del mapa.
+const curTip = document.createElement('div'); curTip.className = 'leaflet-tooltip tipIA tipCur'; curTip.id = 'curTip'; curTip.hidden = true;
+document.getElementById('map').parentElement.appendChild(curTip);
+const gm = (v, pos, neg) => { const a = Math.abs(v); let g = Math.floor(a), m = Math.round((a - g) * 60); if (m === 60) { g++; m = 0; } return `${g}°${String(m).padStart(2, '0')}' ${v < 0 ? neg : pos}`; };
+const octas = f => f == null ? '–' : `${Math.round(f * 8)}/8`;
+function condicionesEn(lat, lon) {
+  const filas = [];
+  let res = null;
+  const V = CAMPOS.find(c => interpEn(c, lat, lon)), uv = V && interpEn(V, lat, lon);
+  if (uv) {
+    res = V.resolucion; const kt = Math.hypot(uv[0], uv[1]);
+    const dir = (Math.atan2(-uv[0], -uv[1]) * 180 / Math.PI + 360) % 360;
+    filas.push(['Viento 10 m', kt < 1 ? 'calma' : `${cardinal(dir)} ${Math.round(kt)} kt <span style="opacity:.6;font-weight:400">(${String(Math.round(dir) % 360).padStart(3, '0')}°)</span>`]);
+  }
+  const S = SUP && SUP.lote.find(c => { const i = celdaEn(c, lat, lon); return i >= 0 && isFinite(c.T[i]); });
+  if (S) {
+    const i = celdaEn(S, lat, lon); res = res || S.resolucion;
+    filas.push(['Presión (NMM)', `${Math.round(S.P[i])} hPa`], ['Temperatura 2 m', `${nf(S.T[i], 1)} °C`],
+      ['Precipitación', S.R[i] < 0.1 ? `sin precipitación <span style="opacity:.6;font-weight:400">(${SUP.horas} h)</span>` : `${nf(S.R[i], 1)} mm <span style="opacity:.6;font-weight:400">(${SUP.horas} h)</span>`]);
+  }
+  const N = LOTE_NUB.find(c => fraccionEn(c, lat, lon, 0) != null);
+  if (N) {
+    res = res || N.resolucion;
+    filas.push(['Nubosidad alta', octas(fraccionEn(N, lat, lon, 2))], ['Nubosidad media', octas(fraccionEn(N, lat, lon, 1))], ['Nubosidad baja', octas(fraccionEn(N, lat, lon, 0))]);
+    const i = celdaEn(N, lat, lon), b = N.base && N.base[i];
+    filas.push(['Base de nubes', b != null && isFinite(b) ? `${Math.round(b / 50) * 50} m` : 'sobre 4000 m o sin nubes']);
+  }
+  if (!filas.length) return null;
+  const val = VIENTO ? new Date(VIENTO.valido) : NUBES ? new Date(NUBES.valido) : null;
+  return `<div class="cur"><div class="curH"><b>${gm(lat, 'N', 'S')} · ${gm(lon, 'E', 'O')}</b>` +
+    `<span>${escH(ETIQ[FUENTE])} ${escH(res || '')} · corrida ${fmtCiclo((NUBES && NUBES.ciclo) || (DATOS && DATOS.ciclo))} · válido ${val && !isNaN(val) ? fmtDM(val) : '–'} (hora Chile)</span></div>` +
+    `<div class="curG">${filas.map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join('')}</div>` +
+    (SUP ? '' : '<div class="curP">Presión, temperatura y precipitación en malla: pendientes de publicación por el modelo propio.</div>') + '</div>';
+}
+function mostrarCursor(ll) {
+  const html = PROPIO() && condicionesEn(ll.lat, ll.lng);
+  if (!html) { cerrarCursor(); return; }
+  curTip.innerHTML = html; curTip.hidden = false;
+  // Se abre hacia el lado con más espacio y sin salirse del mapa por arriba ni por abajo.
+  const el = document.getElementById('map'), p = map.latLngToContainerPoint(ll), W = el.clientWidth, H = el.clientHeight;
+  const w = curTip.offsetWidth, h = curTip.offsetHeight, izq = p.x + 18 + w > W && p.x - 18 - w >= 0;
+  curTip.style.left = (el.offsetLeft + (izq ? p.x - 18 - w : Math.min(p.x + 18, W - w - 4))) + 'px';
+  curTip.style.top = (el.offsetTop + Math.max(4, Math.min(H - h - 4, p.y - h / 2))) + 'px';
+}
+function cerrarCursor() { curTip.hidden = true; }
+let llCursor = null, rafCursor = 0;
+map.on('mousemove', e => {
+  if (!PROPIO()) return;
+  llCursor = e.latlng;
+  if (!rafCursor) rafCursor = requestAnimationFrame(() => { rafCursor = 0; mostrarCursor(llCursor); });
+});
+map.on('mouseout zoomstart dragstart', cerrarCursor);
+map.on('click', e => { if (PROPIO() && matchMedia('(hover: none)').matches) mostrarCursor(e.latlng); });
 
 // ---- Capas del mapa (menú flotante)
 let capaIA = L.layerGroup();
-const CAPAS_M = { viento: capaViento, nubes: capaNubes, flechas: capaFlechas, met: capaMet, chips: capaIA };
+const CAPAS_M = { viento: capaViento, nubA: CAPA_NUB.nubA, nubM: CAPA_NUB.nubM, nubB: CAPA_NUB.nubB, flechas: capaFlechas, met: capaMet, chips: capaIA };
 let ESTC = {}; try { ESTC = JSON.parse(localStorage.getItem('ia_capas') || '{}'); } catch (e) {}
 document.querySelectorAll('#capasMapa input').forEach(ch => {
   const k = ch.dataset.c; if (k in ESTC) ch.checked = !!ESTC[k];
-  const aplicar = () => { const l = CAPAS_M[k]; if (ch.checked) { if (!map.hasLayer(l)) l.addTo(map); } else if (map.hasLayer(l)) map.removeLayer(l); if (k === 'viento' || k === 'nubes') leyendaViento(); if (k === 'chips' && ch.checked) setTimeout(despejar, 0); };
+  const aplicar = () => { const l = CAPAS_M[k]; if (ch.checked) { if (!map.hasLayer(l)) l.addTo(map); } else if (map.hasLayer(l)) map.removeLayer(l); if (k === 'viento' || k.startsWith('nub')) leyendaViento(); if (k === 'chips' && ch.checked) setTimeout(despejar, 0); };
   ch.onchange = () => { ESTC[k] = ch.checked; try { localStorage.setItem('ia_capas', JSON.stringify(ESTC)); } catch (e) {} aplicar(); };
   aplicar();
 });
@@ -627,14 +747,34 @@ function pintarMapa() {
     const pos = IA_POS[b.codigo], d = diaDe(b); if (!pos) continue;
     const otra = !coincide(b);
     const chip = `<div class="iaChip${d ? '' : ' sd'}">${svgNub(d ? d.nubosidad : '', 20)}<div class="iaTx"><span class="iaN">${escH(b.nombre)}</span><span class="iaT">${d ? `<b class="mn">${tG(d.temp_min)}</b><b class="mx">${tG(d.temp_max)}</b>` : 'sin datos'}</span></div></div>`;
-    puntos.set(b.codigo, L.circleMarker(pos, { radius: 4.5, color: '#fff', weight: 2, fillColor: b.codigo === SEL ? '#ff9f1a' : '#21c79a', fillOpacity: 1, opacity: otra ? 0.5 : 1 })
-      .on('click', () => seleccionar(b.codigo, false)).addTo(capaIA));
+    puntos.set(b.codigo, L.circleMarker(pos, { radius: PROPIO() ? 5.5 : 4.5, color: '#fff', weight: 2, fillColor: b.codigo === SEL ? '#ff9f1a' : '#21c79a', fillOpacity: 1, opacity: otra ? 0.5 : 1, bubblingMouseEvents: false })
+      .on('click', () => seleccionar(b.codigo, false)).on('mouseover', cerrarCursor).addTo(capaIA));
     const m = L.marker(pos, { pane: 'iaPane', icon: L.divIcon({ className: 'iaIco', html: `<div class="iaM${b.codigo === SEL ? ' sel' : ''}${otra ? ' otra' : ''}">${chip}</div>`, iconSize: [0, 0], iconAnchor: [0, 0] }) })
-      .on('click', () => seleccionar(b.codigo, false)).addTo(capaIA);
+      .on('click', () => seleccionar(b.codigo, false)).on('mouseover', cerrarCursor).addTo(capaIA);
     if (d) m.bindTooltip(tip(b, d), { direction: 'top', offset: [40, -18], opacity: 1, className: 'tipIA' });
     marcadores.set(b.codigo, m);
   }
+  if (PROPIO()) puntosSinPronostico();
   setTimeout(despejar, 0);
+}
+// Bahías de interés que esta corrida del modelo propio no trae: quedan marcadas en gris, con su nombre, para
+// que el mapa muestre la red completa de puntos y se vea dónde falta pronóstico.
+let NOMBRES = null;
+const regionDe = c => /^A_/.test(c) ? 'antartica' : 'mia';
+function puntosSinPronostico() {
+  const hay = new Set(DATOS.bahias.map(b => baseIA(b.codigo)));
+  for (const [c, pos] of Object.entries(IA_POS)) {
+    if (regionDe(c) !== FUENTE || hay.has(baseIA(c))) continue;
+    const nom = (NOMBRES && NOMBRES[baseIA(c)]) || nombreEst({ nombre: baseIA(c).replace(/^A_/, '') });
+    L.circleMarker(pos, { radius: 5, color: '#fff', weight: 1.5, fillColor: '#8a96a3', fillOpacity: 0.95, bubblingMouseEvents: false })
+      .bindTooltip(`<b>${escH(nom)}</b><br><span style="opacity:.75">Bahía de interés · sin pronóstico ${escH(ETIQ[FUENTE])} en esta corrida</span>`, { direction: 'top', offset: [0, -6], className: 'tipIA' })
+      .on('mouseover', cerrarCursor).addTo(capaIA);
+  }
+}
+// Los nombres de los puntos que no trae el modelo propio salen del archivo del WRF de meteogramas, que cubre la red completa.
+async function cargarNombres() {
+  if (NOMBRES) return;
+  try { const j = await leerJSON(ARCHIVO.servicio); NOMBRES = {}; for (const b of j.bahias || []) NOMBRES[baseIA(b.codigo)] = b.nombre; } catch (e) {}
 }
 const N1_IA = ['CHANARAL', 'HUASCO', 'LOSVILOS', 'CASTRO', 'QUELLON', 'CMORALEDA', 'ARICA', 'IQUIQUE', 'ANTOFAGASTA', 'CALDERA', 'COQUIMBO', 'QUINTERO', 'VALPARAISO', 'TALCAHUANO', 'CORRAL', 'PUERTOMONTT', 'PUERTOCHACABUCO',
   'GOLFOPENAS', 'PUERTONATALES', 'FAROEVANGELISTA', 'PASOTAMAR', 'SENOOTWAY', 'PRIMERANGOSTURA', 'PUNTAARENAS', 'PUERTOWILLIAMS', 'A_FILDES'];
@@ -649,7 +789,8 @@ const PRIORIDAD = c => c === SEL ? -1 : PRINCIPALES.includes(baseIA(c)) ? 0 : CI
 function despejar() {
   if (!DATOS) return;
   for (const [c, m] of marcadores) { const el = m.getElement(); if (el) el.style.display = chipVisible(c) ? '' : 'none'; }
-  for (const [c, l] of puntos) { const el = l.getElement && l.getElement(); if (el) el.style.display = chipVisible(c) ? '' : 'none'; }
+  // En las vistas del modelo propio los puntos de las bahías quedan siempre a la vista; solo las etiquetas se ralean.
+  for (const [c, l] of puntos) { const el = l.getElement && l.getElement(); if (el) el.style.display = (PROPIO() || chipVisible(c)) ? '' : 'none'; }
   const ents = [...marcadores.entries()].filter(([c, m]) => m.getElement() && chipVisible(c));
   const compacto = map.getZoom() < 6;
   const items = ents.map(([c, m]) => {
@@ -809,6 +950,7 @@ async function cargar() {
   try {
     document.body.classList.toggle('mia', PROPIO());
     DATOS = await leerJSON(ARCHIVO[FUENTE]);
+    if (PROPIO()) await cargarNombres();
     const [o, e] = await Promise.all([leerJSON('data/oleaje.json').catch(() => null), leerJSON('data/estaciones.json').catch(() => null)]);
     if (o) OLA = o;
     if (e) EST = (e.datos || []).map(x => ({ nombre: x.nombre, codigo: x.codigo, fecha: x.fecha, lat: +x.latitud, lon: +x.longitud, dirG: num(x.viento), vel: num(x.velocidadDelViento), temp: num(x.temperatura), racha: num(x._racha), uVel: x._unidad_viento || '', cambio: x._cambio ? new Date(x._cambio) : null, sinDatos: !!x._sin_datos }))
@@ -859,7 +1001,7 @@ Promise.all([hayCorrida('mia'), hayCorrida('antartica')]).then(([mia, ant]) => {
     g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === bt));
     // Al entrar o salir de la Antártica el mapa cambia de región
     if (antes === 'antartica' || FUENTE === 'antartica') { REENCUADRAR = true; ZONA = ''; }
-    cargar(); cargarViento();
+    cerrarCursor(); cargar(); cargarViento();
   });
 });
 cargar(); cargarViento();
