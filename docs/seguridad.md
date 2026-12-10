@@ -3,6 +3,21 @@
 GitHub Pages no permite definir cabeceras HTTP. Como el dominio pasa por Cloudflare, las cabeceras se agregan allí.
 Esta guía reúne la configuración y el orden en que conviene aplicarla.
 
+## Estado aplicado (10 de diciembre de 2026)
+
+| Ajuste | Estado |
+|---|---|
+| Regla de cabeceras "Cabeceras de seguridad MeteoIA" (meteoia.cl y www) | Aplicada, CSP en modo Report-Only |
+| SSL/TLS | Full (strict) |
+| Always Use HTTPS | Activado |
+| TLS mínimo | 1.2 |
+| HSTS | 6 meses, *Include subdomains*, sin *Preload* |
+| DNSSEC | Pendiente (requiere registro DS en NIC Chile) |
+| CSP en modo bloqueo | Pendiente, tras unos días sin avisos en la consola |
+
+Revisión con navegador automático después de aplicar la CSP: portada, IA, Pronósticos, Hielos, MONAN, Rutas, Carta
+y Desarrollo cargan sin avisos de la política.
+
 ## 1. Cabeceras de seguridad (Cloudflare)
 
 Panel de Cloudflare → meteoia.cl → **Rules → Transform Rules → Modify Response Header → Create rule**.
@@ -32,10 +47,10 @@ inyectar código en la página, el navegador no lo dejaría enviar información 
 Valor (una sola línea en Cloudflare):
 
 ```
-default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com https://*.tile.openstreetmap.org https://gibs.earthdata.nasa.gov https://meteoia.goatcounter.com; connect-src 'self' https://api.open-meteo.com https://marine-api.open-meteo.com https://ensemble-api.open-meteo.com https://gibs.earthdata.nasa.gov https://orion.directemar.cl https://asistente.meteoia.cl https://trombasmarinas.cl https://meteoia.goatcounter.com https://abacus.jasoncameron.dev https://cloudflareinsights.com https://static.cloudflareinsights.com; media-src 'self'; font-src 'self' data:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com https://*.tile.openstreetmap.org https://gibs.earthdata.nasa.gov https://meteoia.goatcounter.com; connect-src 'self' https://api.open-meteo.com https://marine-api.open-meteo.com https://ensemble-api.open-meteo.com https://gibs.earthdata.nasa.gov https://orion.directemar.cl https://www.shoa.cl https://asistente.meteoia.cl https://trombasmarinas.cl https://meteoia.goatcounter.com https://abacus.jasoncameron.dev https://cloudflareinsights.com https://static.cloudflareinsights.com; media-src 'self'; font-src 'self' data:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 ```
 
-Origen de cada dominio (revisado en `build/` el 9 de diciembre de 2026):
+Origen de cada dominio (revisado en `build/` el 9 de diciembre de 2026 y en el sitio en vivo el 10 de diciembre):
 
 | Directiva | Dominio | Uso |
 |---|---|---|
@@ -44,6 +59,7 @@ Origen de cada dominio (revisado en `build/` el 9 de diciembre de 2026):
 | img-src, connect-src | gibs.earthdata.nasa.gov | TSM y anomalía MUR (`build/sst.js`) |
 | connect-src | api / marine-api / ensemble-api.open-meteo.com | Pronóstico puntual y CASO SAR |
 | connect-src | orion.directemar.cl | Estado de puertos SITPORT |
+| connect-src | www.shoa.cl | Boyas SHOA en la portada |
 | connect-src | asistente.meteoia.cl | MIA y asistente de Desarrollo |
 | connect-src | trombasmarinas.cl | Campos MONAN (`build/plantilla_monan.html`) |
 | connect-src | meteoia.goatcounter.com, abacus.jasoncameron.dev | Contadores de visitas |
@@ -62,7 +78,8 @@ mover esos scripts a archivos `.js` o calcular sus hashes en `construir_index.py
    capa y abrir MIA. Revisar la consola (F12) y buscar mensajes `[Report Only] Refused to…`.
 3. Agregar a la política cualquier dominio legítimo que aparezca. Cada capa nueva con datos externos también debe
    agregarse aquí.
-4. Tras una semana sin avisos, cambiar el nombre de la cabecera a `Content-Security-Policy`.
+4. Tras una semana sin avisos, cambiar el nombre de la cabecera a `Content-Security-Policy` y agregar al final
+   `; upgrade-insecure-requests` (el navegador la ignora en modo Report-Only).
 
 ## 3. HTTPS (Cloudflare)
 
