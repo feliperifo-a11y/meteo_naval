@@ -60,6 +60,166 @@
           "detalle": "Precipitación acumulada 15–30 mm; Los Vilos 0–7 mm."
         }
       ]
+    },
+    {
+      "url": "https://ianigla.net/rios_atmosfericos/costero/#meteoia-ra-2026121000-sanantonio-cobquecura",
+      "tipo": "Alerta MeteoIA · Precipitaciones por río atmosférico",
+      "sector": "Litoral centro-sur",
+      "publicado": "10/12/2026 09:55",
+      "alerta_ra": {
+        "categoria": 1,
+        "ivt_max_kg_m_s": [
+          524,
+          566
+        ],
+        "duracion_h": [
+          18,
+          21
+        ],
+        "fuente_ra": "IANIGLA/CONICET, puntos costeros, GFS ciclo 2026-12-10 00 UTC",
+        "fuente_precip": "ECMWF IFS 0,25° y DWD ICON (Open-Meteo), corridas del 2026-12-10; GFS como contraste"
+      },
+      "resumen": "Río atmosférico débil, categoría AR1 (escala Ralph): impacto típico principalmente beneficioso. IVT máx. 524–566 kg m⁻¹ s⁻¹ durante 18–21 h. Precipitación acumulada 10–30 mm (Constitución: ECMWF 31 mm, ICON 26 mm, GFS 11 mm). Isoterma 0 °C entre 2.400 y 2.900 m. Pronóstico de modelos, no es un aviso oficial. Fuentes: IANIGLA/CONICET (GFS 10/12 00 UTC), ECMWF IFS 0,25°, DWD ICON.",
+      "nota": "Alerta elaborada por MeteoIA a partir de modelos; no reemplaza los avisos de DIRECTEMAR ni de la DMC.",
+      "zonas": [
+        {
+          "nombre": "San Antonio a Cobquecura",
+          "forma": "sector",
+          "lat_norte": 33.65,
+          "lat_sur": 36.25,
+          "desde": "2026-12-11T21:00:00Z",
+          "hasta": "2026-12-12T21:00:00Z",
+          "detalle": "Precipitación acumulada 10–30 mm."
+        }
+      ]
+    },
+    {
+      "url": "https://ianigla.net/rios_atmosfericos/costero/#meteoia-ra-2026121000-cobquecura-lebu",
+      "tipo": "Alerta MeteoIA · Precipitaciones por río atmosférico",
+      "sector": "Litoral centro-sur",
+      "publicado": "10/12/2026 09:55",
+      "alerta_ra": {
+        "categoria": 2,
+        "ivt_max_kg_m_s": [
+          641,
+          651
+        ],
+        "duracion_h": [
+          24,
+          36
+        ],
+        "fuente_ra": "IANIGLA/CONICET, puntos costeros, GFS ciclo 2026-12-10 00 UTC",
+        "fuente_precip": "ECMWF IFS 0,25° y DWD ICON (Open-Meteo), corridas del 2026-12-10; GFS como contraste"
+      },
+      "resumen": "Río atmosférico moderado, categoría AR2 (escala Ralph): impacto típico mayormente beneficioso, con algunos peligros. IVT máx. 641–651 kg m⁻¹ s⁻¹ durante 24–36 h. Precipitación acumulada 20–40 mm (Talcahuano 26–32 mm, Lebu 30–42 mm según modelo). Isoterma 0 °C entre 2.400 y 2.900 m. Pronóstico de modelos, no es un aviso oficial. Fuentes: IANIGLA/CONICET (GFS 10/12 00 UTC), ECMWF IFS 0,25°, DWD ICON.",
+      "nota": "Alerta elaborada por MeteoIA a partir de modelos; no reemplaza los avisos de DIRECTEMAR ni de la DMC.",
+      "zonas": [
+        {
+          "nombre": "Cobquecura a Lebu",
+          "forma": "sector",
+          "lat_norte": 36.25,
+          "lat_sur": 37.75,
+          "desde": "2026-12-11T18:00:00Z",
+          "hasta": "2026-12-13T06:00:00Z",
+          "detalle": "Precipitación acumulada 20–40 mm."
+        }
+      ]
+    },
+    {
+      "url": "https://ianigla.net/rios_atmosfericos/costero/#meteoia-ra-2026121000-lebu-saavedra",
+      "tipo": "Alerta MeteoIA · Precipitaciones por río atmosférico",
+      "sector": "Litoral centro-sur",
+      "publicado": "10/12/2026 09:55",
+      "alerta_ra": {
+        "categoria": 3,
+        "ivt_max_kg_m_s": [
+          682,
+          708
+        ],
+        "duracion_h": [
+          48,
+          51
+        ],
+        "fuente_ra": "IANIGLA/CONICET, puntos costeros, GFS ciclo 2026-12-10 00 UTC",
+        "fuente_precip": "ECMWF IFS 0,25° y DWD ICON (Open-Meteo), corridas del 2026-12-10; GFS como contraste"
+      },
+      "resumen": "Río atmosférico fuerte, categoría AR3 (escala Ralph): impacto típico equilibrado entre beneficio y peligro. IVT máx. 682–708 kg m⁻¹ s⁻¹ durante 48–51 h. Precipitación acumulada 20–50 mm (Puerto Saavedra: ECMWF 50 mm, ICON 22 mm, GFS 19 mm). Isoterma 0 °C entre 2.400 y 2.900 m. Pronóstico de modelos, no es un aviso oficial. Fuentes: IANIGLA/CONICET (GFS 10/12 00 UTC), ECMWF IFS 0,25°, DWD ICON.",
+      "nota": "Alerta elaborada por MeteoIA a partir de modelos; no reemplaza los avisos de DIRECTEMAR ni de la DMC.",
+      "zonas": [
+        {
+          "nombre": "Sur de Lebu a Puerto Saavedra (incluye Isla Mocha)",
+          "forma": "sector",
+          "lat_norte": 37.75,
+          "lat_sur": 38.8,
+          "desde": "2026-12-11T21:00:00Z",
+          "hasta": "2026-12-14T00:00:00Z",
+          "detalle": "Precipitación acumulada 20–50 mm."
+        }
+      ]
+    },
+    {
+      "url": "https://ianigla.net/rios_atmosfericos/costero/#meteoia-ra-2026121000-saavedra-bahiamansa",
+      "tipo": "Alerta MeteoIA · Precipitaciones por río atmosférico",
+      "sector": "Litoral centro-sur",
+      "publicado": "10/12/2026 09:55",
+      "alerta_ra": {
+        "categoria": 2,
+        "ivt_max_kg_m_s": [
+          595,
+          636
+        ],
+        "duracion_h": [
+          36,
+          42
+        ],
+        "fuente_ra": "IANIGLA/CONICET, puntos costeros, GFS ciclo 2026-12-10 00 UTC",
+        "fuente_precip": "ECMWF IFS 0,25° y DWD ICON (Open-Meteo), corridas del 2026-12-10; GFS como contraste"
+      },
+      "resumen": "Río atmosférico moderado, categoría AR2 (escala Ralph): impacto típico mayormente beneficioso, con algunos peligros. IVT máx. 595–636 kg m⁻¹ s⁻¹ durante 36–42 h. Precipitación acumulada 30–60 mm (Corral 32–63 mm, Bahía Mansa 29–49 mm según modelo). Isoterma 0 °C entre 2.400 y 2.900 m. Pronóstico de modelos, no es un aviso oficial. Fuentes: IANIGLA/CONICET (GFS 10/12 00 UTC), ECMWF IFS 0,25°, DWD ICON.",
+      "nota": "Alerta elaborada por MeteoIA a partir de modelos; no reemplaza los avisos de DIRECTEMAR ni de la DMC.",
+      "zonas": [
+        {
+          "nombre": "Puerto Saavedra a Bahía Mansa (incluye Corral)",
+          "forma": "sector",
+          "lat_norte": 38.8,
+          "lat_sur": 40.75,
+          "desde": "2026-12-12T00:00:00Z",
+          "hasta": "2026-12-13T18:00:00Z",
+          "detalle": "Precipitación acumulada 30–60 mm."
+        }
+      ]
+    },
+    {
+      "url": "https://ianigla.net/rios_atmosfericos/costero/#meteoia-ra-2026121000-bahiamansa-maullin",
+      "tipo": "Alerta MeteoIA · Precipitaciones por río atmosférico",
+      "sector": "Litoral centro-sur",
+      "publicado": "10/12/2026 09:55",
+      "alerta_ra": {
+        "categoria": 1,
+        "ivt_max_kg_m_s": [
+          472,
+          472
+        ],
+        "duracion_h": [
+          30,
+          30
+        ],
+        "fuente_ra": "IANIGLA/CONICET, puntos costeros, GFS ciclo 2026-12-10 00 UTC",
+        "fuente_precip": "ECMWF IFS 0,25° y DWD ICON (Open-Meteo), corridas del 2026-12-10; GFS como contraste"
+      },
+      "resumen": "Río atmosférico débil, categoría AR1 (escala Ralph): impacto típico principalmente beneficioso. IVT máx. 472 kg m⁻¹ s⁻¹ durante 30 h. Precipitación acumulada 20–45 mm (Maullín: ECMWF 27 mm, ICON 45 mm, GFS 18 mm). Isoterma 0 °C entre 2.400 y 2.900 m. Pronóstico de modelos, no es un aviso oficial. Fuentes: IANIGLA/CONICET (GFS 10/12 00 UTC), ECMWF IFS 0,25°, DWD ICON.",
+      "nota": "Alerta elaborada por MeteoIA a partir de modelos; no reemplaza los avisos de DIRECTEMAR ni de la DMC.",
+      "zonas": [
+        {
+          "nombre": "Bahía Mansa a Maullín",
+          "forma": "sector",
+          "lat_norte": 40.75,
+          "lat_sur": 41.7,
+          "desde": "2026-12-12T06:00:00Z",
+          "hasta": "2026-12-13T12:00:00Z",
+          "detalle": "Precipitación acumulada 20–45 mm."
+        }
+      ]
     }
   ]
 }
