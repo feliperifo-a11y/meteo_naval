@@ -7,14 +7,59 @@
       "codigo": "MET110JC M/88",
       "resumen": "Baja de 977 hPa en 49°S/86°W con desplazamiento E/SE. Viento W/NW 20/30 kt, rachas 40–45 kt; mar gruesa a muy gruesa.",
       "zonas": [
-        {"nombre": "Corral a Faro Corona", "forma": "sector", "lat_norte": 39.87, "lat_sur": 41.8,
-         "desde": "2026-10-02T15:00:00Z", "hasta": "2026-10-04T22:00:00Z",
-         "detalle": "Viento W/NW 20/30 kt rachas 40 kt. Mar gruesa a muy gruesa (3,0/5,0 m)."},
-        {"nombre": "Faro Corona a Bahía Anna Pink", "forma": "sector", "lat_norte": 41.8, "lat_sur": 45.8,
-         "desde": "2026-10-02T15:00:00Z", "hasta": "2026-10-04T22:00:00Z",
-         "detalle": "Viento W/NW 20/30 kt rachas 45 kt. Mar muy gruesa (4,0/6,0 m)."}
+        {
+          "nombre": "Corral a Faro Corona",
+          "forma": "sector",
+          "lat_norte": 39.87,
+          "lat_sur": 41.8,
+          "desde": "2026-10-02T15:00:00Z",
+          "hasta": "2026-10-04T22:00:00Z",
+          "detalle": "Viento W/NW 20/30 kt rachas 40 kt. Mar gruesa a muy gruesa (3,0/5,0 m)."
+        },
+        {
+          "nombre": "Faro Corona a Bahía Anna Pink",
+          "forma": "sector",
+          "lat_norte": 41.8,
+          "lat_sur": 45.8,
+          "desde": "2026-10-02T15:00:00Z",
+          "hasta": "2026-10-04T22:00:00Z",
+          "detalle": "Viento W/NW 20/30 kt rachas 45 kt. Mar muy gruesa (4,0/6,0 m)."
+        }
       ]
     }
   },
-  "agregar": []
+  "agregar": [
+    {
+      "url": "https://ianigla.net/rios_atmosfericos/costero/#meteoia-ra-2026121000-litoral-central",
+      "tipo": "Alerta MeteoIA · Precipitaciones por río atmosférico",
+      "sector": "Litoral central",
+      "publicado": "10/12/2026 10:30",
+      "alerta_ra": {
+        "categoria": 1,
+        "ivt_max_kg_m_s": [
+          450,
+          531
+        ],
+        "duracion_h": [
+          21,
+          24
+        ],
+        "fuente_ra": "IANIGLA/CONICET, puntos costeros, GFS ciclo 2026-12-10 00 UTC",
+        "fuente_precip": "ECMWF IFS 0,25° y DWD ICON (Open-Meteo), corridas del 2026-12-10; GFS como contraste"
+      },
+      "resumen": "Río atmosférico débil, categoría AR1 (escala Ralph): impacto típico principalmente beneficioso. IVT máx. 450–530 kg m⁻¹ s⁻¹ durante 21–24 h. Precipitación acumulada 15–30 mm (ECMWF, ICON); GFS prevé menos de 10 mm, confianza media en la cantidad. Isoterma 0 °C cerca de 3.000 m. Pronóstico de modelos, no es un aviso oficial. Fuentes: IANIGLA/CONICET (GFS 10/12 00 UTC), ECMWF IFS 0,25°, DWD ICON.",
+      "nota": "Alerta elaborada por MeteoIA a partir de modelos; no reemplaza los avisos de DIRECTEMAR ni de la DMC.",
+      "zonas": [
+        {
+          "nombre": "Quintero a San Antonio",
+          "forma": "sector",
+          "lat_norte": 32.75,
+          "lat_sur": 33.65,
+          "desde": "2026-12-12T00:00:00Z",
+          "hasta": "2026-12-12T21:00:00Z",
+          "detalle": "Precipitación acumulada 15–30 mm; Los Vilos 0–7 mm."
+        }
+      ]
+    }
+  ]
 }

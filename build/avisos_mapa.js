@@ -18,6 +18,7 @@ function configurarAvisoInteractivo(capa, aviso, zona, escapar, formatear, ahora
   const html = `<section class="av-resumen-tarjeta" aria-label="${escapar(titulo)}">` +
     `<b class="av-resumen-titulo">${escapar(titulo)}</b>` +
     `<span class="av-resumen-validez">Vigencia: ${escapar(formatear(new Date(inicio)))} → ${escapar(formatear(new Date(fin)))} (Chile)</span>` +
+    (aviso.alerta_ra && aviso.resumen ? `<span class="av-resumen-validez">${escapar(aviso.resumen)}</span>` : '') +
     (enlace ? `<a href="${escapar(enlace)}" target="_blank" rel="noopener noreferrer">Pronóstico oficial ↗</a>` : '') + '</section>';
   capa.unbindTooltip();
   capa.bindPopup(html, { className: 'aviso-hover', maxWidth: 240, minWidth: 170,

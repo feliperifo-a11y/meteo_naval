@@ -88,7 +88,7 @@ a{color:var(--acc2)}
 .dia.vacio{opacity:.55}
 .btnAzul{display:block;margin-top:10px;text-align:center;background:linear-gradient(180deg,#2f8cff,#1c62c4);color:#fff;text-decoration:none;font-weight:600;border-radius:10px;padding:10px}
 .alerta{display:flex;gap:10px;border:1px solid var(--line);border-left:4px solid var(--am);border-radius:10px;padding:10px;background:#0b1d31;margin-bottom:8px}
-.alerta.rj{border-left-color:var(--rj)}.alerta.az{border-left-color:#2f8cff}
+.alerta.rj{border-left-color:var(--rj)}.alerta.az{border-left-color:#2f8cff}.alerta.ra{border-left-color:#3fc1c9}
 .alerta svg{width:28px;height:28px;flex:none}
 .alerta b{display:block;font-size:13.5px}.alerta .tx{font-size:12px;color:#c9d9ea;line-height:1.4}
 .alerta{cursor:pointer}.alerta:hover{background:#10294a}
@@ -99,7 +99,7 @@ a{color:var(--acc2)}
 .lnkBtn{background:none;border:0;color:var(--acc);font:600 12px system-ui,sans-serif;cursor:pointer;padding:0;text-transform:none;letter-spacing:0}
 .visitas{display:inline-flex;align-items:center;gap:4px;margin-left:6px;opacity:.75}.visitas[hidden]{display:none}
 .alerta .bd{align-self:flex-start;font-size:10px;font-weight:800;border-radius:5px;padding:2px 7px;white-space:nowrap;text-transform:uppercase}
-.bd.am{background:var(--am);color:#2b2100}.bd.rj{background:var(--rj);color:#fff}.bd.az{background:#2f8cff;color:#fff}
+.bd.am{background:var(--am);color:#2b2100}.bd.rj{background:var(--rj);color:#fff}.bd.az{background:#2f8cff;color:#fff}.bd.ra{background:#3fc1c9;color:#062a2c}
 .vacioTxt{font-size:12.5px;color:var(--muted)}
 .puertos-lista{max-height:300px;overflow:auto;overscroll-behavior:contain}.puerto-resumen{border-top:1px solid var(--line);padding:8px 0;font-size:12px;line-height:1.4}.puerto-resumen:first-child{border-top:0}.puerto-resumen summary{cursor:pointer;list-style:none}.puerto-resumen summary::-webkit-details-marker{display:none}.puerto-cab{display:flex;align-items:center;justify-content:space-between;gap:8px}.puerto-cab b{font-size:13px}.puerto-cab span{color:#ff9b8f;font-size:11px;white-space:nowrap}.puerto-motivos{display:block;color:var(--muted);margin-top:3px}.puerto-resumen .prL{max-height:none;overflow:visible}.puerto-ver{font:600 12px system-ui;background:#10294a;border:1px solid var(--line);color:#b9dcff;border-radius:6px;min-height:34px;padding:5px 9px;margin:5px 0;cursor:pointer}#puertosNota{margin-bottom:8px;line-height:1.4}
 .est{max-height:250px;overflow:auto;margin:0 -6px}
@@ -575,6 +575,14 @@ function puntoAlerta(lat, lon, n, tip) {
   return L.featureGroup([L.circleMarker([lat, lon], { pane: 'avPane', radius: 11, color: COLOR_AL[n], weight: 3, fillColor: COLOR_AL[n], fillOpacity: 0.25 }).bindTooltip(tip)]);
 }
 /*UMBRALES_VIENTO_JS*/
+// Alertas MeteoIA por precipitación asociada a ríos atmosféricos. El nivel sigue el impacto típico de cada
+// categoría de la escala de Ralph et al. (2019, BAMS): AR1–AR2 mayormente beneficiosos (informativa),
+// AR3 equilibrio entre beneficio y peligro (amarilla), AR4–AR5 mayormente peligrosos (roja).
+function nivelRA(c) {
+  return c >= 4 ? { n: 'rj', txt: 'Roja', color: '#ff4d4d' }
+    : c === 3 ? { n: 'am', txt: 'Amarilla', color: '#f2c230' }
+    : { n: 'ra', txt: 'Informativa', color: '#3fc1c9' };
+}
 function pintarAlertas() {
   const out = [], ahora = new Date();
   for (const b of BOYAS) { const u = b.ultimo; if (!u || u.hsig == null || ahora - u.fecha > UMBRAL_BOYA.ret) continue;
@@ -586,6 +594,14 @@ function pintarAlertas() {
     out.push({ k: 's:' + s.codigo, n, ico: ICO.alerta(n === 'rj' ? '#ff6b6b' : '#f2c230'), t, d: `${s.dirG != null ? cardinal(s.dirG) + ' ' : ''}${nf(kt, 0)} kt · ${e.t ? fmtDM(e.t) : ''}`, bd: n === 'rj' ? 'Roja' : 'Amarilla', capa: () => puntoAlerta(s.lat, s.lon, n, escH(t)) }); }
   AVISOS.forEach((a, ia) => { const zs = (a.zonas || []).map(z => [z, estadoAviso(z, ahora)]).filter(([, e]) => e !== 'X'); if (!zs.length) return;
     const vig = zs.some(([, e]) => e === 'V'), ini = new Date(Math.min(...zs.map(([z]) => +new Date(z.desde)))), fin = new Date(Math.max(...zs.map(([z]) => +new Date(z.hasta))));
+    if (a.alerta_ra) { const ra = nivelRA(a.alerta_ra.categoria), col = ra.color;
+      out.push({ k: 'ra:' + a.url, n: ra.n, ico: ICO.alerta(col), t: a.tipo, d: `Nivel ${ra.txt.toLowerCase()} · AR${a.alerta_ra.categoria} · ${zs.map(([z]) => z.nombre).join(' · ')}<br>${fmtDM(ini)} a ${fmtDM(fin)}<br>${a.resumen || ''}`, bd: vig ? ra.txt : 'Próxima', html: true,
+        capa: () => { const g = L.featureGroup(); for (const [z, e] of zs) if (z.geom) {
+          const lyr = L.geoJSON(z.geom, { pane: 'avPane', style: { color: col, weight: 2, dashArray: e === 'V' ? null : '6 4', fillColor: col, fillOpacity: e === 'V' ? 0.25 : 0.1 } })
+            .bindTooltip(`${escH(a.tipo)} · ${escH(z.nombre)} · ${e === 'V' ? 'vigente' : 'próxima'}`, { sticky: true }).addTo(g);
+          configurarAvisoInteractivo(lyr, a, z, escH, fmtDM, ahora);
+        } return g; } });
+      return; }
     out.push({ k: 'a:' + a.tipo + '|' + zs.map(([z]) => z.nombre).join('|'), n: vig ? 'rj' : 'az', ico: ICO.alerta(vig ? '#ff6b6b' : '#5fb0ff'), t: a.tipo, d: `${zs.map(([z]) => z.nombre).join(' · ')}<br>${fmtDM(ini)} a ${fmtDM(fin)}`, bd: vig ? 'Vigente' : 'Próximo', html: true,
       capa: () => { const g = L.featureGroup(); for (const [z, e] of zs) if (z.geom) {
         const lyr = L.geoJSON(z.geom, { pane: 'avPane', style: { color: e === 'V' ? '#ff4d4d' : '#5fb0ff', weight: 2, dashArray: e === 'V' ? null : '6 4', fillColor: e === 'V' ? '#ff4d4d' : '#5fb0ff', fillOpacity: e === 'V' ? 0.25 : 0.1 } })
