@@ -19,6 +19,7 @@ function configurarAvisoInteractivo(capa, aviso, zona, escapar, formatear, ahora
     `<b class="av-resumen-titulo">${escapar(titulo)}</b>` +
     `<span class="av-resumen-validez">Vigencia: ${escapar(formatear(new Date(inicio)))} → ${escapar(formatear(new Date(fin)))} (Chile)</span>` +
     (aviso.alerta_ra && aviso.resumen ? `<span class="av-resumen-validez">${escapar(aviso.resumen)}</span>` : '') +
+    (aviso.alerta_ra && /^app\/infografias\/[\w.-]+\.(jpg|png|webp)$/.test(aviso.infografia || '') ? `<a href="${escapar(aviso.infografia)}" target="_blank" rel="noopener">Ver infografía ↗</a>` : '') +
     (enlace ? `<a href="${escapar(enlace)}" target="_blank" rel="noopener noreferrer">Pronóstico oficial ↗</a>` : '') + '</section>';
   capa.unbindTooltip();
   capa.bindPopup(html, { className: 'aviso-hover', maxWidth: 240, minWidth: 170,

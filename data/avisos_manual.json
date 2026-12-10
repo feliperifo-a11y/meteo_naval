@@ -37,17 +37,17 @@
       "alerta_ra": {
         "categoria": 1,
         "ivt_max_kg_m_s": [
-          450,
+          524,
           531
         ],
         "duracion_h": [
           21,
-          24
+          21
         ],
         "fuente_ra": "IANIGLA/CONICET, puntos costeros, GFS ciclo 2026-12-10 00 UTC",
         "fuente_precip": "ECMWF IFS 0,25° y DWD ICON (Open-Meteo), corridas del 2026-12-10; GFS como contraste"
       },
-      "resumen": "Río atmosférico débil, categoría AR1 (escala Ralph): impacto típico principalmente beneficioso. IVT máx. 450–530 kg m⁻¹ s⁻¹ durante 21–24 h. Precipitación acumulada 15–30 mm (ECMWF, ICON); GFS prevé menos de 10 mm, confianza media en la cantidad. Isoterma 0 °C cerca de 3.000 m. Pronóstico de modelos, no es un aviso oficial. Fuentes: IANIGLA/CONICET (GFS 10/12 00 UTC), ECMWF IFS 0,25°, DWD ICON.",
+      "resumen": "Río atmosférico débil, categoría AR1 (escala Ralph): impacto típico principalmente beneficioso. IVT máx. 520–530 kg m⁻¹ s⁻¹ durante 21 h. Precipitación acumulada 15–30 mm (ECMWF, ICON); GFS prevé menos de 10 mm, confianza media en la cantidad. Isoterma 0 °C cerca de 3.000 m. Pronóstico de modelos, no es un aviso oficial. Fuentes: IANIGLA/CONICET (GFS 10/12 00 UTC), ECMWF IFS 0,25°, DWD ICON.",
       "nota": "Alerta elaborada por MeteoIA a partir de modelos; no reemplaza los avisos de DIRECTEMAR ni de la DMC.",
       "zonas": [
         {
@@ -59,7 +59,8 @@
           "hasta": "2026-12-12T21:00:00Z",
           "detalle": "Precipitación acumulada 15–30 mm; Los Vilos 0–7 mm."
         }
-      ]
+      ],
+      "infografia": "app/infografias/ra_2026121000_quintero_san_antonio.jpg"
     },
     {
       "url": "https://ianigla.net/rios_atmosfericos/costero/#meteoia-ra-2026121000-sanantonio-cobquecura",
