@@ -276,13 +276,14 @@ body.mia .d3 .n{font-size:14px}
     <div id="capasMapa">
       <label class="cm"><input type="checkbox" data-c="viento" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/></svg>Viento (color)</label>
       <label class="cm" id="cmNubes" hidden><input type="checkbox" data-c="nubes" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 18Z"/></svg>Nubosidad</label>
+      <select id="nivelNubes" hidden aria-label="Capa de nubosidad"><option value="f">Nubosidad total</option><option value="fb">Nubes bajas (0–2 km)</option><option value="fm">Nubes medias (2–6 km)</option><option value="fa">Nubes altas (sobre 6 km)</option></select>
       <label class="cm"><input type="checkbox" data-c="flechas" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 19 19 5M19 5h-7M19 5v7"/></svg>Flechas de viento</label>
       <label class="cm"><input type="checkbox" data-c="met" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg>METAREA XV</label>
       <label class="cm"><input type="checkbox" data-c="chips" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="7" width="18" height="10" rx="3"/><circle cx="8" cy="12" r="2"/></svg>Etiquetas</label>
       <div class="t">Mapa base</div>
       <select id="selBase" aria-label="Mapa base"><option value="sat">Imagen satelital</option><option value="oc">Océano (claro)</option><option value="cos">Sin conexión (costa)</option></select>
     </div>
-    <div class="leyV" id="leyV" style="display:none"><b>Viento a 10 m (kt)</b><small id="vientoHora"></small><div class="barra"></div><div class="esc"><span>0</span><span>5</span><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span><span>35</span><span>40+</span></div><div id="leyN" style="display:none"><b>Nubosidad total (octas)</b><small id="nubesHora"></small><div class="barra barN"></div><div class="esc"><span>0</span><span>2</span><span>4</span><span>6</span><span>8</span></div></div></div>
+    <div class="leyV" id="leyV" style="display:none"><b>Viento a 10 m (kt)</b><small id="vientoHora"></small><div class="barra"></div><div class="esc"><span>0</span><span>5</span><span>10</span><span>15</span><span>20</span><span>25</span><span>30</span><span>35</span><span>40+</span></div><div id="leyN" style="display:none"><b id="leyNt">Nubosidad total (octas)</b><small id="nubesHora"></small><div class="barra barN"></div><div class="esc"><span>0</span><span>2</span><span>4</span><span>6</span><span>8</span></div></div></div>
     <div id="baseStatus"><span class="txt"></span></div>
   </section>
   <aside class="det" id="det"><div class="card vacio">Elige una bahía en la lista o en el mapa.</div></aside>
@@ -541,19 +542,27 @@ function nubesDesdePng(c, dir) {
       const cv = document.createElement('canvas'); cv.width = c.nlon; cv.height = c.nlat;
       const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0);
       let px; try { px = cx.getImageData(0, 0, c.nlon, c.nlat).data; } catch (e) { return res(null); }
-      const n = c.nlat * c.nlon, f = new Float32Array(n);
-      for (let i = 0; i < n; i++) { const k = i * 4; f[i] = px[k + 3] < 128 ? NaN : Math.max(px[k], px[k + 1], px[k + 2]) / 255; }
-      res(Object.assign({}, c, { f }));
+      const n = c.nlat * c.nlon, f = new Float32Array(n), fb = new Float32Array(n), fm = new Float32Array(n), fa = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const k = i * 4;
+        if (px[k + 3] < 128) { f[i] = fb[i] = fm[i] = fa[i] = NaN; continue; }
+        fb[i] = px[k] / 255; fm[i] = px[k + 1] / 255; fa[i] = px[k + 2] / 255;
+        f[i] = Math.max(fb[i], fm[i], fa[i]);
+      }
+      res(Object.assign({}, c, { f, fb, fm, fa }));
     };
     im.onerror = () => res(null);
     // El nombre del PNG se repite si se republica el mismo ciclo: la versión evita el caché viejo.
     im.src = dir + c.archivo + (c.ver ? '?v=' + encodeURIComponent(c.ver) : '');
   });
 }
+// Capa elegida en el menú: total (f) o una sola de las tres (fb baja, fm media, fa alta).
+const NIVELES_NUB = { f: 'Nubosidad total', fb: 'Nubes bajas, 0–2 km', fm: 'Nubes medias, 2–6 km', fa: 'Nubes altas, sobre 6 km' };
+let NIVEL_NUB = 'f'; try { const v = localStorage.getItem('ia_nivel_nubes'); if (v in NIVELES_NUB) NIVEL_NUB = v; } catch (e) {}
 function fraccionEn(N, lat, lon) {
   const fi = (N.lat0 - lat) / -N.dlat, fj = (lon - N.lon0) / N.dlon;
   if (fi < 0 || fj < 0 || fi > N.nlat - 1 || fj > N.nlon - 1) return null;
-  const v = N.f[Math.round(fi) * N.nlon + Math.round(fj)];
+  const v = (N[NIVEL_NUB] || N.f)[Math.round(fi) * N.nlon + Math.round(fj)];
   return isFinite(v) ? v : null;
 }
 function imagenNubes(N, fino) {
@@ -566,7 +575,7 @@ function imagenNubes(N, fino) {
     for (let x = 0; x < W; x++) {
       const lo = w + (e - w) * (x + 0.5) / W;
       // Donde hay un dominio más fino, el grueso no pinta: si no, se sumarían dos capas blancas.
-      if (fino && fraccionEn(fino, la, lo) != null) continue;
+      if (fino && fraccionEn(fino, la, lo) != null) continue;   // null solo fuera del dominio o sin dato
       const fr = fraccionEn(N, la, lo), k = (y * W + x) * 4; if (fr == null || fr < 0.125) continue;
       img.data[k] = 245; img.data[k + 1] = 248; img.data[k + 2] = 252; img.data[k + 3] = Math.round(40 + 175 * fr);
     }
@@ -574,16 +583,33 @@ function imagenNubes(N, fino) {
   ctx.putImageData(img, 0, 0);
   return L.imageOverlay(cv.toDataURL(), [[s, w], [n, e]], { pane: 'nubesPane', opacity: 0.85, interactive: false });
 }
+function pintarNubes() {
+  capaNubes.clearLayers();
+  if (!NUBES) return;
+  NUBES.lote.forEach((N, i) => capaNubes.addLayer(imagenNubes(N, i > 0 ? NUBES.lote[0] : null)));
+  document.getElementById('leyNt').textContent = NIVELES_NUB[NIVEL_NUB] + ' (octas)';
+}
+const selNub = document.getElementById('nivelNubes');
+selNub.value = NIVEL_NUB;
+selNub.onchange = () => {
+  NIVEL_NUB = selNub.value in NIVELES_NUB ? selNub.value : 'f';
+  try { localStorage.setItem('ia_nivel_nubes', NIVEL_NUB); } catch (e) {}
+  pintarNubes();
+  // Elegir una capa implica querer verla.
+  const ch = document.querySelector('#capasMapa input[data-c="nubes"]');
+  if (ch && !ch.checked) { ch.checked = true; ch.onchange(); }
+};
 async function cargarNubes() {
   capaNubes.clearLayers(); NUBES = null;
   document.getElementById('cmNubes').hidden = !PROPIO();
+  selNub.hidden = !PROPIO();
   if (PROPIO()) {
     try {
       const dir = CARPETA[FUENTE].nubes, ind = await leerJSON(dir + 'indice.json'), lote = [];
       for (const c of plazoCercano(ind.campos)) { const d = await nubesDesdePng(Object.assign({ ver: ind.generado || ind.ciclo }, c), dir); if (d) lote.push(d); }
       if (lote.length) {
-        NUBES = { valido: lote[0].valido, ciclo: ind.ciclo, res: lote.map(c => c.resolucion).join(' y ') };
-        lote.forEach((N, i) => capaNubes.addLayer(imagenNubes(N, i > 0 ? lote[0] : null)));
+        NUBES = { valido: lote[0].valido, ciclo: ind.ciclo, res: lote.map(c => c.resolucion).join(' y '), lote };
+        pintarNubes();
         const d = new Date(NUBES.valido);
         document.getElementById('nubesHora').textContent = `WRF propio ${NUBES.res} · corrida ${fmtCiclo(NUBES.ciclo)} · válido ${isNaN(d) ? '–' : fmtDM(d)} (hora Chile)`;
       }
