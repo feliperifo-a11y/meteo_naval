@@ -22,7 +22,7 @@ y Desarrollo cargan sin avisos de la política.
 
 Panel de Cloudflare → meteoia.cl → **Rules → Transform Rules → Modify Response Header → Create rule**.
 
-- Nombre: `Cabeceras de seguridad`
+- Nombre: `Cabeceras de seguridad MeteoIA`
 - Condición: *All incoming requests* (o `Hostname` igual a `meteoia.cl` y `www.meteoia.cl`)
 - Acción: **Set static** para cada cabecera de la tabla.
 
@@ -31,7 +31,7 @@ Panel de Cloudflare → meteoia.cl → **Rules → Transform Rules → Modify Re
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `X-Frame-Options` | `DENY` |
-| `Permissions-Policy` | `geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()` |
+| `Permissions-Policy` | `geolocation=(self), camera=(), microphone=(), payment=(), usb=()` |
 | `Content-Security-Policy-Report-Only` | *(ver sección 2; en la etapa de prueba)* |
 
 `X-Frame-Options: DENY` impide que otro sitio muestre MeteoIA dentro de un marco. No afecta a `app/mia_embed.js`
