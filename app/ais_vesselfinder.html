@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>MeteoIA · Tráfico AIS</title>
+<style>html,body{margin:0;padding:0;background:#0b1d33;overflow:hidden}</style>
+</head>
+<body>
+<!-- Contenedor del mapa incrustable gratuito de VesselFinder (https://www.vesselfinder.com/embed), usado por el panel
+     TRÁFICO AIS de la página Desarrollo. Se carga dentro de un iframe porque aismap.js escribe el mapa en el punto
+     donde se ejecuta y no puede insertarse después de que la página terminó de cargar.
+     Parámetros: lat, lon (grados decimales), z (zoom 3–18), h (alto en px), n (1 = mostrar nombres). -->
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  function num(k, def, min, max) { var v = parseFloat(q.get(k)); return isFinite(v) ? Math.min(max, Math.max(min, v)) : def; }
+  window.width = "100%";
+  window.height = String(Math.round(num('h', 420, 200, 1200)));
+  window.latitude = num('lat', -33.25, -60, -15).toFixed(3);
+  window.longitude = num('lon', -71.75, -120, -60).toFixed(3);
+  window.zoom = String(Math.round(num('z', 9, 3, 18)));
+  window.names = q.get('n') === '1';
+  document.write('<script src="https://www.vesselfinder.com/aismap.js"><\/script>');
+})();
+</script>
+</body>
+</html>
