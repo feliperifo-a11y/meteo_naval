@@ -88,7 +88,7 @@ a{color:var(--acc2)}
 .dia.vacio{opacity:.55}
 .btnAzul{display:block;margin-top:10px;text-align:center;background:linear-gradient(180deg,#2f8cff,#1c62c4);color:#fff;text-decoration:none;font-weight:600;border-radius:10px;padding:10px}
 .alerta{display:flex;gap:10px;border:1px solid var(--line);border-left:4px solid var(--am);border-radius:10px;padding:10px;background:#0b1d31;margin-bottom:8px}
-.alerta.rj{border-left-color:var(--rj)}.alerta.az{border-left-color:#2f8cff}.alerta.ra{border-left-color:#3fc1c9}.infoRA{display:block;margin-top:6px}.infoRA img{display:block;width:100%;max-width:260px;height:auto;border-radius:6px;border:1px solid var(--line)}
+.alerta.rj{border-left-color:var(--rj)}.alerta.az{border-left-color:#2f8cff}.alerta.ra{border-left-color:#3fc1c9}.infoModal{position:fixed;inset:0;z-index:6000;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(3,10,20,.78)}.infoModal[hidden]{display:none}.infoModal figure{position:relative;margin:0;max-width:min(560px,100%);max-height:100%;display:flex}.infoModal img{display:block;max-width:100%;max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px);width:auto;height:auto;border-radius:10px;border:1px solid var(--line);box-shadow:0 10px 40px rgba(0,0,0,.6)}.infoModal button{position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:50%;border:1px solid #ffffff55;background:rgba(6,18,31,.85);color:#fff;font-size:24px;line-height:1;cursor:pointer}.infoModal button:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
 .alerta svg{width:28px;height:28px;flex:none}
 .alerta b{display:block;font-size:13.5px}.alerta .tx{font-size:12px;color:#c9d9ea;line-height:1.4}
 .alerta{cursor:pointer}.alerta:hover{background:#10294a}
@@ -578,6 +578,26 @@ function puntoAlerta(lat, lon, n, tip) {
 // Alertas MeteoIA por precipitación asociada a ríos atmosféricos. El nivel sigue el impacto típico de cada
 // categoría de la escala de Ralph et al. (2019, BAMS): AR1–AR2 mayormente beneficiosos (informativa),
 // AR3 equilibrio entre beneficio y peligro (amarilla), AR4–AR5 mayormente peligrosos (roja).
+// Infografía de alerta por río atmosférico: se abre centrada cada vez que se carga la página, mientras la
+// alerta no haya terminado, y se cierra con la ×, la tecla Esc o tocando fuera de la imagen.
+let infoRAmostrada = false;
+function mostrarInfografiaRA() {
+  if (infoRAmostrada) return;
+  const ahora = Date.now();
+  const a = AVISOS.find(x => x.alerta_ra && /^app\/infografias\/[\w.-]+\.(jpg|png|webp)$/.test(x.infografia || '')
+    && (x.zonas || []).some(z => Date.parse(z.hasta) > ahora));
+  if (!a) return;
+  infoRAmostrada = true;
+  const m = document.createElement('div');
+  m.className = 'infoModal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', a.tipo);
+  m.innerHTML = `<figure><img src="${escH(a.infografia)}" alt="Infografía: ${escH(a.tipo)} · ${escH((a.zonas || []).map(z => z.nombre).join(' · '))}"><button type="button" aria-label="Cerrar infografía">×</button></figure>`;
+  const cerrar = () => { m.remove(); document.removeEventListener('keydown', tecla); };
+  const tecla = e => { if (e.key === 'Escape') cerrar(); };
+  m.addEventListener('click', e => { if (e.target === m || e.target.closest('button')) cerrar(); });
+  document.addEventListener('keydown', tecla);
+  document.body.appendChild(m);
+  m.querySelector('button').focus();
+}
 function nivelRA(c) {
   return c >= 4 ? { n: 'rj', txt: 'Roja', color: '#ff4d4d' }
     : c === 3 ? { n: 'am', txt: 'Amarilla', color: '#f2c230' }
@@ -595,7 +615,7 @@ function pintarAlertas() {
   AVISOS.forEach((a, ia) => { const zs = (a.zonas || []).map(z => [z, estadoAviso(z, ahora)]).filter(([, e]) => e !== 'X'); if (!zs.length) return;
     const vig = zs.some(([, e]) => e === 'V'), ini = new Date(Math.min(...zs.map(([z]) => +new Date(z.desde)))), fin = new Date(Math.max(...zs.map(([z]) => +new Date(z.hasta))));
     if (a.alerta_ra) { const ra = nivelRA(a.alerta_ra.categoria), col = ra.color;
-      out.push({ k: 'ra:' + a.url, n: ra.n, ico: ICO.alerta(col), t: a.tipo, d: `Nivel ${ra.txt.toLowerCase()} · AR${a.alerta_ra.categoria} · ${zs.map(([z]) => z.nombre).join(' · ')}<br>${fmtDM(ini)} a ${fmtDM(fin)}<br>${a.resumen || ''}`, bd: vig ? ra.txt : 'Próxima', html: true, img: /^app\/infografias\/[\w.-]+\.(jpg|png|webp)$/.test(a.infografia || '') ? a.infografia : null,
+      out.push({ k: 'ra:' + a.url, n: ra.n, ico: ICO.alerta(col), t: a.tipo, d: `Nivel ${ra.txt.toLowerCase()} · AR${a.alerta_ra.categoria} · ${zs.map(([z]) => z.nombre).join(' · ')}<br>${fmtDM(ini)} a ${fmtDM(fin)}<br>${a.resumen || ''}`, bd: vig ? ra.txt : 'Próxima', html: true,
         capa: () => { const g = L.featureGroup(); for (const [z, e] of zs) if (z.geom) {
           const lyr = L.geoJSON(z.geom, { pane: 'avPane', style: { color: col, weight: 2, dashArray: e === 'V' ? null : '6 4', fillColor: col, fillOpacity: e === 'V' ? 0.25 : 0.1 } })
             .bindTooltip(`${escH(a.tipo)} · ${escH(z.nombre)} · ${e === 'V' ? 'vigente' : 'próxima'}`, { sticky: true }).addTo(g);
@@ -625,7 +645,7 @@ function pintarAlertas() {
   for (const a of out) { const g = a.capa(); CAPA_AL[a.k] = g; if (!OCULTAS.has(a.k)) g.addTo(capaAv); }
   const el = document.getElementById('listaAlertas');
   el.innerHTML = out.length ? out.map(a => { const on = !OCULTAS.has(a.k);
-    return `<div class="alerta ${a.n}${on ? '' : ' oculta'}" data-k="${escH(a.k)}" title="${a.sinMapa ? 'Abrir el documento del aviso' : 'Clic para ubicarla en el mapa'}">${a.ico}<div><b>${escH(a.t)}</b><div class="tx">${a.html ? a.d.split('<br>').map(escH).join('<br>') : escH(a.d)}</div>${a.img ? `<a class="infoRA" href="${escH(a.img)}" target="_blank" rel="noopener" title="Abrir infografía" onclick="event.stopPropagation()"><img src="${escH(a.img)}" alt="Infografía: ${escH(a.t)}" loading="lazy"></a>` : ''}</div><div class="der">${a.sinMapa ? `<a class="bd am" href="${escH(a.url)}" target="_blank" rel="noopener">${escH(a.bd)}</a>` : `<span class="bd ${a.n}">${escH(a.bd)}</span><button type="button" class="ojo${on ? '' : ' off'}" title="Mostrar u ocultar en el mapa">${OJO(on)}</button>`}</div></div>`; }).join('')
+    return `<div class="alerta ${a.n}${on ? '' : ' oculta'}" data-k="${escH(a.k)}" title="${a.sinMapa ? 'Abrir el documento del aviso' : 'Clic para ubicarla en el mapa'}">${a.ico}<div><b>${escH(a.t)}</b><div class="tx">${a.html ? a.d.split('<br>').map(escH).join('<br>') : escH(a.d)}</div></div><div class="der">${a.sinMapa ? `<a class="bd am" href="${escH(a.url)}" target="_blank" rel="noopener">${escH(a.bd)}</a>` : `<span class="bd ${a.n}">${escH(a.bd)}</span><button type="button" class="ojo${on ? '' : ' off'}" title="Mostrar u ocultar en el mapa">${OJO(on)}</button>`}</div></div>`; }).join('')
     : `<div class="vacioTxt">Sin avisos vigentes ni alertas por viento u oleaje (≥ 3 m) en este momento. Umbrales de viento del PD OPE-07: ${TXT_UMBRAL_VIENTO}.</div>`;
   const btn = document.getElementById('btnTodasAl'); btn.style.display = out.length ? '' : 'none';
   const ninguna = out.every(a => OCULTAS.has(a.k)); btn.textContent = ninguna ? 'Mostrar todas en el mapa' : 'Ocultar todas del mapa';
@@ -764,7 +784,7 @@ async function cargar() {
     sel.innerHTML = [...EST].sort((x, y) => y.lat - x.lat).map(s => `<option value="${escH(s.codigo)}">${escH(nombreEst(s))}</option>`).join('');
     pintarEst(); pintarCond(); pintarListaEst();
   }
-  if (a) { AVISOS = a.avisos || []; pintarAvisos(); }
+  if (a) { AVISOS = a.avisos || []; pintarAvisos(); mostrarInfografiaRA(); }
   if (p) { PRON = p; pintarPron(); }
   pintarAlertas();
 }
