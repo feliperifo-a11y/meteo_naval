@@ -50,7 +50,10 @@ def a_malla(lat, lon, campo, g):
         hueco = np.isnan(out)
         if not hueco.any():
             break
-        pila = np.stack([np.roll(np.roll(out, di, 0), dj, 1) for di in (-1, 0, 1) for dj in (-1, 0, 1) if di or dj])
+        # Vecinos sin envolver: fuera del dominio se usa NaN, no la fila o columna del borde opuesto (np.roll envolvía).
+        p = np.pad(out, 1, constant_values=np.nan)
+        pila = np.stack([p[1 + di:1 + di + out.shape[0], 1 + dj:1 + dj + out.shape[1]]
+                         for di in (-1, 0, 1) for dj in (-1, 0, 1) if di or dj])
         prom = np.nanmean(np.where(np.isfinite(pila), pila, np.nan), axis=0) if np.isfinite(pila).any() else out
         out = np.where(hueco, prom, out)
     return out
