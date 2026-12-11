@@ -48,7 +48,7 @@ BASE_AVISOS = "https://meteoarmada.directemar.cl"
 CABECERAS = {"User-Agent": "dashboard-meteo-publico/1.0 (consulta programada cada 20 min)"}
 PAUSA = 1.0          # segundos entre descargas, para no cargar los servidores
 CONSERVAR_H = 6      # horas que se mantiene un aviso después de expirar
-LECTOR_AVISOS_VERSION = 3  # releer PDFs cacheados cuando cambia la interpretación geográfica
+LECTOR_AVISOS_VERSION = 4  # releer PDFs cacheados cuando cambia la interpretación geográfica
 
 errores: list[str] = []
 
