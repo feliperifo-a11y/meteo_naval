@@ -496,9 +496,13 @@ function crearCasoSAR(L, map, ctx) {
     const c = caso() || borrador || {};
     const objeto = SAR_OBJETOS[c.objeto] ? c.objeto : 'piw', obj = SAR_OBJETOS[objeto];
     const k = obj.k != null ? obj.k : (c.factor != null ? c.factor / 100 : null);
-    const X = c.errX ?? 1, Y = c.errY ?? 0.5, plazo = +(c.plazo ?? 0);
-    const out = { objeto, k, X, Y, plazo, ok: false };
-    const hi = form.hora.value; if (!hi) { out.motivo = 'Indica la hora del incidente para calcular la deriva.'; return out; }
+    const hi = form.hora.value;
+    // Caso recién creado (hora del incidente = hora actual) y sin plazo elegido: el dátum «Ahora» daría deriva nula y dejaría
+    // sin cálculo el área probable por ensemble y el plan de búsqueda. Se propone +6 h de planificación hasta que se elija otro.
+    const plazoAuto = c.plazo == null && !!hi && !!horaAhora && hi.slice(0, 13) >= horaAhora.slice(0, 13);
+    const X = c.errX ?? 1, Y = c.errY ?? 0.5, plazo = plazoAuto ? 6 : +(c.plazo ?? 0);
+    const out = { objeto, k, X, Y, plazo, plazoAuto, ok: false };
+    if (!hi) { out.motivo = 'Indica la hora del incidente para calcular la deriva.'; return out; }
     if (k == null) { out.motivo = 'Indica el abatimiento del objeto como porcentaje del viento (cartas de abatimiento del IAMSAR).'; return out; }
     const t = h.time, iIni = t.findIndex(x => x.slice(0, 13) >= hi.slice(0, 13));
     const iNow = Math.max(0, t.indexOf(horaAhora)), iFin = Math.min(t.length - 1, iNow + plazo);
@@ -534,6 +538,7 @@ function crearCasoSAR(L, map, ctx) {
       <label>Dátum para<select class="sar-der-in" data-k="plazo">${plazos}</select></label>
       <label>Error posición inicial X (mn)<input class="sar-der-in" data-k="errX" inputmode="decimal" value="${num(d.X)}"></label>
       <label>Error medio de búsqueda Y (mn)<input class="sar-der-in" data-k="errY" inputmode="decimal" value="${num(d.Y)}"></label></div>`;
+    if (d.plazoAuto) html += `<p class="sar-nota">La hora del incidente es la hora actual, por lo que «Ahora» daría deriva nula: se propone el dátum a <b>+6 h</b> para planificar. Si el incidente ocurrió antes, corrige su hora en el formulario de arriba; el plazo se cambia en «Dátum para».</p>`;
     if (!d.ok) return html + `<p class="sar-nota">${d.motivo}</p></div>`;
     html += `<p>Deriva de <b>${nf(d.dist, 1)} mn</b>${d.rumbo != null ? ` hacia el <b>${sarCompas(d.rumbo)}</b> (${Math.round(d.rumbo)}°)` : ''} en ${nf(d.horas, 1)} h · velocidad media ${nf(d.vel, 2)} kt</p>
       <p>Dátum (${d.hora.slice(8, 10)}/${d.hora.slice(5, 7)} ${sarFmtHora(d.hora)} h): <b>${sarDM(d.datum[0], 'N', 'S')} · ${sarDM(d.datum[1], 'E', 'W')}</b></p>
