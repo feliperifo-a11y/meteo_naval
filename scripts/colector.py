@@ -577,6 +577,15 @@ def ubicar(nombre: str):
             if kk in resto:
                 lats += [a, b]; resto = resto.replace(kk, "|")
                 break
+    # Segunda región sin la palabra "Región": "Región del Maule a los Ríos", "de Ñuble hasta La Araucanía", "del Biobío y Ñuble".
+    # Solo se busca si ya se leyó una región con su prefijo, para no confundir nombres de lugares.
+    if lats:
+        for k, (a, b) in sorted(REGIONES.items(), key=lambda x: -len(x[0])):
+            for con in ("HASTA", "Y", "A"):
+                hit = next((kk for art in ("", "LA", "EL", "L") for kk in [con + art + k] if kk in resto), None)
+                if hit:
+                    lats += [a, b]; resto = resto.replace(hit, "|")
+                    break
     for k, v in sorted(LUGARES.items(), key=lambda x: -len(x[0])):
         if k in resto:
             lats.append(v); resto = resto.replace(k, "|")
