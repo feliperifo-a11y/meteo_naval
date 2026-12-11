@@ -106,6 +106,11 @@
 .hielo-res{font-size:12.5px}
 .hielo-fuente p{font-size:11.5px;margin:5px 0}
 
+/* Tipo de hielo OSI SAF (página Desarrollo) */
+.hieloTipoSw{display:inline-block;width:16px;height:10px;border-radius:2px;background:linear-gradient(90deg,#ffff00 0 50%,#c80000 50%)}
+.hielo-ley i.hielo-amb{border:1px dashed #5f6b75}
+.hielo-panel .hielo-aviso{font-size:12px;margin:6px 0;padding:6px 8px;border-left:3px solid #9aa4ad;background:rgba(154,164,173,.15);border-radius:4px}
+
 /* Caso SAR: área de búsqueda por deriva con ensemble */
 .sar-ens{margin-top:12px;border-color:#0d47a166}.sar-ens h3{color:#0d47a1!important}:root[data-theme=dark] .sar-ens h3{color:#7fb3ff!important}
 .sar-ens button{padding:6px 12px;border-radius:6px;border:1px solid #0d47a1;background:#0d47a1;color:#fff;font-weight:700;cursor:pointer;font-size:12.5px}.sar-ens .sar-ens-copiar,.sar-ens .sar-ens-ver{background:transparent;color:inherit;border-color:var(--line);font-weight:600}

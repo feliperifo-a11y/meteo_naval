@@ -7,4 +7,5 @@ scipy
 matplotlib
 pygrib
 pyproj>=3.6
+h5py
 scikit-learn

@@ -118,7 +118,7 @@ def indice(g, x, y):
     return int((g["y0"] - y) // g["dy"]), int((x - g["x0"]) // g["dx"])
 
 
-def verificar(tierra, sin, g, a_xy):
+def verificar(tierra, sin, g, a_xy, proy=PROY):
     fallas = []
     for lat, lon, debe in CONTROL:
         x, y = a_xy.transform(lon, lat)
@@ -133,7 +133,7 @@ def verificar(tierra, sin, g, a_xy):
         if not debe and sin[f - 1:f + 2, c - 1:c + 2].mean() > 0.5:
             fallas.append(f"{lat},{lon}: sin dato")
     if not fallas:
-        fallas += verificar_calce(tierra, g)
+        fallas += verificar_calce(tierra, g, proy)
     return fallas
 
 
@@ -158,7 +158,7 @@ def decodificar_polilinea6(s):
     return pts
 
 
-def verificar_calce(tierra, g):
+def verificar_calce(tierra, g, proy=PROY):
     """Compara la tierra de la grilla con la costa del sitio (data/geo/land.json): la posición nominal debe calzar
     mejor que la grilla corrida 25 km en cualquiera de ocho direcciones. Detecta corrimientos que los puntos no ven."""
     try:
@@ -174,7 +174,7 @@ def verificar_calce(tierra, g):
     except Exception as e:
         log(f"Sin costa de referencia para el control de calce ({e}); se usan solo los puntos de control")
         return []
-    a_ll = Transformer.from_crs(PROY, "EPSG:4326", always_xy=True)
+    a_ll = Transformer.from_crs(proy, "EPSG:4326", always_xy=True)
     C, F = np.meshgrid(np.arange(0, tierra.shape[1], 2), np.arange(0, tierra.shape[0], 2))
 
     def calce(dx, dy):
