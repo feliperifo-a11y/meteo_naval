@@ -557,7 +557,7 @@ function pintarPron() {
     const fe = d.toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }).replace('.', '').toUpperCase();
     if (!p) return `<div class="dia vacio"><div class="n" style="text-transform:capitalize">${nom}</div><div class="f">${fe}</div><div style="font-size:11.5px;color:var(--muted);margin-top:8px">Sin pronóstico para este día</div></div>`;
     const t = (p.tmin != null || p.tmax != null) ? `<div class="r">${p.tmin != null ? `<b style="color:#7fb2ff">${p.tmax == null ? 'mín. ' : ''}${Math.round(p.tmin)}°</b>` : ''}${p.tmin != null && p.tmax != null ? '/' : ''}${p.tmax != null ? `<b style="color:#ff8a7a">${p.tmin == null ? 'máx. ' : ''}${Math.round(p.tmax)}°</b>` : ''}</div>` : '';
-    return `<div class="dia"><div class="n" style="text-transform:capitalize">${nom}</div><div class="f">${fe}</div>${p.cat ? svgNub(p.cat, 38) : '<div style="height:38px"></div>'}${t}
+    return `<div class="dia"><div class="n" style="text-transform:capitalize">${nom}</div><div class="f">${fe}</div>${p.cat ? svgNub(p.cat, 38, nivelPP(p.fenomenos) || (p.precip ? 'lluvia' : '')) : '<div style="height:38px"></div>'}${t}
       <div class="r">${ICO.viento}${escH(vientoCorto(p))}</div><div class="r">${ICO.ola}${escH(marCorto(p))}</div>${p.fenomenos ? `<div class="r" title="${escH(p.fenomenos)}">${ICO.gota}<span style="max-width:95px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escH(p.fenomenos)}</span></div>` : ''}</div>`;
   }).join('');
   document.getElementById('lnkPron').href = 'pronosticos.html?lugar=' + encodeURIComponent(it.codigo);
@@ -763,7 +763,7 @@ async function miniWrf() {
       return;
     }
     const filas = quiero.map(q => w.bahias.find(b => b.codigo.startsWith(q + '_'))).filter(Boolean).map(b => { const d = ((b.pronostico || {}).dias || []).find(x => x.fecha === hoy);
-      return d ? `<div class="x">${svgNub(d.nubosidad, 22)}<b>${escH(b.nombre)}</b><span class="mn">${d.temp_min != null ? Math.round(d.temp_min) + '°' : '–'}</span><span class="mx">${d.temp_max != null ? Math.round(d.temp_max) + '°' : '–'}</span></div>` : ''; }).join('');
+      return d ? `<div class="x">${svgNub(d.nubosidad, 22, nivelPP(d.precipitacion, d.precip_mm))}<b>${escH(b.nombre)}</b><span class="mn">${d.temp_min != null ? Math.round(d.temp_min) + '°' : '–'}</span><span class="mx">${d.temp_max != null ? Math.round(d.temp_max) + '°' : '–'}</span></div>` : ''; }).join('');
     document.getElementById('miniWrf').innerHTML = filas || '<div class="vacioTxt">Sin pronósticos por ahora.</div>';
     document.getElementById('wrfNota').textContent = 'Hoy · pronóstico por bahía generado con IA a partir del modelo WRF';
   } catch (e) { document.getElementById('miniWrf').innerHTML = '<div class="vacioTxt">Sin pronósticos por ahora.</div>'; }

@@ -1159,7 +1159,7 @@ function tipIA(b, d) {
   const t = (d.temp_max != null || d.temp_min != null) ? `<div><b style="color:#1f5fa8">${tGrado(d.temp_min)}</b> / <b style="color:#c0392b">${tGrado(d.temp_max)}</b> <span style="opacity:.75">mín / máx</span></div>` : '';
   return `<div style="width:240px;white-space:normal;line-height:1.35"><div style="font-weight:700;font-size:13px">${escH(b.nombre)}</div>` +
     `<div style="opacity:.75;font-size:11px;margin-bottom:3px">WRF ${escH(b.resolucion || '3 km')} + IA · ${fechaCorta(d.fecha)}</div>` +
-    `<div style="display:flex;align-items:center;gap:6px;font-weight:600">${svgNub(d.nubosidad, 18)}${escH(d.nubosidad || '–')}</div>` +
+    `<div style="display:flex;align-items:center;gap:6px;font-weight:600">${svgNub(d.nubosidad, 18, nivelPP(d.precipitacion, d.precip_mm))}${escH(d.nubosidad || '–')}</div>` +
     (d.nubosidad_detalle ? `<div style="font-size:11.5px;opacity:.85">${escH(d.nubosidad_detalle)}</div>` : '') + t +
     `<div style="margin-top:2px"><b>Viento:</b> ${escH(d.viento || '–')}</div>` + ajusteIA(b, d) +
     (d.precipitacion ? `<div style="color:#1f5fa8">${escH(d.precipitacion)}</div>` : '') +
@@ -1178,7 +1178,7 @@ function ajusteIA(b, d) {
 // Etiqueta al estilo de los mapas de pronóstico por ciudad: ícono + nombre + mínima / máxima.
 // Se dibuja hacia el este del punto (sobre tierra) para no tapar la estación.
 function chipIA(b, d) {
-  return `<div class="iaChip">${svgNub(d.nubosidad, 22)}<div class="iaTx"><span class="iaN">${escH(b.nombre)}</span>` +
+  return `<div class="iaChip">${svgNub(d.nubosidad, 22, nivelPP(d.precipitacion, d.precip_mm))}<div class="iaTx"><span class="iaN">${escH(b.nombre)}</span>` +
     `<span class="iaT"><b class="mn">${tGrado(d.temp_min)}</b><b class="mx">${tGrado(d.temp_max)}</b></span></div></div>`;
 }
 function buildIA() {

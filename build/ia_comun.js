@@ -32,4 +32,36 @@ const ICO_NUB = {
   Nublado: '<path d="M6 19h12a4.5 4.5 0 0 0 .6-9 6 6 0 0 0-11.5 1.6A3.8 3.8 0 0 0 6 19Z" fill="#8a96a3"/>',
   Cubierto: '<path d="M4 15h10a3.5 3.5 0 0 0 .4-7 4.7 4.7 0 0 0-9 1.3A2.9 2.9 0 0 0 4 15Z" fill="#a9b3bd"/><path d="M8 21h11a4 4 0 0 0 .5-8 5.3 5.3 0 0 0-10.2 1.4A3.3 3.3 0 0 0 8 21Z" fill="#5b6673"/>',
 };
-const svgNub = (n, px = 20) => `<svg width="${px}" height="${px}" viewBox="0 0 24 24" aria-hidden="true">${ICO_NUB[n] || '<circle cx="12" cy="12" r="4" fill="#8a96a3"/>'}</svg>`;
+// Nubes algo más altas que las de ICO_NUB, para dejar sitio a la precipitación debajo.
+const ICO_NUBE_PP = {
+  sol: '<circle cx="8" cy="6.8" r="3.3" fill="#f2b705"/><path d="M8 15h9.5a3.8 3.8 0 0 0 .5-7.6 5.2 5.2 0 0 0-10 1.4A3.1 3.1 0 0 0 8 15Z" fill="#b8c2cc"/>',
+  gris: '<path d="M6 15h12a4.5 4.5 0 0 0 .6-9 6 6 0 0 0-11.5 1.6A3.8 3.8 0 0 0 6 15Z" fill="#8a96a3"/>',
+  densa: '<path d="M6 15h12a4.5 4.5 0 0 0 .6-9 6 6 0 0 0-11.5 1.6A3.8 3.8 0 0 0 6 15Z" fill="#5b6673"/>',
+};
+const ICO_PP = {
+  llovizna: '<g stroke="#7fc4ff" stroke-width="1.7" stroke-linecap="round"><path d="M9.5 17.4v1.5M13 17.4v1.5M16.5 17.4v1.5M11.2 20.2v1.3M14.8 20.2v1.3"/></g>',
+  lluvia: '<g stroke="#5aa9e6" stroke-width="2.1" stroke-linecap="round"><path d="M9.8 17.3 8.5 21M13.2 17.3 11.9 21M16.6 17.3 15.3 21"/></g>',
+  nieve: '<g stroke="#d6ecff" stroke-width="1.6" stroke-linecap="round"><path d="M9 19.4h2.2M9.3 18.3l1.6 2.2M9.3 20.5l1.6-2.2M14 19.4h2.2M14.3 18.3l1.6 2.2M14.3 20.5l1.6-2.2"/></g>',
+  tormenta: '<g stroke="#5aa9e6" stroke-width="1.9" stroke-linecap="round"><path d="M9.2 17.3 8.1 20.4"/></g><path d="M14.2 16.2 11 21.2h2.2l-.7 2.5 3.5-5.1h-2.2z" fill="#f2b705"/>',
+};
+
+// Qué dibujar debajo de la nube. Los milímetros mandan cuando existen; si no, la frase del
+// boletín. Devuelve '' cuando no hay precipitación, que es el caso sin gotas.
+const nivelPP = (txt, mm) => {
+  if (mm != null && mm !== '' && !isNaN(mm)) { const v = +mm; return v <= 0 ? '' : v < 1 ? 'llovizna' : 'lluvia'; }
+  const u = String(txt || '').toLowerCase();
+  if (!u) return '';
+  if (/tormenta|el[eé]ctric/.test(u)) return 'tormenta';
+  if (/nieve|aguanieve/.test(u)) return 'nieve';
+  if (/llovizna|trazas/.test(u)) return 'llovizna';
+  if (/lluvia|chubasco|precipitaci/.test(u)) return 'lluvia';
+  return '';
+};
+
+const svgNub = (n, px = 20, pp = '') => {
+  const nivel = ICO_PP[pp] ? pp : '';
+  const cuerpo = nivel
+    ? ICO_NUBE_PP[n === 'Despejado' || n === 'Parcial' ? 'sol' : n === 'Cubierto' ? 'densa' : 'gris'] + ICO_PP[nivel]
+    : (ICO_NUB[n] || '<circle cx="12" cy="12" r="4" fill="#8a96a3"/>');
+  return `<svg width="${px}" height="${px}" viewBox="0 0 24 24" aria-hidden="true">${cuerpo}</svg>`;
+};

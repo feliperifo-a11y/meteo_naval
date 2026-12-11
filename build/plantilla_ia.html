@@ -642,7 +642,7 @@ function tip(b, d) {
   const o = olaDe(b, d.fecha);
   return `<div style="width:230px;white-space:normal;line-height:1.4"><b style="font-size:13px">${escH(b.nombre)}</b> <span style="opacity:.7;font-size:11px">WRF ${escH(b.resolucion || '3 km')} + IA</span>` +
     `<div style="opacity:.75;font-size:11px;text-transform:capitalize">${fDia(d.fecha, true)}</div>` +
-    `<div style="display:flex;align-items:center;gap:6px;font-weight:600">${svgNub(d.nubosidad, 18)}${escH(d.nubosidad || '–')}</div>` +
+    `<div style="display:flex;align-items:center;gap:6px;font-weight:600">${svgNub(d.nubosidad, 18, nivelPP(d.precipitacion, d.precip_mm))}${escH(d.nubosidad || '–')}</div>` +
     `<div><b class="mn">${tG(d.temp_min)}</b> / <b class="mx">${tG(d.temp_max)}</b> <span style="opacity:.75">mín / máx</span></div>` +
     `<div><b>Viento:</b> ${escH(d.viento || '–')}</div>` + (o ? `<div><b>Oleaje:</b> ${escH(o.rango)} · ${escH(o.estado.toLowerCase())}</div>` : '') +
     (d.precipitacion ? `<div style="color:#7fc4ff">${escH(d.precipitacion)}</div>` : '') + '</div>';
@@ -652,7 +652,7 @@ function pintarMapa() {
   for (const b of DATOS.bahias) {
     const pos = IA_POS[b.codigo], d = diaDe(b); if (!pos) continue;
     const otra = !coincide(b);
-    const chip = `<div class="iaChip${d ? '' : ' sd'}">${svgNub(d ? d.nubosidad : '', 20)}<div class="iaTx"><span class="iaN">${escH(b.nombre)}</span><span class="iaT">${d ? `<b class="mn">${tG(d.temp_min)}</b><b class="mx">${tG(d.temp_max)}</b>` : 'sin datos'}</span></div></div>`;
+    const chip = `<div class="iaChip${d ? '' : ' sd'}">${svgNub(d ? d.nubosidad : '', 20, d ? nivelPP(d.precipitacion, d.precip_mm) : '')}<div class="iaTx"><span class="iaN">${escH(b.nombre)}</span><span class="iaT">${d ? `<b class="mn">${tG(d.temp_min)}</b><b class="mx">${tG(d.temp_max)}</b>` : 'sin datos'}</span></div></div>`;
     puntos.set(b.codigo, L.circleMarker(pos, { radius: 4.5, color: '#fff', weight: 2, fillColor: b.codigo === SEL ? '#ff9f1a' : '#21c79a', fillOpacity: 1, opacity: otra ? 0.5 : 1 })
       .on('click', () => seleccionar(b.codigo, false)).addTo(capaIA));
     const m = L.marker(pos, { pane: 'iaPane', icon: L.divIcon({ className: 'iaIco', html: `<div class="iaM${b.codigo === SEL ? ' sel' : ''}${otra ? ' otra' : ''}">${chip}</div>`, iconSize: [0, 0], iconAnchor: [0, 0] }) })
@@ -707,7 +707,7 @@ function encuadrar() {
 function item(b) {
   const d = diaDe(b), o = d && olaDe(b, d.fecha), fav = FAV.has(b.codigo);
   return `<div class="bi${b.codigo === SEL ? ' sel' : ''}" data-c="${escH(b.codigo)}">
-    <span class="ic">${svgNub(d ? d.nubosidad : '', 30)}</span>
+    <span class="ic">${svgNub(d ? d.nubosidad : '', 30, d ? nivelPP(d.precipitacion, d.precip_mm) : '')}</span>
     <span class="nm"><span class="t">${escH(b.nombre)}</span><span class="res">${escH(b.resolucion || '3 km')}</span></span>
     <span class="tp">${d ? `<span class="mn">${tG(d.temp_min)}</span> / <span class="mx">${tG(d.temp_max)}</span>` : '<span style="color:var(--mut)">sin datos</span>'}</span>
     <span class="ln">${d ? `<span>${ICO.viento}${escH(vientoCorto(d.viento))}</span>${o ? `<span>${ICO.ola}${escH(o.rango)}</span>` : ''}` : `<span class="err">${escH(b.error || 'Pronóstico aún no generado')}</span>`}</span>
@@ -786,7 +786,7 @@ function pintarDetalle() {
   const ban = `<div class="banner"><svg class="olas" viewBox="0 0 400 46" preserveAspectRatio="none"><path d="M0 22c40-14 80 14 120 0s80-14 120 0 80 14 160-4v28H0Z" fill="#1f6fb0" opacity=".7"/><path d="M0 32c50-12 90 10 140-2s90-10 130 2 90 8 130-6v20H0Z" fill="#0b3a66"/></svg>
     <button type="button" class="fav${fav ? ' on' : ''}" data-f="${escH(b.codigo)}" title="${fav ? 'Quitar de favoritos' : 'Agregar a favoritos'}">${fav ? ICO.estrellaOn : ICO.estrella}</button>
     <div class="bInfo"><h2>${escH(b.nombre)}</h2><div class="z">${escH(b.zona)}<span class="zr"> · WRF ${escH(b.resolucion || '3 km')}</span></div>
-    <div class="tags"><span>WRF ${escH(b.resolucion || '3 km')}</span>${pos ? `<span>${Math.abs(pos[0]).toFixed(2)}° S · ${Math.abs(pos[1]).toFixed(2)}° O</span>` : ''}</div></div>${dSel ? `<div class="mtemp">${svgNub(dSel.nubosidad, 42)}<div><div class="tv"><b class="mn">${tG(dSel.temp_min)}</b> / <b class="mx">${tG(dSel.temp_max)}</b></div><div class="tl">Mín. / Máx.</div></div></div>` : ''}</div>`;
+    <div class="tags"><span>WRF ${escH(b.resolucion || '3 km')}</span>${pos ? `<span>${Math.abs(pos[0]).toFixed(2)}° S · ${Math.abs(pos[1]).toFixed(2)}° O</span>` : ''}</div></div>${dSel ? `<div class="mtemp">${svgNub(dSel.nubosidad, 42, nivelPP(dSel.precipitacion, dSel.precip_mm))}<div><div class="tv"><b class="mn">${tG(dSel.temp_min)}</b> / <b class="mx">${tG(dSel.temp_max)}</b></div><div class="tl">Mín. / Máx.</div></div></div>` : ''}</div>`;
   // condiciones actuales: estación costera más cercana con dato reciente
   const ec = pos && estacionCercana(pos), oHoy = olaDe(b, hoyF);
   let cond;
@@ -803,7 +803,7 @@ function pintarDetalle() {
   const ia = p ? `<div class="card ia"><h3>${ICO.ia}Análisis IA</h3><div class="gen">Generado ${escH(fmtHora(b.generado))} (hora Chile) · corrida WRF ${fmtInit(p.inicializacion_utc)}</div><p>${escH(p.situacion_sinoptica || '')}</p></div>`
     : `<div class="card ia"><h3>${ICO.ia}Análisis IA</h3><p class="err">${escH(b.error || 'Pronóstico aún no generado')}</p></div>`;
   const dias = p ? (p.dias || []).map(d => { const o = olaDe(b, d.fecha), vr = vientoRango(d.viento);
-    return `<div class="d3"><div class="n">${escH(fDia(d.fecha).replace(/ \S+$/, ''))}</div>${svgNub(d.nubosidad, 34)}<div class="t"><b class="mn">${tG(d.temp_min)}</b> / <b class="mx">${tG(d.temp_max)}</b></div>
+    return `<div class="d3"><div class="n">${escH(fDia(d.fecha).replace(/ \S+$/, ''))}</div>${svgNub(d.nubosidad, 34, nivelPP(d.precipitacion, d.precip_mm))}<div class="t"><b class="mn">${tG(d.temp_min)}</b> / <b class="mx">${tG(d.temp_max)}</b></div>
       <div class="r" title="${escH(d.viento)}">${ICO.viento}${vr ? `${vr[0]}–${vr[1]} kt` : escH(vientoCorto(d.viento))}</div>${d.racha_max_kt ? `<div class="r rach" title="Racha máxima prevista en el día (máximo del viento a 10 m resuelto por el modelo, no una racha turbulenta parametrizada)">racha ${Math.round(d.racha_max_kt)} kt</div>` : ''}${o ? `<div class="r">${ICO.ola}${escH(o.rango)}</div>` : ''}${d.precipitacion ? `<div class="pp">${escH(d.precipitacion)}</div>` : ''}</div>`; }).join('') : '';
   const tabla = p ? `<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px;color:#7fb8ff">Detalle por día</summary><div style="font-size:12.5px;margin-top:6px">${(p.dias || []).map(d => { const o = olaDe(b, d.fecha);
     return `<div style="border-top:1px solid var(--line);padding:6px 0"><b style="text-transform:capitalize">${escH(fDia(d.fecha, true))}</b><div>${escH(d.nubosidad)}${d.nubosidad_detalle ? ' · ' + escH(d.nubosidad_detalle) : ''}</div><div>Viento: ${escH(d.viento)}</div>${o ? `<div>Oleaje: ${escH(o.rango)} · ${escH(o.estado.toLowerCase())} (${escH(o.dir_txt || '–')}${o.periodo != null ? ', ' + String(o.periodo).replace('.', ',') + ' s' : ''})</div>` : sinOla(b) ? '<div>Oleaje: sin cobertura del modelo</div>' : ''}${d.precipitacion ? `<div style="color:#7fc4ff">${escH(d.precipitacion)}</div>` : ''}</div>`; }).join('')}</div></details>` : '';
