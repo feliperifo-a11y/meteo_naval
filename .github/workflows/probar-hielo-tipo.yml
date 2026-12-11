@@ -1,0 +1,33 @@
+name: Probar tipo de hielo (rama, temporal)
+# Prueba con datos reales en la rama de desarrollo. No publica nada; se borra antes de fusionar.
+on:
+  push:
+    branches: [hielo-tipo-osisaf]
+    paths: ['scripts/hielo_tipo.py', '.github/workflows/probar-hielo-tipo.yml']
+permissions:
+  contents: read
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy pillow pyproj requests shapely h5py matplotlib
+      - name: Tipo de hielo con datos reales
+        timeout-minutes: 4
+        run: python scripts/hielo_tipo.py
+      - name: Resumen del archivo
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("data/hielo_tipo.json")
+          if not p.exists():
+              print("Sin salida"); raise SystemExit(0)
+          d = json.loads(p.read_text())
+          print("fecha", d["fecha"], "fuente", d["url_fuente"], "georreferencia", d["georreferencia"])
+          print("resumen", d["resumen"])
+          print("clases", [f["properties"]["clase"] for f in d["zonas"]["features"]], p.stat().st_size // 1024, "KB")
+          PY
