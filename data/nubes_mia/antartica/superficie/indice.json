@@ -1,0 +1,244 @@
+{
+ "fuente": "WRF 4.8.1 (ARW) · Mac mini M6 · superficie (T2, PNMM, precipitación)",
+ "ciclo": "2026121000",
+ "dominio": "antartica",
+ "generado": "2026-12-11T04:12:26Z",
+ "codificacion": {
+  "t2": {
+   "canal": "rojo",
+   "offset": -60.0,
+   "paso": 0.5,
+   "unidad": "°C"
+  },
+  "slp": {
+   "canal": "verde",
+   "offset": 900.0,
+   "paso": 0.6,
+   "unidad": "hPa"
+  },
+  "precip": {
+   "canal": "azul",
+   "raiz": 16,
+   "unidad": "mm"
+  }
+ },
+ "precip_horas": 6,
+ "campos": [
+  {
+   "archivo": "d01_20261210_000000.png",
+   "dominio": "d01",
+   "valido": "2026-12-10T00:00:00Z",
+   "lat0": -53.28,
+   "dlat": -0.12,
+   "nlat": 140,
+   "lon0": -84.12,
+   "dlon": 0.12,
+   "nlon": 349,
+   "resolucion": "12 km"
+  },
+  {
+   "archivo": "d02_20261210_000000.png",
+   "dominio": "d02",
+   "valido": "2026-12-10T00:00:00Z",
+   "lat0": -61.32,
+   "dlat": -0.04,
+   "nlat": 105,
+   "lon0": -65.28,
+   "dlon": 0.04,
+   "nlon": 251,
+   "resolucion": "4 km"
+  },
+  {
+   "archivo": "d01_20261210_060000.png",
+   "dominio": "d01",
+   "valido": "2026-12-10T06:00:00Z",
+   "lat0": -53.28,
+   "dlat": -0.12,
+   "nlat": 140,
+   "lon0": -84.12,
+   "dlon": 0.12,
+   "nlon": 349,
+   "resolucion": "12 km"
+  },
+  {
+   "archivo": "d02_20261210_060000.png",
+   "dominio": "d02",
+   "valido": "2026-12-10T06:00:00Z",
+   "lat0": -61.32,
+   "dlat": -0.04,
+   "nlat": 105,
+   "lon0": -65.28,
+   "dlon": 0.04,
+   "nlon": 251,
+   "resolucion": "4 km"
+  },
+  {
+   "archivo": "d01_20261210_120000.png",
+   "dominio": "d01",
+   "valido": "2026-12-10T12:00:00Z",
+   "lat0": -53.28,
+   "dlat": -0.12,
+   "nlat": 140,
+   "lon0": -84.12,
+   "dlon": 0.12,
+   "nlon": 349,
+   "resolucion": "12 km"
+  },
+  {
+   "archivo": "d02_20261210_120000.png",
+   "dominio": "d02",
+   "valido": "2026-12-10T12:00:00Z",
+   "lat0": -61.32,
+   "dlat": -0.04,
+   "nlat": 105,
+   "lon0": -65.28,
+   "dlon": 0.04,
+   "nlon": 251,
+   "resolucion": "4 km"
+  },
+  {
+   "archivo": "d01_20261210_180000.png",
+   "dominio": "d01",
+   "valido": "2026-12-10T18:00:00Z",
+   "lat0": -53.28,
+   "dlat": -0.12,
+   "nlat": 140,
+   "lon0": -84.12,
+   "dlon": 0.12,
+   "nlon": 349,
+   "resolucion": "12 km"
+  },
+  {
+   "archivo": "d02_20261210_180000.png",
+   "dominio": "d02",
+   "valido": "2026-12-10T18:00:00Z",
+   "lat0": -61.32,
+   "dlat": -0.04,
+   "nlat": 105,
+   "lon0": -65.28,
+   "dlon": 0.04,
+   "nlon": 251,
+   "resolucion": "4 km"
+  },
+  {
+   "archivo": "d01_20261211_000000.png",
+   "dominio": "d01",
+   "valido": "2026-12-11T00:00:00Z",
+   "lat0": -53.28,
+   "dlat": -0.12,
+   "nlat": 140,
+   "lon0": -84.12,
+   "dlon": 0.12,
+   "nlon": 349,
+   "resolucion": "12 km"
+  },
+  {
+   "archivo": "d02_20261211_000000.png",
+   "dominio": "d02",
+   "valido": "2026-12-11T00:00:00Z",
+   "lat0": -61.32,
+   "dlat": -0.04,
+   "nlat": 105,
+   "lon0": -65.28,
+   "dlon": 0.04,
+   "nlon": 251,
+   "resolucion": "4 km"
+  },
+  {
+   "archivo": "d01_20261211_060000.png",
+   "dominio": "d01",
+   "valido": "2026-12-11T06:00:00Z",
+   "lat0": -53.28,
+   "dlat": -0.12,
+   "nlat": 140,
+   "lon0": -84.12,
+   "dlon": 0.12,
+   "nlon": 349,
+   "resolucion": "12 km"
+  },
+  {
+   "archivo": "d02_20261211_060000.png",
+   "dominio": "d02",
+   "valido": "2026-12-11T06:00:00Z",
+   "lat0": -61.32,
+   "dlat": -0.04,
+   "nlat": 105,
+   "lon0": -65.28,
+   "dlon": 0.04,
+   "nlon": 251,
+   "resolucion": "4 km"
+  },
+  {
+   "archivo": "d01_20261211_120000.png",
+   "dominio": "d01",
+   "valido": "2026-12-11T12:00:00Z",
+   "lat0": -53.28,
+   "dlat": -0.12,
+   "nlat": 140,
+   "lon0": -84.12,
+   "dlon": 0.12,
+   "nlon": 349,
+   "resolucion": "12 km"
+  },
+  {
+   "archivo": "d02_20261211_120000.png",
+   "dominio": "d02",
+   "valido": "2026-12-11T12:00:00Z",
+   "lat0": -61.32,
+   "dlat": -0.04,
+   "nlat": 105,
+   "lon0": -65.28,
+   "dlon": 0.04,
+   "nlon": 251,
+   "resolucion": "4 km"
+  },
+  {
+   "archivo": "d01_20261211_180000.png",
+   "dominio": "d01",
+   "valido": "2026-12-11T18:00:00Z",
+   "lat0": -53.28,
+   "dlat": -0.12,
+   "nlat": 140,
+   "lon0": -84.12,
+   "dlon": 0.12,
+   "nlon": 349,
+   "resolucion": "12 km"
+  },
+  {
+   "archivo": "d02_20261211_180000.png",
+   "dominio": "d02",
+   "valido": "2026-12-11T18:00:00Z",
+   "lat0": -61.32,
+   "dlat": -0.04,
+   "nlat": 105,
+   "lon0": -65.28,
+   "dlon": 0.04,
+   "nlon": 251,
+   "resolucion": "4 km"
+  },
+  {
+   "archivo": "d01_20261212_000000.png",
+   "dominio": "d01",
+   "valido": "2026-12-12T00:00:00Z",
+   "lat0": -53.28,
+   "dlat": -0.12,
+   "nlat": 140,
+   "lon0": -84.12,
+   "dlon": 0.12,
+   "nlon": 349,
+   "resolucion": "12 km"
+  },
+  {
+   "archivo": "d02_20261212_000000.png",
+   "dominio": "d02",
+   "valido": "2026-12-12T00:00:00Z",
+   "lat0": -61.32,
+   "dlat": -0.04,
+   "nlat": 105,
+   "lon0": -65.28,
+   "dlon": 0.04,
+   "nlon": 251,
+   "resolucion": "4 km"
+  }
+ ]
+}
