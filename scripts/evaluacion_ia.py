@@ -47,6 +47,7 @@ EVAL = DATA / "evaluacion"
 ARCHIVO_PROF = EVAL / "profesional.jsonl"
 SALIDA = EVAL / "resumen.json"
 TZ = ZoneInfo("America/Santiago")
+FORMATO = 2  # 2: comparación en fechas comunes con WRF MIA (resumen.comun); al cambiarlo se recalcula aunque el día esté al día
 PAUTA = 3   # 3: rachas aparte (0,25 + 0,05) y sin valores «ocasional» en el promedio, según la directiva de verificación
 DESDE = date(2026, 10, 9)    # 8-oct (primera versión, un solo día de prueba) se excluye a pedido de Felipe
 BAHIAS = [  # id, nombre, código WRF + IA, código del boletín profesional, código de la estación
@@ -491,7 +492,7 @@ def main():
     ayer = (datetime.now(TZ) - timedelta(days=1)).date()
     borr = borradores()
     n_borr = sum(len(v) for v in borr.values())
-    if previo.get("hasta") == ayer.isoformat() and previo.get("pauta") == PAUTA and previo.get("desde") == DESDE.isoformat() and [x.get("id") for x in previo.get("bahias", [])] == [b["id"] for b in BAHIAS] and not nuevos and previo.get("borradores_n") == n_borr and not os.environ.get("FORZAR"):
+    if previo.get("hasta") == ayer.isoformat() and previo.get("formato") == FORMATO and previo.get("pauta") == PAUTA and previo.get("desde") == DESDE.isoformat() and [x.get("id") for x in previo.get("bahias", [])] == [b["id"] for b in BAHIAS] and not nuevos and previo.get("borradores_n") == n_borr and not os.environ.get("FORZAR"):
         print(f"Evaluación WRF + IA: al día hasta {ayer} (sin cambios)"); return
     obs = observaciones()
     wrf = versiones_wrf()
@@ -588,7 +589,7 @@ def main():
         info.update(agregar(fv, "wrf"))
         info["bahias"] = {b["id"]: agregar([f for f in fv if f["bahia"] == b["id"]], "wrf").get("puntaje") for b in BAHIAS}
     res = {
-        "pauta": PAUTA, "borradores_n": n_borr, "generado": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "formato": FORMATO, "pauta": PAUTA, "borradores_n": n_borr, "generado": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "desde": DESDE.isoformat(), "hasta": ayer.isoformat(),
         "bahias": [{k: b[k] for k in ("id", "nombre", "est_nombre", "prof")} for b in BAHIAS],
         "pesos": PESOS, "resumen": resumen,
