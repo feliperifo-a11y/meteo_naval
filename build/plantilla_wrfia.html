@@ -37,6 +37,9 @@ main{flex:1;display:flex;min-height:0}
 .card h3{margin:0 0 6px;font-size:14px}
 .nota{font-size:12px;color:var(--mut);margin:4px 0}
 .ac{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.comun{margin:0 0 8px;font-size:12.5px;color:#5be3a0;font-weight:600}.comun.no{color:var(--mut)}
+.difs{margin:8px 0 0;padding-left:18px;font-size:12.5px;line-height:1.45}.difs li{margin:3px 0}
+.serie{margin-top:6px;font-size:12px;color:var(--mut)}.serie summary{cursor:pointer}.serie p{margin:4px 0 0}
 .ac div{border:1px solid var(--line);border-radius:8px;padding:6px 8px;text-align:center}
 .ac b{display:block;font-size:20px}.ac span{font-size:11px;color:var(--mut)}
 .ac .ia{border-color:var(--ia)}.ac .ia b{color:var(--ia)}.ac .of b{color:var(--of)}.ac .wrf b{color:var(--wrf)}
@@ -139,12 +142,34 @@ const promedio = cod => { const r = VER && VER.resumen && VER.resumen[(BAHIAS[co
 function pintarMapa() {
   capaBah.clearLayers();
   for (const b of BOR.bahias) { const info = BAHIAS[b.codigo]; if (!info) continue;
-    const pr = promedio(b.codigo).borr;
+    const t3 = promedio(b.codigo).trios, pr = t3 && t3.n ? { n: t3.n, puntaje: t3.borr } : null;   // mismo dato que la tarjeta: días comunes
     L.marker(info.pos, { pane: 'bahPane', icon: L.divIcon({ className: 'bLbl' + (b.codigo === SEL ? ' sel' : ''), html: `<div style="margin-top:${info.dy || 0}px">● ${escH(b.nombre)}${pr && pr.n ? `<em>${nf(pr.puntaje)} %</em>` : ''}</div>`, iconSize: [0, 0] }) })
       .on('click', () => seleccionar(b.codigo)).addTo(capaBah);
   }
 }
 function celdaAc(clase, nombre, a) { return `<div class="${clase}"><b>${a && a.n ? nf(a.puntaje) + ' %' : '–'}</b><span>${nombre}${a && a.n ? ` · ${a.n} d` : ''}</span></div>`; }
+// Comparación en las mismas fechas para las tres fuentes (resumen.trios); las series completas van como detalle
+const sgn = x => (x > 0 ? '+' : x < 0 ? '−' : '') + nf(Math.abs(x));
+function textoDif(d, contra) {
+  if (!d || !(d.n >= 2) || d.media == null) return '';
+  const [a, b] = d.ic95, rango = `${sgn(a)} a ${sgn(b)} puntos`;
+  return `<li>WRF + IA frente a ${contra}: <b>${sgn(d.media)} puntos</b> (intervalo de confianza del 95 %: ${rango}). `
+    + (d.concluyente ? (d.media > 0 ? 'La diferencia se mantiene con este número de días.' : 'La diferencia es desfavorable a WRF + IA con este número de días.')
+                     : '<b>No concluyente</b>: con estos días la diferencia puede deberse al azar y no basta para atribuir una mejora a la IA.') + '</li>';
+}
+function tarjetaAcierto(r, ult) {
+  const t = r.trios || {}, det = k => (t[k + '_det'] && t[k + '_det'].n ? t[k + '_det'] : (t.n ? { n: t.n, puntaje: t[k] } : null));
+  const sCompleta = (nom, a) => a && a.n ? `${nom} ${nf(a.puntaje)} % (${a.n} d)` : `${nom} sin días`;
+  const fc = f => new Date(f + 'T12:00:00').toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }).replace('.', '');
+  const rango = t.desde ? ` (del ${escH(fc(t.desde))} al ${escH(fc(t.hasta))})` : '';
+  return `<div class="card"><h3>Acierto contra lo observado</h3>`
+    + (t.n ? `<p class="comun">✓ Mismos ${t.n} días para los tres pronósticos${rango}</p>` : `<p class="comun no">Todavía no hay días con las tres fuentes evaluadas.</p>`)
+    + `<div class="ac">${celdaAc('ia', 'WRF + IA', det('borr'))}${celdaAc('of', 'Especialista', det('prof'))}${celdaAc('wrf', 'WRF', det('wrf'))}</div>`
+    + (t.n ? `<ul class="difs">${textoDif(t.dif_ia_wrf, 'WRF')}${textoDif(t.dif_ia_prof, 'especialista')}</ul>` : '')
+    + `<p class="nota">Promedio en esos días con la estación de capitanía de puerto (pauta O.P.I. N° 1104: dirección, intensidad y temperatura máxima, 08:00–20:00), con los pronósticos emitidos el día anterior. Es desempeño histórico, no la probabilidad de acierto del pronóstico de hoy.`
+    + `${ult ? ` Último día evaluado (${escH(fecha(ult.fecha))}): WRF + IA ${nf(ult.borr.pauta.puntaje)} %${ult.prof && ult.prof.pauta ? `, especialista ${nf(ult.prof.pauta.puntaje)} %` : ''}${ult.wrf && ult.wrf.pauta ? `, WRF ${nf(ult.wrf.pauta.puntaje)} %` : ''}.` : ''}</p>`
+    + `<details class="serie"><summary>Series completas (días distintos, no comparables entre sí)</summary><p>${sCompleta('WRF + IA', r.borr)} · ${sCompleta('Especialista', r.prof)} · ${sCompleta('WRF', r.wrf)}</p></details></div>`;
+}
 const COMO = `<details class="card como" id="como"><summary>¿Cómo mejora la IA el pronóstico del WRF?</summary><ol>
 <li><b>El punto de partida es el WRF.</b> El modelo WRF (3 km) entrega un meteograma por bahía; una lectura automática lo transcribe a texto tal como viene, sin corregirlo: es el pronóstico "WRF". Es bueno en la tendencia, pero tiene errores que se repiten en cada lugar: por ejemplo, temperaturas máximas más bajas que las observadas o direcciones de viento que no calzan con la estación.</li>
 <li><b>Cada mañana, con la corrida 12Z, la IA recibe todo lo que usaría un pronosticador:</b> el pronóstico WRF de la bahía, el oleaje del modelo WW3 en el punto de mar más cercano y boletines anteriores del especialista para esa bahía, elegidos entre los de situación más parecida y los más recientes. Cada ejemplo trae lo que decían el WRF y el WW3 cuando se escribió y lo que midió después la estación de capitanía de puerto. También recibe el acierto reciente y el sesgo del WRF, del especialista y del propio borrador.</li>
@@ -159,8 +184,7 @@ function pintarPanel() {
   if (!b) { panel.innerHTML = tabs; return; }
   const r = promedio(b.codigo);
   const ult = VER && (VER.dias || []).find(x => x.bahia === (BAHIAS[b.codigo] || {}).id && x.borr && x.borr.pauta);
-  const acierto = `<div class="card"><h3>Acierto contra lo observado</h3><div class="ac">${celdaAc('ia', 'WRF + IA', r.borr)}${celdaAc('of', 'Especialista', r.prof)}${celdaAc('wrf', 'WRF', r.wrf)}</div>`
-    + `<p class="nota">Promedio de los días evaluados con la estación de capitanía de puerto (pauta O.P.I. N° 1104: dirección, intensidad y temperatura máxima, 08:00–20:00).${ult ? ` Último día evaluado (${escH(fecha(ult.fecha))}): WRF + IA ${nf(ult.borr.pauta.puntaje)} %${ult.prof && ult.prof.pauta ? `, especialista ${nf(ult.prof.pauta.puntaje)} %` : ''}${ult.wrf && ult.wrf.pauta ? `, WRF ${nf(ult.wrf.pauta.puntaje)} %` : ''}.` : ''}</p></div>`;
+  const acierto = tarjetaAcierto(r, ult);
   const o = OFI[b.codigo], oDeHoy = o && (o.emitido || '').slice(0, 10) === BOR.fecha_base;
   const per = p => {
     const op = oDeHoy ? (o.periodos || []).find(q => q.fecha === p.fecha && ((q.horario || '').startsWith('20:00') ? 'noche' : (q.horario ? 'dia' : q.tipo)) === p.tipo) : null;
