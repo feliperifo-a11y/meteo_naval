@@ -105,6 +105,11 @@ a{color:var(--acc2)}
 .ojo svg{width:15px!important;height:15px!important}.ojo.off{opacity:.55}.ojo:hover{border-color:var(--acc)}
 .alerta.oculta{opacity:.6}
 .lnkBtn{background:none;border:0;color:var(--acc);font:600 12px system-ui,sans-serif;cursor:pointer;padding:0;text-transform:none;letter-spacing:0}
+.compCtl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}.compCtl select{font:inherit;font-size:12.5px;background:#0b1d31;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:5px 6px;max-width:220px}
+.compBar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:-4px 0 10px;padding:7px 10px;border-radius:9px;background:#3a2c05;border:1px solid #8a6a10;color:#ffe6a3;font-size:12.5px}
+.compBar[hidden]{display:none}.compBar button{background:none;border:1px solid #ffe6a3;color:#ffe6a3;border-radius:7px;padding:3px 8px;font:600 12px system-ui,sans-serif;cursor:pointer}
+.lugarPron{text-transform:none;letter-spacing:0;font-weight:600;color:var(--acc2,#5fb0ff)}
+#selBahia{max-width:190px;font-weight:700;border-color:var(--acc)}
 .visitas{display:inline-flex;align-items:center;gap:4px;margin-left:6px;opacity:.75}.visitas[hidden]{display:none}
 .alerta .bd{align-self:flex-start;font-size:10px;font-weight:800;border-radius:5px;padding:2px 7px;white-space:nowrap;text-transform:uppercase}
 .bd.am{background:var(--am);color:#2b2100}.bd.rj{background:var(--rj);color:#fff}.bd.az{background:#2f8cff;color:#fff}.bd.ra{background:#3fc1c9;color:#062a2c}
@@ -180,8 +185,10 @@ a{color:var(--acc2)}
     <section class="card" id="alertas"><h2>Alertas y avisos <button type="button" class="lnkBtn" id="btnTodasAl">Ocultar todas del mapa</button></h2><div id="listaAlertas"><div class="vacioTxt">Cargando…</div></div></section>
     <section class="card" id="estadoPuertos"><h2>Estado de puerto <a href="https://sitport.directemar.cl/#/informacion" target="_blank" rel="noopener noreferrer">SITPORT ↗</a></h2><div class="vacioTxt" id="puertosNota" role="status">Consultando restricciones…</div><div class="puertos-lista" id="listaPuertos"></div></section>
     <section class="card" id="estaciones"><h2><span id="tEst">Estaciones</span> <a href="dashboard.html">Desarrollo →</a></h2><div class="est" id="listaEst"></div></section>
-    <section class="card"><h2>Condiciones actuales <select id="selEst" aria-label="Estación"></select></h2><div class="tiles" id="cond"></div><div class="vacioTxt" id="condNota" style="margin-top:8px"></div></section>
-    <section class="card" id="pronostico"><h2>Pronóstico marítimo <a href="pronosticos.html">Ver todos →</a></h2>
+    <section class="card" id="condCard"><h2>Condiciones actuales <select id="selBahia" aria-label="Bahía: estación, pronóstico y mapa"></select></h2>
+      <div class="compBar" id="compBar" hidden></div><div class="tiles" id="cond"></div><div class="vacioTxt" id="condNota" style="margin-top:8px"></div>
+      <div class="compCtl"><button type="button" class="lnkBtn" id="btnComparar" aria-expanded="false">Comparar con otra estación</button><select id="selEst" aria-label="Estación para comparar" hidden></select></div></section>
+    <section class="card" id="pronostico"><h2><span>Pronóstico marítimo<span class="lugarPron" id="lugarPron"></span></span> <a href="pronosticos.html">Ver todos →</a></h2>
       <div class="tabs" id="tabsPron"><button type="button" data-t="bahia" class="on">Bahías</button><button type="button" data-t="zona">Zonas costeras</button><button type="button" data-t="alta">Alta mar</button></div>
       <select class="selLugar" id="selLugar" aria-label="Lugar"></select>
       <div class="dias" id="diasPron"></div>
@@ -522,13 +529,50 @@ const CAPAS = [...(capaCasoSAR ? [['Casos SAR (marcados en Caso SAR)', capaCasoS
 })();
 
 // ============================ Condiciones actuales ============================
-let SEL_EST = null;
-try { SEL_EST = localStorage.getItem('v2_est'); } catch (e) {}
+// Un solo lugar para la portada: la bahía elegida define la estación de «Condiciones actuales», el pronóstico y el
+// centro del mapa. Ver otra estación es una comparación explícita, marcada con una franja y con botón para volver.
+let COMPARA = null, EST_ANTIGUA = null;
+try { EST_ANTIGUA = localStorage.getItem('v2_est'); } catch (e) {}
 const dist = (a, b) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(a.lat * Math.PI / 180));
-function elegirEst(cod) { SEL_EST = cod; try { localStorage.setItem('v2_est', cod); } catch (e) {} document.getElementById('selEst').value = cod; pintarCond(); }
+const kmEntre = (a, b) => Math.round(dist(a, b) * 111);
+const bahias = () => PRON ? PRON.items.filter(it => tipoDe(it) === 'bahia' && Array.isArray(it.pos) && (it.periodos || []).length) : [];
+const bahiaActual = () => { const bs = bahias(); return bs.find(b => b.codigo === LUGAR.bahia) || bs.find(b => b.codigo === 'valparaiso') || bs[0] || null; };
+// Estación de la bahía: la operativa más cercana a menos de ~65 km; si no hay, la más cercana (se indica que no está operativa)
+function estacionDe(b) {
+  if (!b || !EST.length) return null;
+  const pb = { lat: b.pos[0], lon: b.pos[1] }, orden = [...EST].sort((x, y) => dist(x, pb) - dist(y, pb));
+  return orden.find(s => estadoEst(s, new Date()).k === 'ok' && dist(s, pb) < 0.6) || orden[0];
+}
+function pintarSelBahia() {
+  const sel = document.getElementById('selBahia'), bs = [...bahias()].sort((x, y) => y.pos[0] - x.pos[0]);
+  if (!bs.length) { sel.hidden = true; return; }
+  // Primera vez con esta versión: se parte por la bahía más cercana a la estación que la persona tenía elegida
+  if (!LUGAR.bahia && EST_ANTIGUA) { const s = EST.find(x => x.codigo === EST_ANTIGUA); if (s) LUGAR.bahia = [...bs].sort((x, y) => dist(s, { lat: x.pos[0], lon: x.pos[1] }) - dist(s, { lat: y.pos[0], lon: y.pos[1] }))[0].codigo; }
+  sel.hidden = false; sel.innerHTML = bs.map(b => `<option value="${escH(b.codigo)}">${escH(b.nombre)}</option>`).join('');
+  sel.value = (bahiaActual() || {}).codigo || '';
+}
+function elegirBahia(cod, mover) {
+  LUGAR.bahia = cod; COMPARA = null; try { localStorage.setItem('v2_lugar', JSON.stringify(LUGAR)); } catch (e) {}
+  document.getElementById('selBahia').value = cod;
+  TAB = 'bahia'; pintarPron(); pintarCond();
+  const b = bahiaActual(); if (mover && b) map.flyTo(b.pos, Math.max(map.getZoom(), 9), { duration: 0.8 });
+}
+// Estación elegida en el mapa, en la lista de estaciones o en «Comparar»: queda como comparación, no cambia la bahía
+function elegirEst(cod) {
+  const est = estacionDe(bahiaActual());
+  COMPARA = est && est.codigo === cod ? null : cod;
+  pintarCond();
+}
 function pintarCond() {
-  const s = EST.find(x => x.codigo === SEL_EST) || EST.find(x => /VALPARAISO/.test(x.nombre)) || EST[0]; if (!s) return;
-  SEL_EST = s.codigo; document.getElementById('selEst').value = s.codigo;
+  const bah = bahiaActual(), propia = estacionDe(bah);
+  const s = (COMPARA && EST.find(x => x.codigo === COMPARA)) || propia || EST.find(x => /VALPARAISO/.test(x.nombre)) || EST[0]; if (!s) return;
+  const comparando = !!(COMPARA && propia && s.codigo !== propia.codigo);
+  const selE = document.getElementById('selEst'); selE.value = s.codigo;
+  const bar = document.getElementById('compBar'); bar.hidden = !comparando;
+  if (comparando) {
+    bar.innerHTML = `<span>Comparando con la estación <b>${escH(nombreEst(s))}</b>${bah ? `, que no es la de ${escH(bah.nombre)}` : ''}.</span>${bah ? `<button type="button" id="btnVolverBahia">Volver a ${escH(bah.nombre)}</button>` : ''}`;
+    const v = document.getElementById('btnVolverBahia'); if (v) v.onclick = () => { COMPARA = null; selE.hidden = true; document.getElementById('btnComparar').setAttribute('aria-expanded', 'false'); pintarCond(); };
+  }
   const e = estadoEst(s, new Date()), kt = aKt(s.vel, s.uVel), r = aKt(s.racha, s.uVel);
   const b = BOYAS.filter(x => x.ultimo && x.ultimo.hsig != null && new Date() - x.ultimo.fecha <= UMBRAL_BOYA.ret).sort((p, q) => dist(p, s) - dist(q, s))[0];
   const bOk = b && dist(b, s) < 1.6, u = bOk ? b.ultimo : null, dirOla = u ? (u.dp ?? u.dm) : null;
@@ -537,9 +581,16 @@ function pintarCond() {
     <div class="tile">${ICO.ola}<div><div class="k">Oleaje</div><div class="v">${u ? nf(u.hsig, 1) : '–'} <small>m</small></div><div class="d">${u ? `${dirOla != null ? cardinal(dirOla) + ' (' + Math.round(dirOla) + '°) · ' : ''}boya ${escH(b.nombre)}` : 'sin boya cercana con datos'}</div></div></div>
     <div class="tile">${ICO.term}<div><div class="k">${u && u.tw != null ? 'Temperatura del mar' : 'Temperatura del aire'}</div><div class="v">${u && u.tw != null ? nf(u.tw, 1) : (s.temp != null ? nf(s.temp, 1) : '–')} <small>°C</small></div><div class="d">${u && u.tw != null ? 'aire ' + nf(s.temp, 1) + ' °C' : (s.hum != null ? 'humedad ' + nf(s.hum, 0) + ' %' : '')}</div></div></div>
     <div class="tile">${ICO.pres}<div><div class="k">Presión</div><div class="v">${s.pres ? nf(s.pres, 0) : '–'} <small>hPa</small></div><div class="d">nivel del mar</div></div></div>`;
-  document.getElementById('condNota').textContent = `Estación ${nombreEst(s)} · ${e.t ? `dato de las ${fmtHM(e.t)} (hace ${edad(new Date() - e.t)})` : 'sin hora'}${e.k !== 'ok' ? ' · ' + (e.k === 'ret' ? 'con retraso' : 'no operativa') : ''}.`;
+  const lejos = bah && !comparando ? `, a ${kmEntre(s, { lat: bah.pos[0], lon: bah.pos[1] })} km de ${bah.nombre}` : '';
+  document.getElementById('condNota').textContent = `Estación ${nombreEst(s)}${lejos} · ${e.t ? `dato de las ${fmtHM(e.t)} (hace ${edad(new Date() - e.t)})` : 'sin hora'}${e.k !== 'ok' ? ' · ' + (e.k === 'ret' ? 'con retraso' : 'no operativa') : ''}.`;
 }
 document.getElementById('selEst').onchange = e => elegirEst(e.target.value);
+document.getElementById('selBahia').onchange = e => elegirBahia(e.target.value, true);
+document.getElementById('btnComparar').onclick = () => {
+  const sel = document.getElementById('selEst'), abrir = sel.hidden;
+  sel.hidden = !abrir; document.getElementById('btnComparar').setAttribute('aria-expanded', String(abrir));
+  if (abrir) sel.focus(); else { COMPARA = null; pintarCond(); }
+};
 
 // ============================ Pronóstico ============================
 let PRON = null, TAB = 'bahia', LUGAR = {};
@@ -586,10 +637,14 @@ function pintarPron() {
   document.querySelectorAll('#tabsPron button').forEach(b => b.classList.toggle('on', b.dataset.t === TAB));
   const its = PRON.items.filter(it => tipoDe(it) === TAB && (it.periodos || []).length);
   const sel = document.getElementById('selLugar');
+  sel.hidden = TAB === 'bahia';      // en Bahías manda el selector de «Condiciones actuales»
   sel.innerHTML = its.map(it => `<option value="${escH(it.codigo)}">${escH(it.nombre)}</option>`).join('');
   const def = { bahia: 'valparaiso', zona: 'gen_2', alta: 'zx_ce' }[TAB];
   sel.value = its.some(i => i.codigo === LUGAR[TAB]) ? LUGAR[TAB] : (its.some(i => i.codigo === def) ? def : (its[0] || {}).codigo);
-  const it = its.find(i => i.codigo === sel.value); if (!it) { document.getElementById('diasPron').innerHTML = '<div class="vacioTxt">Sin pronósticos disponibles.</div>'; return; }
+  const it = its.find(i => i.codigo === sel.value);
+  document.getElementById('lugarPron').textContent = it ? ' · ' + it.nombre : '';
+  if (TAB === 'bahia' && it) { const sb = document.getElementById('selBahia'); if (sb.value !== it.codigo) { sb.value = it.codigo; LUGAR.bahia = it.codigo; COMPARA = null; pintarCond(); } }
+  if (!it) { document.getElementById('diasPron').innerHTML = '<div class="vacioTxt">Sin pronósticos disponibles.</div>'; return; }
   const hoy = hoyChile();
   document.getElementById('diasPron').innerHTML = [0, 1, 2].map(n => {
     const f = sumarDias(hoy, n), ps = (it.periodos || []).filter(p => p.fecha === f), p = ps.find(x => x.tipo === 'dia') || ps[0];
@@ -825,7 +880,7 @@ async function cargar() {
     pintarEst(); pintarCond(); pintarListaEst();
   }
   if (a) { AVISOS = a.avisos || []; pintarAvisos(); mostrarInfografiaRA(); }
-  if (p) { PRON = p; pintarPron(); }
+  if (p) { PRON = p; pintarSelBahia(); pintarPron(); pintarCond(); }
   pintarAlertas();
 }
 cargar(); cargarPuertos(); cargarViento(); cargarBoyas(); miniCarta(); miniHielo(); miniWrf();
