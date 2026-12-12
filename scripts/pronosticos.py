@@ -183,6 +183,10 @@ def desarmar(txt, con_situacion=False):
     r = {"situacion": "", "nubosidad": "", "visibilidad": "", "fenomenos": "", "viento": "", "mar": "", "otros": ""}
     ultimo = None
     txt = re.sub(r"\bESPEJADO\b", "DESPEJADO", txt)   # errata frecuente en los textos
+    # Algunos boletines separan con punto en vez de coma («... TORMENTA ELECTRICA. VIENTO N/NE ...»): sin esto el viento
+    # quedaba dentro de los fenómenos y la tarjeta mostraba un guion
+    txt = re.sub(r"\.\s*(?=(?:VIENTO|MAR|VIS)\b)", ", ", txt, flags=re.I)
+    txt = re.sub(r"\)(?=[A-Za-zÁÉÍÓÚÑáéíóúñ])", ") ", txt)
     for i, c in enumerate(clausulas(re.sub(r"\s+", " ", txt))):
         u = sin_tildes(c.upper())
         if u.startswith("VIS "):
@@ -215,12 +219,74 @@ def desarmar(txt, con_situacion=False):
         if pos:
             cat = CAT_NUB[min(pos)[1]]
     salida = {k: oracion(v) for k, v in r.items() if v}
+    t = tarjeta(salida.get("viento", ""), salida.get("mar", ""))
+    if t:
+        salida["tarjeta"] = t
     if cat:
         salida["cat"] = cat
     precip = re.search(r"\b(LLUVIA|CHUBASCO|LLOVIZNA|PRECIPITACION|NIEVE|AGUANIEVE|TORMENTA|ACTIVIDAD ELECTRICA)", sin_tildes(txt.upper()))
     if precip:
         salida["precip"] = True
     return salida
+
+
+# ---------------------------------------------------------------- Tarjeta (resumen) desde los mismos campos del detalle
+# Regla: el resumen nunca pierde información de seguridad. Conserva la evolución del viento («calma a N/NE rolando al
+# N/NW»), los valores ocasionales y las rachas (en línea propia), y separa el mar en bahía del mar de fondo del área
+# oceánica. Los pares «X/Y» se muestran «X a Y» en el orden del boletín, porque pueden ser una evolución (25/15 kt:
+# baja de 25 a 15). Si algún número del texto original no aparece en el resumen, la tarjeta se marca incompleta y la
+# página muestra la frase original completa.
+NUM = re.compile(r"\d+(?:[.,]\d+)?")
+
+
+def _par(m, dec=False):
+    f = (lambda x: f"{float(x.replace(',', '.')):.1f}".replace(".", ",")) if dec else (lambda x: x)
+    return f"{f(m.group(1))} a {f(m.group(2))}"
+
+
+def _nums(t):
+    return sorted(float(x.replace(",", ".")) for x in NUM.findall(t or ""))
+
+
+def tarjeta(viento, mar):
+    out = {}
+    v = re.sub(r"\s+", " ", viento or "").strip(" .,")
+    if v:
+        m = re.search(r",?\s*\brachas?\b(?:\s+de)?\s+(\d+(?:\s*/\s*\d+)?)\s*(?:kt|nudos)?", v, flags=re.I)
+        if m:
+            out["rachas"] = re.sub(r"\s*/\s*", " a ", m.group(1)) + " kt"
+            v = (v[:m.start()] + v[m.end():]).strip(" .,")
+        v = re.sub(r"(\d+)\s*/\s*(\d+)(?!\s*(?:kt|nudos))(?=\s+ocasional)", r"\1/\2 kt", v, flags=re.I)   # «10/20 ocasional 25 kt»
+        v = re.sub(r"(\d+)\s*/\s*(\d+)", _par, v)
+        v = re.sub(r"\s+(ocasional(?:mente)?)\s+", r", \1 ", v, flags=re.I)
+        v = re.sub(r"\s+(\d+ a \d+ kt|\d+ kt)", r", \1", v, count=1) if re.search(r"[A-Za-z]\s+\d", v) else v
+        v = re.sub(r",\s*,", ",", v)
+        out["viento"] = v[:1].upper() + v[1:]
+    mt = re.sub(r"\s+", " ", mar or "").strip(" .,")
+    if mt:
+        alt = lambda t: re.sub(r"\((\d+(?:[.,]\d+)?)\s*/\s*(\d+(?:[.,]\d+)?)\s*m\)", lambda x: "(" + _par(x, True) + " m)", t)
+        oce = re.search(r"^(.*?)\s+(?:en )?(?:el )?[áa]rea oce[áa]nica", mt, flags=re.I)
+        bah = re.search(r"(?:^|,)\s*([^,]*?)\s+en (?:la )?bah[íi]a", mt, flags=re.I)
+        rom = re.search(r"(?:con )?(rompiente[^,]*)", mt, flags=re.I)
+        if oce or bah:
+            if oce:
+                o = alt(oce.group(1).strip(" ,"))
+                o = re.sub(r"\s*\(([^)]*)\)\s*como\s+", r" (\1), ", o)
+                out["mar_oceano"] = o[:1].upper() + o[1:]
+            if bah:
+                b = alt(bah.group(1).strip(" ,"))
+                out["mar_bahia"] = b[:1].upper() + b[1:]
+            if rom:
+                out["rompiente"] = rom.group(1)[:1].upper() + rom.group(1)[1:]
+        else:
+            g = alt(mt)
+            out["mar"] = g[:1].upper() + g[1:]
+    # Control: los números del viento y del mar deben estar todos en el resumen
+    resumen = " ".join(str(x) for x in out.values())
+    falt = [n for n in set(_nums(viento) + _nums(mar)) if n not in _nums(resumen)]
+    if falt:
+        out["incompleta"] = True
+    return out
 
 
 def temp(linea):

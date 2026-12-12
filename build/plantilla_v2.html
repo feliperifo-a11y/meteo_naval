@@ -85,6 +85,14 @@ a{color:var(--acc2)}
 .dia .n{font-weight:700}.dia .f{font-size:11px;color:var(--muted);margin-top:-4px}
 .dia .r{display:flex;align-items:center;gap:5px;justify-content:center;color:#d6e4f2}
 .dia .r svg{width:15px;height:15px;flex:none}
+.tj{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;margin-top:2px}
+.tj-r{display:flex;align-items:flex-start;gap:5px;font-size:12px;line-height:1.35;color:#d6e4f2}
+.tj-r svg,.tj-r>i{width:14px;height:14px;flex:none;margin-top:1px}
+.tj-r small{display:block;font-size:10.5px;color:var(--muted,#8fa7bf);text-transform:uppercase;letter-spacing:.3px}
+.tj-rachas{color:#f2c230;font-weight:700}
+.tj-nota{font-size:11px;color:var(--muted,#8fa7bf)}
+.dia-cab{display:flex;flex-direction:column;align-items:center;gap:5px}.tjc{display:flex;flex-direction:column;gap:4px;width:100%}
+@media (max-width:760px){.dias{grid-template-columns:1fr}.dia{flex-direction:row;align-items:flex-start;gap:12px}.dia-cab{flex:0 0 76px;align-items:flex-start;text-align:left}.tjc{flex:1;min-width:0}}
 .dia.vacio{opacity:.55}
 .btnAzul{display:block;margin-top:10px;text-align:center;background:linear-gradient(180deg,#2f8cff,#1c62c4);color:#fff;text-decoration:none;font-weight:600;border-radius:10px;padding:10px}
 .alerta{display:flex;gap:10px;border:1px solid var(--line);border-left:4px solid var(--am);border-radius:10px;padding:10px;background:#0b1d31;margin-bottom:8px}
@@ -539,8 +547,40 @@ try { LUGAR = JSON.parse(localStorage.getItem('v2_lugar') || '{}'); } catch (e) 
 const tipoDe = it => it.codigo.startsWith('gen_') ? 'zona' : it.codigo.startsWith('zx_') ? 'alta' : it.tipo === 'bahia' ? 'bahia' : null;
 // Rango de viento del boletín: "20/15" significa que disminuye de 20 a 15 kt; se muestra con flecha para que no parezca un rango invertido
 const rangoKt = r => { const [a, b] = r.split('/').map(Number); return a > b ? `${a} → ${b}` : r; };
-const vientoCorto = p => { const m = String(p && p.viento || '').match(/([NSEW]{1,3}(?:\/[NSEW]{1,3})?)[^\d]{0,25}?(\d+\/\d+)\s*kt/); return m ? `${m[1]} ${rangoKt(m[2])} kt` : /calma/i.test(p && p.viento || '') ? 'Calma' : '–'; };
-const marCorto = p => { const m = String(p && p.mar || '').match(/\((\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)\s*m\)/); if (m) return `${m[1].replace('.', ',')}–${m[2].replace('.', ',')} m`; const w = String(p && p.mar || '').split(/[,(]/)[0].trim(); return w ? w.toLowerCase() : '–'; };
+// ---- Tarjeta del pronóstico. Usa el resumen que arma scripts/pronosticos.py desde los mismos campos del detalle
+// (p.tarjeta: viento con su evolución y valores ocasionales, rachas aparte, mar en bahía y mar de fondo en área
+// oceánica). Los pares del boletín van en su orden («25 a 15 kt», «3,0 a 2,5 m»), porque pueden ser una evolución.
+// Si el resumen falta o quedó incompleto, se muestra la frase original del boletín, nunca un resumen que pierda datos.
+const tjOk = p => !!(p && p.tarjeta && !p.tarjeta.incompleta);
+const minus = s => s ? s.charAt(0).toLowerCase() + s.slice(1) : '';
+// Versión breve (listas y chips): intensidad, valores ocasionales y rachas; la dirección completa va en el título
+const vientoCorto = p => {
+  if (!p) return '';
+  if (!tjOk(p)) return p.viento ? String(p.viento) : '';
+  const t = p.tarjeta, v = t.viento || '';
+  const r = (v.match(/\d+ a \d+ kt|\d+ kt/) || [''])[0], oc = (v.match(/ocasional(?:mente)? (\d+(?: a \d+)?) kt/i) || [])[1];
+  const base = r || (/calma/i.test(v) ? 'Calma' : v);
+  return [base, oc ? 'ocas. ' + oc + ' kt' : '', t.rachas ? 'rachas ' + t.rachas : ''].filter(Boolean).join(', ');
+};
+const marCorto = p => {
+  if (!p) return '';
+  if (!tjOk(p)) return p.mar ? String(p.mar) : '';
+  const t = p.tarjeta, alt = s => (String(s || '').match(/\((\d+,\d a \d+,\d m)\)/) || [])[1];
+  if (t.mar) return alt(t.mar) || t.mar;
+  return [t.mar_bahia ? 'Bahía ' + minus(t.mar_bahia) : '', t.mar_oceano ? 'oceánica ' + (alt(t.mar_oceano) || minus(t.mar_oceano)) : ''].filter(Boolean).join(' · ');
+};
+// Versión completa (tarjetas por día): una línea por dato
+function filasTarjeta(p) {
+  if (!p) return '';
+  if (!tjOk(p)) {
+    const o = [p.viento ? 'Viento ' + minus(p.viento) : '', p.mar ? 'mar ' + minus(p.mar) : ''].filter(Boolean).join('; ');
+    return `<div class="tj"><div class="tj-r">${ICO.viento}<span>${o ? escH(o) : 'Sin viento ni mar informados en el boletín'}</span></div></div>`;
+  }
+  const t = p.tarjeta, f = (ico, txt, et, cls) => `<div class="tj-r${cls ? ' ' + cls : ''}">${ico || '<i></i>'}<span>${et ? `<small>${et}</small> ` : ''}${escH(txt)}</span></div>`;
+  return '<div class="tj">' + f(ICO.viento, t.viento || 'Sin viento informado') + (t.rachas ? f('', 'Rachas de ' + t.rachas, '', 'tj-rachas') : '') +
+    (t.mar ? f(ICO.ola, t.mar) : '') + (t.mar_bahia ? f(ICO.ola, t.mar_bahia, 'Bahía') : '') + (t.mar_oceano ? f(ICO.ola, t.mar_oceano, 'Área oceánica') : '') +
+    (t.rompiente ? f('', t.rompiente, '', 'tj-nota') : '') + '</div>';
+}
 function pintarPron() {
   if (!PRON) return;
   document.querySelectorAll('#tabsPron button').forEach(b => b.classList.toggle('on', b.dataset.t === TAB));
@@ -557,8 +597,8 @@ function pintarPron() {
     const fe = d.toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }).replace('.', '').toUpperCase();
     if (!p) return `<div class="dia vacio"><div class="n" style="text-transform:capitalize">${nom}</div><div class="f">${fe}</div><div style="font-size:11.5px;color:var(--muted);margin-top:8px">Sin pronóstico para este día</div></div>`;
     const t = (p.tmin != null || p.tmax != null) ? `<div class="r">${p.tmin != null ? `<b style="color:#7fb2ff">${p.tmax == null ? 'mín. ' : ''}${Math.round(p.tmin)}°</b>` : ''}${p.tmin != null && p.tmax != null ? '/' : ''}${p.tmax != null ? `<b style="color:#ff8a7a">${p.tmin == null ? 'máx. ' : ''}${Math.round(p.tmax)}°</b>` : ''}</div>` : '';
-    return `<div class="dia"><div class="n" style="text-transform:capitalize">${nom}</div><div class="f">${fe}</div>${p.cat ? svgNub(p.cat, 38, nivelPP(p.fenomenos) || (p.precip ? 'lluvia' : '')) : '<div style="height:38px"></div>'}${t}
-      <div class="r">${ICO.viento}${escH(vientoCorto(p))}</div><div class="r">${ICO.ola}${escH(marCorto(p))}</div>${p.fenomenos ? `<div class="r" title="${escH(p.fenomenos)}">${ICO.gota}<span style="max-width:95px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escH(p.fenomenos)}</span></div>` : ''}</div>`;
+    return `<div class="dia"><div class="dia-cab"><div class="n" style="text-transform:capitalize">${nom}</div><div class="f">${fe}</div>${p.cat ? svgNub(p.cat, 38, nivelPP(p.fenomenos) || (p.precip ? 'lluvia' : '')) : '<div style="height:38px"></div>'}${t}</div>
+      <div class="tjc">${filasTarjeta(p)}${p.fenomenos ? `<div class="tj"><div class="tj-r">${ICO.gota}<span>${escH(p.fenomenos)}</span></div></div>` : ''}</div></div>`;
   }).join('');
   document.getElementById('lnkPron').href = 'pronosticos.html?lugar=' + encodeURIComponent(it.codigo);
 }
