@@ -415,6 +415,40 @@ def versiones_wrf():
     return out
 
 
+def versiones_mia():
+    """[(fecha UTC del commit, {código: bahía})] del historial de data/wrf_propio.json: WRF MIA, el WRF 4.8.1 que corre
+    el equipo local (Mac mini) con condiciones iniciales del GFS. A diferencia del «WRF» de wrf_ia.json, que se redacta
+    desde la imagen del meteograma del servicio meteorológico, este sale directo de la salida del modelo."""
+    hist = historial("data/wrf_propio.json")
+    datos = blobs([s for s, _ in hist], "data/wrf_propio.json")
+    out = []
+    for s, t in hist:
+        try:
+            d = json.loads(datos[s])
+        except Exception:
+            continue
+        out.append((t, {x.get("codigo"): x for x in d.get("bahias", []) if x.get("codigo") in {y["wrf"] for y in BAHIAS}}))
+    return out
+
+
+def tramo_diurno(texto):
+    """Del texto de viento de WRF MIA quita los tramos de madrugada y noche: la pauta evalúa 08:00–20:00."""
+    partes = [x.strip() for x in re.split(r",\s*", texto or "") if x.strip()]
+    rumbo = r"(?<![A-Za-z])(?:NNE|ENE|ESE|SSE|SSW|WSW|WNW|NNW|NE|SE|SW|NW|N|E|S|W)(?:/(?:NNE|ENE|ESE|SSE|SSW|WSW|WNW|NNW|NE|SE|SW|NW|N|E|S|W))?(?![A-Za-z])"
+    dia, previo = [], None
+    for x in partes:
+        m = re.search(rumbo, x)
+        if not re.search(r"\b(madrugada|noche)\b", x, re.I) or re.search(r"\b(ma[ñn]ana|tarde)\b", x, re.I):
+            # un tramo sin dirección («aumentando a 6/15 kt en la mañana») sigue con la del tramo anterior
+            dia.append(x if m or not previo else f"{previo} {x}")
+        if m:
+            previo = m.group(0)
+    return ", ".join(dia) if dia else (texto or "")
+
+
+MIN_DIAS_IC = 10
+
+
 def diferencia_pareada(filas, a, b, n_boot=2000):
     """Diferencia de puntaje a − b en los mismos días: media e intervalo de confianza del 95 % (bootstrap con semilla fija,
     reproducible). Sirve para no atribuir a la IA una diferencia que puede ser azar con pocos días."""
@@ -423,6 +457,8 @@ def diferencia_pareada(filas, a, b, n_boot=2000):
          if f.get(a, {}).get("pauta", {}).get("puntaje") is not None and f.get(b, {}).get("pauta", {}).get("puntaje") is not None]
     if len(d) < 2:
         return {"n": len(d)}
+    if len(d) < MIN_DIAS_IC:      # con pocos días el intervalo no significa nada: solo la media, marcada como no concluyente
+        return {"n": len(d), "media": round(sum(d) / len(d), 1), "pocos": True, "concluyente": False}
     rnd, medias = random.Random(0), []
     for _ in range(n_boot):
         m = [d[rnd.randrange(len(d))] for _ in d]
@@ -432,18 +468,20 @@ def diferencia_pareada(filas, a, b, n_boot=2000):
     return {"n": len(d), "media": round(sum(d) / len(d), 1), "ic95": [round(lo, 1), round(hi, 1)], "concluyente": lo > 0 or hi < 0}
 
 
-def comparacion_comun(fb, agregar):
+def comparacion_comun(fb, agregar, fuentes=("mia", "prof", "borr")):
     """Las tres fuentes en las mismas fechas (misma estación, mismo período 08:00–20:00, emitidas el día anterior):
-    es la comparación principal. Las series completas quedan como detalle."""
-    trios = [f for f in fb if all(f.get(k, {}).get("pauta") for k in ("wrf", "prof", "borr"))]
-    fechas = sorted(f["fecha"] for f in trios)
-    out = {"n": len(trios), "desde": fechas[0] if fechas else None, "hasta": fechas[-1] if fechas else None}
-    for k in ("wrf", "prof", "borr"):
-        a = agregar(trios, k)
-        out[k] = a.get("puntaje")                        # se mantiene: lo leen la página Desarrollo y versiones anteriores
+    es la comparación principal. Las series completas quedan como detalle. Por defecto: WRF + IA (borrador), especialista
+    y WRF MIA."""
+    comunes = [f for f in fb if all(f.get(k, {}).get("pauta") for k in fuentes)]
+    fechas = sorted(f["fecha"] for f in comunes)
+    out = {"n": len(comunes), "fuentes": list(fuentes), "desde": fechas[0] if fechas else None, "hasta": fechas[-1] if fechas else None}
+    for k in fuentes:
+        a = agregar(comunes, k)
+        out[k] = a.get("puntaje")
         out[k + "_det"] = a
-    out["dif_ia_wrf"] = diferencia_pareada(trios, "borr", "wrf")
-    out["dif_ia_prof"] = diferencia_pareada(trios, "borr", "prof")
+    modelo = next(k for k in fuentes if k not in ("prof", "borr"))
+    out["dif_ia_modelo"] = diferencia_pareada(comunes, "borr", modelo)
+    out["dif_ia_prof"] = diferencia_pareada(comunes, "borr", "prof")
     return out
 
 
@@ -457,6 +495,7 @@ def main():
         print(f"Evaluación WRF + IA: al día hasta {ayer} (sin cambios)"); return
     obs = observaciones()
     wrf = versiones_wrf()
+    mia = versiones_mia()
     prof = boletines()
     huellas, dias_out = {}, []
     versiones = {}
@@ -482,6 +521,17 @@ def main():
                     if o and o.get("suficiente"):
                         fila["wrf"]["pauta"] = puntuar(fc, o)
                     versiones.setdefault(ver, {"desde": w[0].strftime("%Y-%m-%d"), "modelo": w[3]})
+            # WRF MIA: la versión subida antes de las 18:00 del día anterior (corrida 00Z de ese día, plazo 48 h)
+            cm = [x for x in mia if x[0] <= corte.astimezone(timezone.utc) and b["wrf"] in x[1]]
+            if cm:
+                pm = cm[-1][1][b["wrf"]].get("pronostico") or {}
+                dia = next((x for x in pm.get("dias", []) if x.get("fecha") == d.isoformat()), None)
+                if dia:
+                    vt = tramo_diurno(dia.get("viento"))
+                    fila["mia"] = {"texto": vt, "tmax": dia.get("temp_max"), "tmin": dia.get("temp_min"), "nubosidad": dia.get("nubosidad"),
+                                   "inicializacion": pm.get("inicializacion_utc"), "subido": cm[-1][0].strftime("%Y-%m-%dT%H:%MZ")}
+                    if o and o.get("suficiente"):
+                        fila["mia"]["pauta"] = puntuar({"viento": vt, "tmax": dia.get("temp_max"), "tmin": dia.get("temp_min")}, o)
             # Profesional: boletín emitido antes del inicio del día (el de las 16:00 del día anterior)
             bol = [x for x in prof.get(b["prof"], []) if x["_emitido"] < datetime(d.year, d.month, d.day, tzinfo=TZ)
                    and x["_emitido"] >= datetime(d.year, d.month, d.day, tzinfo=TZ) - timedelta(days=2)]
@@ -528,10 +578,11 @@ def main():
         u30 = [f for f in fb if date.fromisoformat(f["fecha"]) > hoy - timedelta(days=31)]
         pares = [f for f in fb if f.get("wrf", {}).get("pauta") and f.get("prof", {}).get("pauta")]
         trios = [f for f in fb if all(f.get(k, {}).get("pauta") for k in ("wrf", "prof", "borr"))]
-        resumen[b["id"]] = {"wrf": agregar(fb, "wrf"), "prof": agregar(fb, "prof"), "borr": agregar(fb, "borr"),
+        resumen[b["id"]] = {"wrf": agregar(fb, "wrf"), "prof": agregar(fb, "prof"), "borr": agregar(fb, "borr"), "mia": agregar(fb, "mia"),
                             "wrf_30": agregar(u30, "wrf"), "prof_30": agregar(u30, "prof"), "borr_30": agregar(u30, "borr"),
+                            "comun": comparacion_comun(fb, agregar),
                             "pares": {"n": len(pares), "wrf": agregar(pares, "wrf").get("puntaje"), "prof": agregar(pares, "prof").get("puntaje")},
-                            "trios": comparacion_comun(fb, agregar)}
+                            "trios": {"n": len(trios), **{k: agregar(trios, k).get("puntaje") for k in ("wrf", "prof", "borr")}}}
     for ver, info in versiones.items():
         fv = [f for f in dias_out if f.get("wrf", {}).get("prompt") == ver]
         info.update(agregar(fv, "wrf"))
@@ -550,7 +601,8 @@ def main():
             "Intensidad según la directiva de verificación de pronósticos de bahía: se promedian los valores distintos del viento sostenido (calma = 0), sin los valores \"ocasional\" ni las rachas. Si se pronostican rachas, el sostenido pesa 0,25 y la racha máxima 0,05; las estaciones no informan rachas, así que ese 0,05 no se evalúa (pauta v3, desde el 03-11-2026; antes las rachas y los valores \"ocasional\" entraban al promedio y bajaban el acierto del profesional).",
             "Un pronóstico con 75 % o menos de acierto equivale a una \"no conformidad\" según la O.P.I.; se informa el porcentaje de días conformes.",
             "La apreciación nocturna (20:00–08:00) no se evalúa: el WRF + IA entrega días calendario, no ese período.",
-            "Comparación principal: las tres fuentes en las mismas fechas (intersección), con la diferencia y su intervalo de confianza del 95 %. Los promedios de cada serie completa cubren días distintos y no sirven para comparar entre fuentes.",
+            "Comparación principal (página WRF + IA): WRF + IA, especialista y WRF MIA en las mismas fechas (intersección), con la diferencia y su intervalo de confianza del 95 %. Los promedios de cada serie completa cubren días distintos y no sirven para comparar entre fuentes.",
+            "WRF MIA es el WRF 4.8.1 que corre el equipo local con condiciones iniciales del GFS (data/wrf_propio.json); se evalúa la corrida 00Z del día anterior y solo los tramos de su texto que caen entre 08:00 y 20:00. El «WRF» de la página Desarrollo es otro: se redacta desde la imagen del meteograma del servicio meteorológico.",
             "Se compara el boletín profesional emitido a las 16:00 del día anterior con la versión WRF + IA disponible a las 18:00 del día anterior.",
             "El borrador de la IA (redactado la mañana del día anterior con el estilo del especialista) se evalúa con la misma pauta y las mismas observaciones.",
             "La versión de prompt es la huella de las instrucciones del equipo local (mac/pronostico_ia.sh) vigentes al subir el pronóstico.",
