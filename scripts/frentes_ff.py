@@ -57,7 +57,7 @@ MULTIPLO = 16                        # la UNet3+ de 4 niveles reduce la grilla 8
 # Clases de salida (índice en el vector one-hot; fronts/constants.py)
 CLASES = {1: "CF", 2: "WF", 3: "SF", 4: "OF", 5: "DL", 6: "TROF", 7: "TT", 8: "INST"}
 DIBUJAR = ["CF", "WF", "SF", "OF", "TROF"]
-VERSION = 3                          # 2: líneas orientadas para triángulos y semicírculos · 3: centros A/B del IFS
+VERSION = 4                          # 2: líneas orientadas para triángulos y semicírculos · 3: centros A/B del IFS
 VENTANA_CENTROS = 41                 # puntos de grilla (10° a 0,25°), igual criterio que las isobaras GFS de carta.py
 COTA_MAX_CENTROS = 1000.0            # m: sobre esa altura no se marcan centros
 RELIEVE_CENTROS = 4.0                # hPa: la alta debe superar en esto al mínimo de su entorno (la baja, quedar bajo el máximo)
