@@ -206,6 +206,8 @@ html.soloCarta #mapPolar{position:relative}html.soloCarta #mapPolar:empty::after
 .isoLbl.azul span{color:#0b4f8a}
 .isoLbl span{position:absolute;transform:translate(-50%,-50%);font:600 10.5px/1 system-ui,sans-serif;color:#222;background:rgba(255,255,255,.82);padding:1px 3px;border-radius:3px;white-space:nowrap}
 .ff-etq{color:#b45309;font-weight:600;font-size:11px}.ff-ley{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;margin:6px 0}.ff-ley span{display:inline-flex;align-items:center;gap:5px}.ff-sw{display:inline-block;width:22px;height:0;border-top:3px solid var(--c)}.ff-sw.ff-sf{border:0;height:3px;background:repeating-linear-gradient(90deg,var(--c) 0 6px,var(--c2) 6px 12px)}.ff-sw.ff-trof{border-top-style:dashed}
+.ffCen{background:none;border:0}.ffCen div{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;pointer-events:none;line-height:1;font-family:system-ui,sans-serif;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff}
+.ffCen b{font-size:26px;font-weight:900}.ffCen.A b,.ffCenLey .A{color:#1f5fd6}.ffCen.B b,.ffCenLey .B{color:#d62828}.ffCen small{font-size:11px;font-weight:700;color:#18212b;margin-top:1px}.ffCenLey b{font-weight:900}
 .cartaInfo{background:rgba(255,255,255,.93);border:1px solid #c9d3dc;border-radius:8px;padding:6px 9px;font-size:11.5px;line-height:1.4;color:#18212b;box-shadow:0 2px 8px rgba(0,0,0,.12);max-width:300px}
 header h1{margin:0;font-size:18px;font-weight:650;letter-spacing:.2px}
 header .sub{font-size:12.5px;opacity:.8}
@@ -1377,6 +1379,7 @@ async function capasPolar() {
         if (t.length > 1) lineas.push({ ...ln, c: t }); }
       const P = c => aPolar(c[0], c[1]), fh = d => { const x = new Date(hora(d)); return String(x.getUTCDate()).padStart(2, '0') + '/' + String(x.getUTCMonth() + 1).padStart(2, '0') + ' ' + String(x.getUTCHours()).padStart(2, '0') + ' UTC'; };
       C.ffia = L.layerGroup(); const sim = L.layerGroup().addTo(C.ffia);
+      centrosFrentesFF(L, pf.centros, C.ffia, { P, filtro: c => dentro(c.c) });
       lineasFrentesFF(L, lineas, C.ffia, { P, pop: (ln, t) => `<b>${escH(t.nombre)}</b> · Frentes IA (FrontFinder)<br>Probabilidad media del tramo: ${Math.round(ln.p * 100)} %<br><small>Válido ${escH(fh(pf.valida))} · IFS ${escH(fh(ff.corrida))} + ${pf.fhr} h · prueba sin validar</small>` });
       const redibujar = () => { sim.clearLayers(); if (mapPolar) simbolosFrentesFF(L, mapPolar, lineas, sim, { P }); };
       C.ffia.on('add', () => { redibujar(); mapPolar.on('zoomend', redibujar); });

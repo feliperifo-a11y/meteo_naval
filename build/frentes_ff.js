@@ -61,6 +61,16 @@ function simbolosFrentesFF(L, map, lineas, capa, o) {
     }
   }
 }
+// Centros de alta (A) y baja (B) presión del mismo IFS, con su valor en hPa. o.filtro(c) permite omitir centros
+function centrosFrentesFF(L, centros, capa, o) {
+  const P = o.P || (c => c), op = o.pane ? { pane: o.pane } : {};
+  for (const c of centros || []) {
+    if (o.filtro && !o.filtro(c)) continue;
+    const t = c.t === 'A' ? 'A' : 'B';
+    L.marker(P(c.c), { ...op, interactive: false, keyboard: false,
+      icon: L.divIcon({ className: 'ffCen ' + t, html: `<div><b>${t}</b><small>${Number(c.p) || ''}</small></div>`, iconSize: [0, 0] }) }).addTo(capa);
+  }
+}
 // Muestra de leyenda con la simbología de cada tipo
 function svgLeyendaFF(k) {
   const l = (c, d) => `<path d="M1 10H35" stroke="${c}" stroke-width="2.5"${d ? ' stroke-dasharray="' + d + '"' : ''}/>`;
@@ -129,14 +139,17 @@ function crearCapaFrentesFF(L, map, escapar, contenedor) {
     const p = datos.pasos[paso]; if (!p) return;
     lineasFrentesFF(L, p.lineas, grupo, { pane: 'frentesFFPane', pop: (ln, t) =>
       `<b>${escapar(t.nombre)}</b> (FrontFinder)<br>Probabilidad media del tramo: ${pct(ln.p)} %<br><small>Válido ${escapar(fmtUTC(p.valida))} · IFS ${escapar(fmtUTC(datos.corrida))} +${p.fhr} h · sin validar</small>` });
+    centrosFrentesFF(L, p.centros, grupo, { pane: 'frentesFFPane' });
     capaSim.addTo(grupo); pintarSimbolos();
     const n = p.lineas.length;
     estado.textContent = `Válido ${fmtUTC(p.valida)} · ${n} ${n === 1 ? 'tramo' : 'tramos'}`;
-    ley.innerHTML = Object.entries(FF_TIPOS).map(([k, t]) => `<span>${svgLeyendaFF(k)}${escapar(t.nombre)}</span>`).join('');
+    ley.innerHTML = Object.entries(FF_TIPOS).map(([k, t]) => `<span>${svgLeyendaFF(k)}${escapar(t.nombre)}</span>`).join('') +
+      (p.centros ? '<span class="ffCenLey"><b class="A">A</b> Alta · <b class="B">B</b> Baja (presión IFS, hPa)</span>' : '');
     fuente.innerHTML = `<p>Red neuronal FrontFinder ${escapar((datos.modelo || '').replace(/^FrontFinder\s*/, ''))}, aplicada a ${escapar(datos.fuente_datos)}, corrida ${escapar(fmtUTC(datos.corrida))}. ` +
       `Datos ECMWF bajo licencia CC-BY-4.0; pesos del modelo de dominio público (CC0).</p>` +
       `<p>El modelo se entrenó con análisis de superficie de NOAA del hemisferio norte. Para el hemisferio sur se refleja la grilla respecto del ecuador, igual que el sitio de sus autores; el resultado no ha sido comparado sistemáticamente con los análisis del Servicio Meteorológico.</p>` +
       `<p>Se traza una línea donde la probabilidad del tipo de frente más probable supera ${pct(datos.umbral)} % (valor sin calibrar). Colores y símbolos siguen la convención de las cartas.</p>` +
+      `<p>Las altas (A) y bajas (B) se calculan con la presión a nivel del mar del mismo IFS y la misma hora: no se copian de ninguna carta.</p>` +
       `<p>El modelo no indica hacia dónde avanza el frente. El lado de los símbolos se estima con los campos de 850 hPa a unos 150 km de cada lado de la línea: el frente frío apunta hacia el aire más cálido (mayor θe), el cálido hacia el más frío, el ocluido hacia donde sopla el viento normal a la línea y el estacionario lleva triángulos hacia el lado cálido y semicírculos hacia el frío.</p>` +
       `<p>Procesado: ${escapar(datos.generado)}.</p>`;
   }

@@ -23,6 +23,11 @@ se estima con los campos de 850 hPa a ambos lados de cada tramo (unos 150 km):
   frente ocluido  → símbolos hacia donde sopla el viento normal a la línea (si es casi nulo, hacia el lado cálido)
   estacionario    → triángulos hacia el lado cálido y semicírculos hacia el frío
 Cada línea se guarda ordenada de modo que los símbolos van a su IZQUIERDA (con el norte arriba), y lleva "s": 1.
+
+Centros de alta y baja presión: se calculan con la presión a nivel del mar del mismo IFS (misma corrida y hora que los
+frentes), no se copian de ninguna carta. Extremo local en una ventana de 10° tras un suavizado leve, al menos 2 hPa
+sobre (alta) o bajo (baja) el promedio de esa ventana, descartando los
+puntos con terreno sobre 1000 m (presión reducida poco representativa) y los bordes del dominio. Van en "centros".
 Uso:
   python scripts/frentes_ff.py                       # última corrida 00/12 UTC disponible
   python scripts/frentes_ff.py --fecha 20261213 --hora 0 --pasos 0,6,12
@@ -52,7 +57,10 @@ MULTIPLO = 16                        # la UNet3+ de 4 niveles reduce la grilla 8
 # Clases de salida (índice en el vector one-hot; fronts/constants.py)
 CLASES = {1: "CF", 2: "WF", 3: "SF", 4: "OF", 5: "DL", 6: "TROF", 7: "TT", 8: "INST"}
 DIBUJAR = ["CF", "WF", "SF", "OF", "TROF"]
-VERSION = 2                          # 2: líneas orientadas para dibujar triángulos y semicírculos
+VERSION = 3                          # 2: líneas orientadas para triángulos y semicírculos · 3: centros A/B del IFS
+VENTANA_CENTROS = 41                 # puntos de grilla (10° a 0,25°), igual criterio que las isobaras GFS de carta.py
+COTA_MAX_CENTROS = 1000.0            # m: sobre esa altura no se marcan centros
+RELIEVE_CENTROS = 2.0                # hPa: diferencia mínima con el promedio de la ventana (descarta zonas planas)
 DIST_LADO = 1.5                      # grados de latitud (≈ 165 km) a cada lado de la línea para comparar θe y viento
 UMBRAL = 0.30                        # probabilidad mínima (sin calibrar) para trazar un frente
 LARGO_MIN = 8                        # puntos de grilla (≈ 200 km) para conservar un tramo
@@ -85,7 +93,7 @@ def descargar(cliente, fecha, hora, pasos, carpeta):
     pl = Path(carpeta) / "pl.grib2"
     sfc = Path(carpeta) / "sfc.grib2"
     cliente.retrieve(date=fecha, time=hora, type="fc", step=pasos, param=["t", "q", "u", "v"], levelist=NIVELES, target=str(pl))
-    cliente.retrieve(date=fecha, time=hora, type="fc", step=pasos, param=["10u", "10v"], target=str(sfc))
+    cliente.retrieve(date=fecha, time=hora, type="fc", step=pasos, param=["10u", "10v", "msl"], target=str(sfc))
     return pl, sfc
 
 
@@ -282,6 +290,22 @@ def lado_simbolos(ll, tipo, campos, lat, lon):
     return calido_izq if abs(vn) < 1.0 else (1 if vn > 0 else -1)
 
 
+def centros_presion(msl_hpa, lat, lon, zs):
+    """Altas y bajas: extremos locales de la presión a nivel del mar (hPa) en una ventana de VENTANA_CENTROS puntos."""
+    from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter, uniform_filter
+    v = gaussian_filter(msl_hpa.astype(float), 2.0)
+    media = uniform_filter(v, size=VENTANA_CENTROS, mode="nearest")
+    alto = zs / 9.80665 > COTA_MAX_CENTROS
+    b = VENTANA_CENTROS // 2
+    res = []
+    for tipo, filtro, signo in (("A", maximum_filter, 1.0), ("B", minimum_filter, -1.0)):
+        ext = (v == filtro(v, size=VENTANA_CENTROS, mode="nearest")) & (signo * (v - media) >= RELIEVE_CENTROS)
+        for i, j in zip(*np.where(ext & ~alto)):
+            if b // 2 < i < v.shape[0] - b // 2 and b // 2 < j < v.shape[1] - b // 2:
+                res.append({"t": tipo, "p": int(round(float(msl_hpa[i, j]))), "c": [round(float(lat[i]), 2), round(float(lon[j]) - 360.0, 2)]})
+    return res
+
+
 def lineas(prob, lat, lon, umbral=UMBRAL, campos=None):
     from scipy import ndimage
     from skimage.morphology import skeletonize
@@ -371,12 +395,17 @@ def main():
             i850 = NIVELES.index(850) * 4                   # θe, u, v de 850 hPa (sin reflejar)
             ln = lineas(p, lat, lon, campos=(x[..., i850], x[..., i850 + 1], x[..., i850 + 2]))
             valida = corrida + timedelta(hours=fh)
-            salida_pasos.append({"fhr": fh, "valida": valida.strftime("%Y-%m-%dT%HZ"), "lineas": ln})
-            print(f"  +{fh:3d} h  {len(ln)} tramos  pmax={float(p[..., 1:].max()):.2f}")
+            try:
+                cen = centros_presion(ds["msl"].isel(step=k).values / 100.0, lat, lon, zs)
+            except Exception as e:                     # sin centros no se pierden los frentes
+                print("  centros A/B:", e); cen = []
+            salida_pasos.append({"fhr": fh, "valida": valida.strftime("%Y-%m-%dT%HZ"), "lineas": ln, "centros": cen})
+            print(f"  +{fh:3d} h  {len(ln)} tramos  {len(cen)} centros  pmax={float(p[..., 1:].max()):.2f}")
 
     doc = {
         "version": VERSION,
         "simbolos": "Lado de los símbolos estimado con θe y viento de 850 hPa; van a la izquierda de cada línea con \"s\": 1.",
+        "centros": "Altas (A) y bajas (B) calculadas con la presión a nivel del mar del mismo IFS, valor en hPa.",
         "modelo": "FrontFinder v2.0.1 (NOAA/AI2ES, UNet3+, CC0)",
         "fuente_datos": "ECMWF IFS open data 0,25° (CC-BY-4.0)",
         "corrida": corrida.strftime("%Y-%m-%dT%HZ"),
