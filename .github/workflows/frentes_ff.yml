@@ -1,11 +1,13 @@
-name: Frentes FrontFinder (prueba)
+name: Frentes FrontFinder
 
-# Prueba en rama: corre FrontFinder v2.0.1 sobre ECMWF IFS y deja data/frentes_ff.json en esta misma rama.
-# No publica en GitHub Pages: la publicación la hace solo actualizar.yml, que corre únicamente en main.
-# Al llevarlo a main se puede agregar un horario (p. ej. "40 8,20 * * *", cuando IFS ya publicó la hora 120).
+# Corre FrontFinder v2.0.1 sobre ECMWF IFS y deja data/frentes_ff.json en main.
+# No publica por sí mismo: actualizar.yml copia el archivo al sitio en su siguiente ciclo.
+# Horario: 08:40 y 20:40 UTC, cuando IFS 00/12 UTC ya publicó la hora 120.
 on:
+  schedule:
+    - cron: "40 8,20 * * *"
   push:
-    branches: [frentes-frontfinder]
+    branches: [main]
     paths: ["scripts/frentes_ff.py", ".github/workflows/frentes_ff.yml"]
   workflow_dispatch:
 
@@ -33,18 +35,19 @@ jobs:
           # Solo el código del modelo (capas propias de FrontFinder), sin sus dependencias de entrenamiento
           pip install --no-deps "fronts @ git+https://github.com/ai2es/fronts@d85bd4385b6b0f2ab5d9cf91b4965ca572975448"
 
-      - name: Corrida de comparación (IFS 13-dic-2026 00 UTC, carta del Servicio 06 UTC)
-        continue-on-error: true
-        run: python scripts/frentes_ff.py --fecha 20261213 --hora 0 --pasos 0,6,12 --salida data/frentes_ff_20261213_00.json
-
       - name: Última corrida IFS
         run: python scripts/frentes_ff.py
 
-      - name: Guardar resultado en la rama
+      - name: Guardar resultado en main
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
-          git add data/frentes_ff*.json
+          git add data/frentes_ff.json data/frentes_ff_diag.json
           git diff --cached --quiet && exit 0
-          git commit -m "Frentes FrontFinder $(date -u +%Y-%m-%dT%H:%MZ) (prueba)"
-          git push origin HEAD:frentes-frontfinder
+          git commit -m "Frentes FrontFinder $(date -u +%Y-%m-%dT%H:%MZ)"
+          # El equipo local envía a main cada pocos minutos: reintenta sobre lo último.
+          for i in 1 2 3 4 5; do
+            git pull --rebase -q origin main && git push -q origin HEAD:main && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
