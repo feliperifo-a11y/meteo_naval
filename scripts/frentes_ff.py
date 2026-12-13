@@ -15,6 +15,14 @@ fronts/evaluation/global_eval.py, la grilla se refleja respecto del ecuador (fil
 meridional del viento con signo cambiado), se corre el modelo y la salida se vuelve a reflejar.
 
 Salida: data/frentes_ff.json con líneas de frente por hora de pronóstico, para la capa Leaflet de Desarrollo.
+
+Simbología: la red entrega el tipo de frente, pero no hacia dónde avanza. El lado de los triángulos y semicírculos
+se estima con los campos de 850 hPa a ambos lados de cada tramo (unos 150 km):
+  frente frío     → triángulos hacia el aire con mayor θe (el aire frío avanza sobre el cálido)
+  frente cálido   → semicírculos hacia el aire con menor θe
+  frente ocluido  → símbolos hacia donde sopla el viento normal a la línea (si es casi nulo, hacia el lado cálido)
+  estacionario    → triángulos hacia el lado cálido y semicírculos hacia el frío
+Cada línea se guarda ordenada de modo que los símbolos van a su IZQUIERDA (con el norte arriba), y lleva "s": 1.
 Uso:
   python scripts/frentes_ff.py                       # última corrida 00/12 UTC disponible
   python scripts/frentes_ff.py --fecha 20261213 --hora 0 --pasos 0,6,12
@@ -44,6 +52,8 @@ MULTIPLO = 16                        # la UNet3+ de 4 niveles reduce la grilla 8
 # Clases de salida (índice en el vector one-hot; fronts/constants.py)
 CLASES = {1: "CF", 2: "WF", 3: "SF", 4: "OF", 5: "DL", 6: "TROF", 7: "TT", 8: "INST"}
 DIBUJAR = ["CF", "WF", "SF", "OF", "TROF"]
+VERSION = 2                          # 2: líneas orientadas para dibujar triángulos y semicírculos
+DIST_LADO = 1.5                      # grados de latitud (≈ 165 km) a cada lado de la línea para comparar θe y viento
 UMBRAL = 0.30                        # probabilidad mínima (sin calibrar) para trazar un frente
 LARGO_MIN = 8                        # puntos de grilla (≈ 200 km) para conservar un tramo
 
@@ -238,7 +248,41 @@ def chaikin(pts, it=2):
     return pts
 
 
-def lineas(prob, lat, lon, umbral=UMBRAL):
+def _muestrear(campo, lat, lon, la, lo):
+    """Interpolación bilineal de campo (lat de norte a sur, lon creciente 0–360) en los puntos (la, lo)."""
+    from scipy.ndimage import map_coordinates
+    fi = np.interp(la, lat[::-1], np.arange(len(lat))[::-1].astype(float))
+    fj = np.interp(lo % 360, lon, np.arange(len(lon)).astype(float))
+    return map_coordinates(campo, [fi, fj], order=1, mode="nearest")
+
+
+def lado_simbolos(ll, tipo, campos, lat, lon):
+    """+1 si los símbolos van a la izquierda de la línea ll (lat, lon 0–360, con el norte arriba), −1 si a la derecha."""
+    te, u, v = campos
+    a, b = ll[:-1], ll[1:]
+    lam = 0.5 * (a[:, 0] + b[:, 0])
+    lom = 0.5 * (a[:, 1] + b[:, 1])
+    cl = np.cos(np.radians(lam))
+    dx, dy = (b[:, 1] - a[:, 1]) * cl, b[:, 0] - a[:, 0]          # este, norte (en grados de arco)
+    largo = np.hypot(dx, dy)
+    ok = largo > 0
+    if not ok.any():
+        return 1
+    nx, ny = -dy[ok] / largo[ok], dx[ok] / largo[ok]               # normal unitaria hacia la izquierda
+    lam, lom, cl, w = lam[ok], lom[ok], cl[ok], largo[ok]
+    izq = _muestrear(te, lat, lon, lam + ny * DIST_LADO, lom + nx * DIST_LADO / cl)
+    der = _muestrear(te, lat, lon, lam - ny * DIST_LADO, lom - nx * DIST_LADO / cl)
+    calido_izq = 1 if np.sum((izq - der) * w) >= 0 else -1        # +1: el aire cálido está a la izquierda
+    if tipo in ("CF", "SF"):
+        return calido_izq
+    if tipo == "WF":
+        return -calido_izq
+    # Ocluido: viento de 850 hPa normal a la línea, promediado a lo largo del tramo
+    vn = np.sum((_muestrear(u, lat, lon, lam, lom) * nx + _muestrear(v, lat, lon, lam, lom) * ny) * w) / np.sum(w)
+    return calido_izq if abs(vn) < 1.0 else (1 if vn > 0 else -1)
+
+
+def lineas(prob, lat, lon, umbral=UMBRAL, campos=None):
     from scipy import ndimage
     from skimage.morphology import skeletonize
     frentes = prob[..., 1:]
@@ -264,7 +308,13 @@ def lineas(prob, lat, lon, umbral=UMBRAL):
             p_tramo = float(np.round(np.mean(prob[f, c, k]), 2))
             ll = np.column_stack([lat[f], lon[c]])
             ll = chaikin(rdp(ll, 0.25), 2)
-            res.append({"t": nombre, "p": p_tramo, "c": [[round(float(a), 2), round(float(b) - 360.0, 2)] for a, b in ll]})
+            item = {"t": nombre, "p": p_tramo}
+            if campos is not None and nombre in ("CF", "WF", "SF", "OF"):
+                if lado_simbolos(ll, nombre, campos, lat, lon) < 0:
+                    ll = ll[::-1]                                      # se invierte para que los símbolos queden a la izquierda
+                item["s"] = 1
+            item["c"] = [[round(float(a), 2), round(float(b) - 360.0, 2)] for a, b in ll]
+            res.append(item)
     return res
 
 
@@ -294,7 +344,8 @@ def main():
         previo = json.loads(Path(a.salida).read_text())
     except Exception:
         pass
-    if previo.get("corrida") == corrida.strftime("%Y-%m-%dT%HZ") and previo.get("pasos_pedidos") == pasos:
+    if (previo.get("corrida") == corrida.strftime("%Y-%m-%dT%HZ") and previo.get("pasos_pedidos") == pasos
+            and previo.get("version") == VERSION):
         print("Corrida ya procesada; sin cambios")
         return 0
 
@@ -317,12 +368,15 @@ def main():
                                  "ent_min": round(float(mn[ci]), 5), "ent_max": round(float(mx[ci]), 5)})
             p = inferir(modelo, reflejar(x))[::-1]      # se corre reflejado y se devuelve al hemisferio sur
             probs.append(p.astype(np.float16))
-            ln = lineas(p, lat, lon)
+            i850 = NIVELES.index(850) * 4                   # θe, u, v de 850 hPa (sin reflejar)
+            ln = lineas(p, lat, lon, campos=(x[..., i850], x[..., i850 + 1], x[..., i850 + 2]))
             valida = corrida + timedelta(hours=fh)
             salida_pasos.append({"fhr": fh, "valida": valida.strftime("%Y-%m-%dT%HZ"), "lineas": ln})
             print(f"  +{fh:3d} h  {len(ln)} tramos  pmax={float(p[..., 1:].max()):.2f}")
 
     doc = {
+        "version": VERSION,
+        "simbolos": "Lado de los símbolos estimado con θe y viento de 850 hPa; van a la izquierda de cada línea con \"s\": 1.",
         "modelo": "FrontFinder v2.0.1 (NOAA/AI2ES, UNet3+, CC0)",
         "fuente_datos": "ECMWF IFS open data 0,25° (CC-BY-4.0)",
         "corrida": corrida.strftime("%Y-%m-%dT%HZ"),
