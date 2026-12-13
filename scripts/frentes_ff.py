@@ -25,8 +25,8 @@ se estima con los campos de 850 hPa a ambos lados de cada tramo (unos 150 km):
 Cada línea se guarda ordenada de modo que los símbolos van a su IZQUIERDA (con el norte arriba), y lleva "s": 1.
 
 Centros de alta y baja presión: se calculan con la presión a nivel del mar del mismo IFS (misma corrida y hora que los
-frentes), no se copian de ninguna carta. Extremo local en una ventana de 10° tras un suavizado leve, al menos 2 hPa
-sobre (alta) o bajo (baja) el promedio de esa ventana, descartando los
+frentes), no se copian de ninguna carta. Extremo local en una ventana de 10° tras un suavizado leve, con al menos
+4 hPa de diferencia con el valor opuesto de un entorno de 20° (descarta zonas planas), descartando los
 puntos con terreno sobre 1000 m (presión reducida poco representativa) y los bordes del dominio. Van en "centros".
 Uso:
   python scripts/frentes_ff.py                       # última corrida 00/12 UTC disponible
@@ -60,7 +60,8 @@ DIBUJAR = ["CF", "WF", "SF", "OF", "TROF"]
 VERSION = 3                          # 2: líneas orientadas para triángulos y semicírculos · 3: centros A/B del IFS
 VENTANA_CENTROS = 41                 # puntos de grilla (10° a 0,25°), igual criterio que las isobaras GFS de carta.py
 COTA_MAX_CENTROS = 1000.0            # m: sobre esa altura no se marcan centros
-RELIEVE_CENTROS = 2.0                # hPa: diferencia mínima con el promedio de la ventana (descarta zonas planas)
+RELIEVE_CENTROS = 4.0                # hPa: la alta debe superar en esto al mínimo de su entorno (la baja, quedar bajo el máximo)
+VENTANA_RELIEVE = 81                 # puntos (20°): entorno amplio, porque los anticiclones subtropicales son muy anchos
 DIST_LADO = 1.5                      # grados de latitud (≈ 165 km) a cada lado de la línea para comparar θe y viento
 UMBRAL = 0.30                        # probabilidad mínima (sin calibrar) para trazar un frente
 LARGO_MIN = 8                        # puntos de grilla (≈ 200 km) para conservar un tramo
@@ -292,14 +293,14 @@ def lado_simbolos(ll, tipo, campos, lat, lon):
 
 def centros_presion(msl_hpa, lat, lon, zs):
     """Altas y bajas: extremos locales de la presión a nivel del mar (hPa) en una ventana de VENTANA_CENTROS puntos."""
-    from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter, uniform_filter
+    from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter
     v = gaussian_filter(msl_hpa.astype(float), 2.0)
-    media = uniform_filter(v, size=VENTANA_CENTROS, mode="nearest")
+    rel = {"A": v - minimum_filter(v, size=VENTANA_RELIEVE, mode="nearest"), "B": maximum_filter(v, size=VENTANA_RELIEVE, mode="nearest") - v}
     alto = zs / 9.80665 > COTA_MAX_CENTROS
     b = VENTANA_CENTROS // 2
     res = []
-    for tipo, filtro, signo in (("A", maximum_filter, 1.0), ("B", minimum_filter, -1.0)):
-        ext = (v == filtro(v, size=VENTANA_CENTROS, mode="nearest")) & (signo * (v - media) >= RELIEVE_CENTROS)
+    for tipo, filtro in (("A", maximum_filter), ("B", minimum_filter)):
+        ext = (v == filtro(v, size=VENTANA_CENTROS, mode="nearest")) & (rel[tipo] >= RELIEVE_CENTROS)
         for i, j in zip(*np.where(ext & ~alto)):
             if b // 2 < i < v.shape[0] - b // 2 and b // 2 < j < v.shape[1] - b // 2:
                 res.append({"t": tipo, "p": int(round(float(msl_hpa[i, j]))), "c": [round(float(lat[i]), 2), round(float(lon[j]) - 360.0, 2)]})
