@@ -4,17 +4,78 @@
 // ambos alternados (ocluido) y a lados opuestos (estacionario). El modelo no entrega el sentido de desplazamiento:
 // frentes_ff.py lo estima con θe y viento de 850 hPa y deja cada línea orientada con los símbolos a su izquierda
 // (campo "s": 1). Las líneas sin "s" (archivos antiguos) se dibujan sin símbolos. Prueba sin validar en el hemisferio sur.
+// ---- Dibujo compartido (capa de Desarrollo y carta polar) ----
+const FF_AZUL = '#1f5fd6', FF_ROJO = '#d62828', FF_MORADO = '#8e24aa', FF_NARANJA = '#e08a00';
+const FF_TIPOS = {
+  CF: { nombre: 'Frente frío', color: FF_AZUL },
+  WF: { nombre: 'Frente cálido', color: FF_ROJO },
+  SF: { nombre: 'Frente estacionario', color: FF_ROJO, color2: FF_AZUL },
+  OF: { nombre: 'Frente ocluido', color: FF_MORADO },
+  TROF: { nombre: 'Vaguada', color: FF_NARANJA, guion: '8 6' }
+};
+const FF_SIM = { CF: ['T'], WF: ['S'], OF: ['T', 'S'], SF: ['T', 's'] };   // T triángulo, S semicírculo a la izquierda, s a la derecha
+const FF_ESP = 60, FF_ANCHO = 18, FF_ALTO = 12;                             // píxeles: separación, base y altura del símbolo
+
+// Líneas de frente. o.P convierte [lat, lon] en coordenadas del mapa; o.pop(ln) devuelve el texto del popup (opcional)
+function lineasFrentesFF(L, lineas, capa, o) {
+  const P = o.P || (c => c), op = o.pane ? { pane: o.pane } : {};
+  for (const ln of lineas) {
+    const t = FF_TIPOS[ln.t]; if (!t) continue;
+    const c = ln.c.map(P);
+    L.polyline(c, { ...op, color: '#ffffff', weight: 6, opacity: 0.75, interactive: false }).addTo(capa);
+    const l = L.polyline(c, { ...op, color: t.color, weight: 3.2, opacity: 0.95, dashArray: t.guion || null }).addTo(capa);
+    if (o.pop) l.bindPopup(o.pop(ln, t));
+    if (t.color2) L.polyline(c, { ...op, color: t.color2, weight: 3.2, opacity: 0.95, dashArray: '10 10', interactive: false }).addTo(capa);
+  }
+}
+// Triángulos y semicírculos, calculados en píxeles del mapa (tamaño fijo en pantalla: volver a llamar tras cada zoom).
+// Cada línea con "s": 1 viene orientada con los símbolos a su izquierda (norte arriba en la proyección del mapa).
+function simbolosFrentesFF(L, map, lineas, capa, o) {
+  const P = o.P || (c => c), op = o.pane ? { pane: o.pane } : {};
+  for (const ln of lineas) {
+    const sec = FF_SIM[ln.t]; if (!sec || !ln.s || ln.c.length < 2) continue;
+    const pts = ln.c.map(c => map.latLngToLayerPoint(P(c)));
+    const acum = [0];
+    for (let i = 1; i < pts.length; i++) acum.push(acum[i - 1] + pts[i].distanceTo(pts[i - 1]));
+    const total = acum[acum.length - 1]; if (total < FF_ANCHO * 2) continue;
+    const en = d => {                       // punto y dirección unitaria a la distancia d sobre la línea
+      let i = 1; while (i < acum.length - 1 && acum[i] < d) i++;
+      const a = pts[i - 1], b = pts[i], seg = (acum[i] - acum[i - 1]) || 1, f = (d - acum[i - 1]) / seg;
+      return { p: L.point(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f), t: L.point((b.x - a.x) / seg, (b.y - a.y) / seg) };
+    };
+    const n = Math.max(1, Math.floor(total / FF_ESP));
+    const ini = (total - (n - 1) * FF_ESP) / 2;
+    for (let k = 0; k < n; k++) {
+      const d = ini + k * FF_ESP, tipo = sec[k % sec.length];
+      const c = en(d), t = c.t;
+      const izq = L.point(t.y, -t.x).multiplyBy(tipo === 's' ? -1 : 1);   // normal hacia la izquierda (norte arriba)
+      let anillo;
+      if (tipo === 'T') {
+        anillo = [en(d - FF_ANCHO / 2).p, c.p.add(izq.multiplyBy(FF_ALTO)), en(d + FF_ANCHO / 2).p];
+      } else {
+        const r = FF_ANCHO / 2; anillo = [];
+        for (let j = 0; j <= 10; j++) { const f = Math.PI * j / 10; anillo.push(c.p.add(t.multiplyBy(-r * Math.cos(f))).add(izq.multiplyBy(r * Math.sin(f)))); }
+      }
+      const color = ln.t === 'OF' ? FF_MORADO : (tipo === 'T' ? FF_AZUL : FF_ROJO);
+      L.polygon(anillo.map(q => map.layerPointToLatLng(q)), { ...op, interactive: false, smoothFactor: 0, color: '#ffffff', weight: 1, opacity: 0.8, fillColor: color, fillOpacity: 1 }).addTo(capa);
+    }
+  }
+}
+// Muestra de leyenda con la simbología de cada tipo
+function svgLeyendaFF(k) {
+  const l = (c, d) => `<path d="M1 10H35" stroke="${c}" stroke-width="2.5"${d ? ' stroke-dasharray="' + d + '"' : ''}/>`;
+  const tri = (x, c) => `<path d="M${x - 4} 10L${x} 4L${x + 4} 10Z" fill="${c}"/>`;
+  const sem = (x, c, ab) => `<path d="M${x - 4} 10A4 4 0 0 ${ab ? 0 : 1} ${x + 4} 10Z" fill="${c}"/>`;
+  const cuerpo = { CF: l(FF_AZUL) + tri(10, FF_AZUL) + tri(26, FF_AZUL), WF: l(FF_ROJO) + sem(10, FF_ROJO) + sem(26, FF_ROJO),
+    OF: l(FF_MORADO) + tri(10, FF_MORADO) + sem(26, FF_MORADO), SF: l(FF_ROJO) + l(FF_AZUL, '6 6') + tri(10, FF_AZUL) + sem(26, FF_ROJO, true),
+    TROF: l(FF_NARANJA, '5 4') }[k] || '';
+  return `<svg width="36" height="16" viewBox="0 0 36 16" aria-hidden="true">${cuerpo}</svg>`;
+}
+
 function crearCapaFrentesFF(L, map, escapar, contenedor) {
   contenedor = contenedor || document.getElementById('mapWrap');
   const grupo = L.layerGroup();
   if (!map.getPane('frentesFFPane')) { const p = map.createPane('frentesFFPane'); p.style.zIndex = 425; }
-  const TIPOS = {
-    CF: { nombre: 'Frente frío', color: '#1f5fd6' },
-    WF: { nombre: 'Frente cálido', color: '#d62828' },
-    SF: { nombre: 'Frente estacionario', color: '#d62828', color2: '#1f5fd6' },
-    OF: { nombre: 'Frente ocluido', color: '#8e24aa' },
-    TROF: { nombre: 'Vaguada', color: '#e08a00', guion: '8 6' }
-  };
   const panel = document.createElement('section'); panel.className = 'uv-panel ff-panel'; panel.hidden = true;
   panel.setAttribute('aria-label', 'Frentes IA FrontFinder');
   panel.innerHTML = '<div class="uv-cab"><b>Frentes IA (FrontFinder)</b><a href="https://github.com/ai2es/fronts" target="_blank" rel="noopener noreferrer">Modelo ↗</a></div>' +
@@ -33,55 +94,12 @@ function crearCapaFrentesFF(L, map, escapar, contenedor) {
   const aFecha = iso => new Date(iso.replace(/T(\d{2})Z$/, 'T$1:00:00Z'));
   const fmtUTC = iso => { const d = aFecha(iso); return isNaN(d) ? iso : d.toLocaleDateString('es-CL', { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' }).replace(/\./g, '') + ' ' + String(d.getUTCHours()).padStart(2, '0') + ' UTC'; };
   const pct = v => String(Math.round(v * 100));
-  const AZUL = '#1f5fd6', ROJO = '#d62828', MORADO = '#8e24aa';
-  const SIM = { CF: ['T'], WF: ['S'], OF: ['T', 'S'], SF: ['T', 's'] };   // T triángulo, S semicírculo a la izquierda, s a la derecha
-  const ESP = 60, ANCHO = 18, ALTO = 12;                                    // píxeles: separación, base y altura del símbolo
-
-  // Símbolos de un tramo, calculados en píxeles del mapa y devueltos como polígonos geográficos
-  function simbolos(ln, capa) {
-    const sec = SIM[ln.t]; if (!sec || !ln.s || ln.c.length < 2) return;
-    const pts = ln.c.map(c => map.latLngToLayerPoint(c));
-    const acum = [0];
-    for (let i = 1; i < pts.length; i++) acum.push(acum[i - 1] + pts[i].distanceTo(pts[i - 1]));
-    const total = acum[acum.length - 1]; if (total < ANCHO * 2) return;
-    const en = d => {                       // punto y dirección unitaria a la distancia d sobre la línea
-      let i = 1; while (i < acum.length - 1 && acum[i] < d) i++;
-      const a = pts[i - 1], b = pts[i], seg = (acum[i] - acum[i - 1]) || 1, f = (d - acum[i - 1]) / seg;
-      return { p: L.point(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f), t: L.point((b.x - a.x) / seg, (b.y - a.y) / seg) };
-    };
-    const n = Math.max(1, Math.floor(total / ESP));
-    const ini = (total - (n - 1) * ESP) / 2;
-    for (let k = 0; k < n; k++) {
-      const d = ini + k * ESP, tipo = sec[k % sec.length];
-      const c = en(d), t = c.t;
-      const izq = L.point(t.y, -t.x).multiplyBy(tipo === 's' ? -1 : 1);   // normal hacia la izquierda (norte arriba)
-      let anillo;
-      if (tipo === 'T') {
-        const a = en(d - ANCHO / 2).p, b = en(d + ANCHO / 2).p;
-        anillo = [a, c.p.add(izq.multiplyBy(ALTO)), b];
-      } else {
-        const r = ANCHO / 2; anillo = [];
-        for (let j = 0; j <= 10; j++) { const f = Math.PI * j / 10; anillo.push(c.p.add(t.multiplyBy(-r * Math.cos(f))).add(izq.multiplyBy(r * Math.sin(f)))); }
-      }
-      const color = ln.t === 'OF' ? MORADO : ln.t === 'SF' ? (tipo === 'T' ? AZUL : ROJO) : (tipo === 'T' ? AZUL : ROJO);
-      L.polygon(anillo.map(q => map.layerPointToLatLng(q)), { pane: 'frentesFFPane', interactive: false, smoothFactor: 0, color: '#ffffff', weight: 1, opacity: 0.8, fillColor: color, fillOpacity: 1 }).addTo(capa);
-    }
-  }
   const capaSim = L.layerGroup();
   function pintarSimbolos() {
     capaSim.clearLayers();
     const p = datos && datos.pasos[paso]; if (!p || !map.hasLayer(grupo)) return;
-    for (const ln of p.lineas) simbolos(ln, capaSim);
+    simbolosFrentesFF(L, map, p.lineas, capaSim, { pane: 'frentesFFPane' });
   }
-  const svgLey = k => {                      // muestra de la leyenda con su simbología
-    const l = (c, d) => `<path d="M1 10H35" stroke="${c}" stroke-width="2.5"${d ? ' stroke-dasharray="' + d + '"' : ''}/>`;
-    const tri = (x, c) => `<path d="M${x - 4} 10L${x} 4L${x + 4} 10Z" fill="${c}"/>`;
-    const sem = (x, c, ab) => ab ? `<path d="M${x - 4} 10A4 4 0 0 0 ${x + 4} 10Z" fill="${c}"/>` : `<path d="M${x - 4} 10A4 4 0 0 1 ${x + 4} 10Z" fill="${c}"/>`;
-    const cuerpo = { CF: l(AZUL) + tri(10, AZUL) + tri(26, AZUL), WF: l(ROJO) + sem(10, ROJO) + sem(26, ROJO),
-      OF: l(MORADO) + tri(10, MORADO) + sem(26, MORADO), SF: l(ROJO) + l(AZUL, '6 6') + tri(10, AZUL) + sem(26, ROJO, true),
-      TROF: l('#e08a00', '5 4') }[k] || '';
-    return `<svg width="36" height="16" viewBox="0 0 36 16" aria-hidden="true">${cuerpo}</svg>`;
-  };
 
   async function cargar() {
     if (datos && Date.now() - cargado < 30 * 60000) return pintar();
@@ -109,17 +127,12 @@ function crearCapaFrentesFF(L, map, escapar, contenedor) {
     if (!map.hasLayer(grupo) || !datos) return;
     grupo.clearLayers();
     const p = datos.pasos[paso]; if (!p) return;
-    for (const ln of p.lineas) {
-      const t = TIPOS[ln.t]; if (!t) continue;
-      const pop = `<b>${escapar(t.nombre)}</b> (FrontFinder)<br>Probabilidad media del tramo: ${pct(ln.p)} %<br><small>Válido ${escapar(fmtUTC(p.valida))} · IFS ${escapar(fmtUTC(datos.corrida))} +${p.fhr} h · sin validar</small>`;
-      L.polyline(ln.c, { pane: 'frentesFFPane', color: '#ffffff', weight: 6, opacity: 0.75, interactive: false }).addTo(grupo);
-      L.polyline(ln.c, { pane: 'frentesFFPane', color: t.color, weight: 3.2, opacity: 0.95, dashArray: t.guion || null }).bindPopup(pop).addTo(grupo);
-      if (t.color2) L.polyline(ln.c, { pane: 'frentesFFPane', color: t.color2, weight: 3.2, opacity: 0.95, dashArray: '10 10', interactive: false }).addTo(grupo);
-    }
+    lineasFrentesFF(L, p.lineas, grupo, { pane: 'frentesFFPane', pop: (ln, t) =>
+      `<b>${escapar(t.nombre)}</b> (FrontFinder)<br>Probabilidad media del tramo: ${pct(ln.p)} %<br><small>Válido ${escapar(fmtUTC(p.valida))} · IFS ${escapar(fmtUTC(datos.corrida))} +${p.fhr} h · sin validar</small>` });
     capaSim.addTo(grupo); pintarSimbolos();
     const n = p.lineas.length;
     estado.textContent = `Válido ${fmtUTC(p.valida)} · ${n} ${n === 1 ? 'tramo' : 'tramos'}`;
-    ley.innerHTML = Object.entries(TIPOS).map(([k, t]) => `<span>${svgLey(k)}${escapar(t.nombre)}</span>`).join('');
+    ley.innerHTML = Object.entries(FF_TIPOS).map(([k, t]) => `<span>${svgLeyendaFF(k)}${escapar(t.nombre)}</span>`).join('');
     fuente.innerHTML = `<p>Red neuronal FrontFinder ${escapar((datos.modelo || '').replace(/^FrontFinder\s*/, ''))}, aplicada a ${escapar(datos.fuente_datos)}, corrida ${escapar(fmtUTC(datos.corrida))}. ` +
       `Datos ECMWF bajo licencia CC-BY-4.0; pesos del modelo de dominio público (CC0).</p>` +
       `<p>El modelo se entrenó con análisis de superficie de NOAA del hemisferio norte. Para el hemisferio sur se refleja la grilla respecto del ecuador, igual que el sitio de sus autores; el resultado no ha sido comparado sistemáticamente con los análisis del Servicio Meteorológico.</p>` +

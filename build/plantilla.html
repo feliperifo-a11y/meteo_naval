@@ -1363,6 +1363,26 @@ async function capasPolar() {
   } catch (e) {}
   const pr = CARTA_INFO.proyeccion, lim = [[-pr.alto, 0], [0, pr.ancho]];
   L.imageOverlay('data/carta_frentes_polar.png?v=' + encodeURIComponent(CARTA_INFO.last_modified || ''), lim, { interactive: false, className: 'pvFrentes' }).addTo(C.frentes);
+  // Frentes IA (FrontFinder sobre ECMWF IFS, prueba): el paso de pronóstico con la misma hora de validez que la carta
+  C.ffia = null;
+  try {
+    const ff = await leerJSON('data/frentes_ff.json'), hora = iso => Date.parse(String(iso).replace(/T(\d{2})Z$/, 'T$1:00Z'));
+    const vc = hora(CARTA_INFO.valida), pf = (ff.pasos || []).find(q => Math.abs(hora(q.valida) - vc) < 90 * 60000);
+    if (pf) {
+      // Solo los tramos dentro del marco de la carta (se cortan donde salen de él)
+      const dentro = c => { const q = aPolar(c[0], c[1]); return q.lng >= 0 && q.lng <= pr.ancho && -q.lat >= 0 && -q.lat <= pr.alto; };
+      const lineas = [];
+      for (const ln of pf.lineas) { let t = [];
+        for (const c of ln.c) { if (dentro(c)) t.push(c); else { if (t.length > 1) lineas.push({ ...ln, c: t }); t = []; } }
+        if (t.length > 1) lineas.push({ ...ln, c: t }); }
+      const P = c => aPolar(c[0], c[1]), fh = d => { const x = new Date(hora(d)); return String(x.getUTCDate()).padStart(2, '0') + '/' + String(x.getUTCMonth() + 1).padStart(2, '0') + ' ' + String(x.getUTCHours()).padStart(2, '0') + ' UTC'; };
+      C.ffia = L.layerGroup(); const sim = L.layerGroup().addTo(C.ffia);
+      lineasFrentesFF(L, lineas, C.ffia, { P, pop: (ln, t) => `<b>${escH(t.nombre)}</b> · Frentes IA (FrontFinder)<br>Probabilidad media del tramo: ${Math.round(ln.p * 100)} %<br><small>Válido ${escH(fh(pf.valida))} · IFS ${escH(fh(ff.corrida))} + ${pf.fhr} h · prueba sin validar</small>` });
+      const redibujar = () => { sim.clearLayers(); if (mapPolar) simbolosFrentesFF(L, mapPolar, lineas, sim, { P }); };
+      C.ffia.on('add', () => { redibujar(); mapPolar.on('zoomend', redibujar); });
+      C.ffia.on('remove', () => { mapPolar.off('zoomend', redibujar); sim.clearLayers(); });
+    }
+  } catch (e) {}
   // Fondo de relieve y batimetría en la misma proyección (se genera una vez en la publicación)
   C.fondo = null;
   try { const f = await leerJSON('data/fondo_polar.json');
@@ -1411,6 +1431,7 @@ const PV_ICO = {
   vis: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>',
   iso: '<svg viewBox="0 0 24 24" fill="none" stroke="#9cc8ff" stroke-width="1.6"><path d="M3 17c3-8 6-8 9 0s6 8 9 0"/><path d="M3 12c3-6 6-6 9 0" opacity=".6"/></svg>',
   fr: '<svg viewBox="0 0 24 24"><path d="M2 16h20" stroke="#2f6bff" stroke-width="2"/><path d="M4 16l3-5 3 5z" fill="#2f6bff"/><path d="M13 16a3 3 0 0 1 6 0z" fill="#e3262b"/></svg>',
+  ffia: '<svg viewBox="0 0 24 24"><path d="M2 19h20" stroke="#b05ad6" stroke-width="2"/><path d="M4 19l3-4.5 3 4.5z" fill="#b05ad6"/><path d="M13 19a3 3 0 0 1 6 0z" fill="#b05ad6"/><text x="12" y="9" text-anchor="middle" font-family="system-ui" font-weight="800" font-size="8.5" fill="#c9d9ea">IA</text></svg>',
   ab: '<svg viewBox="0 0 24 24"><text x="1" y="17" font-family="system-ui" font-weight="900" font-size="13" fill="#4a9bff">A</text><text x="9" y="17" font-family="system-ui" font-size="12" fill="#93a9c0">/</text><text x="14" y="17" font-family="system-ui" font-weight="900" font-size="13" fill="#ff5a5a">B</text></svg>',
   est: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#34c26b" stroke="#fff" stroke-width="1.5"/></svg>',
   boya: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="#f2c230" stroke="#fff" stroke-width="1.5"/></svg>',
@@ -1422,11 +1443,11 @@ const PV_ICO = {
 };
 const PV_CAPAS = [
   [['carta', 'Carta original', false, 'carta'], ['sat', 'Imagen satelital IR', false, 'sat'], ['vis', 'Imagen satelital visible', false, 'vis']],
-  [['iso', 'Isobaras (GFS)', true, 'iso'], ['frentes', 'Frentes', true, 'fr'], ['centros', 'Altas / Bajas (GFS)', true, 'ab']],
+  [['iso', 'Isobaras (GFS)', true, 'iso'], ['frentes', 'Frentes', true, 'fr'], ['ffia', 'Frentes IA (prueba)', false, 'ffia'], ['centros', 'Altas / Bajas (GFS)', true, 'ab']],
   [['est', 'Estaciones', true, 'est'], ['boyas', 'Boyas', true, 'boya']],
   [['grilla', 'Grilla', true, 'grid'], ['lim', 'Límites marítimos', false, 'lim'], ['met', 'METAREA XV', true, 'met'], ['av', 'Avisos', true, 'av'], ['costa', 'Costa', true, 'costa']]
 ];
-const PV_APILAR = ['carta', 'sat', 'vis', 'grilla', 'lim', 'met', 'av', 'iso', 'frentes', 'centros', 'est', 'boyas'];   // de abajo hacia arriba
+const PV_APILAR = ['carta', 'sat', 'vis', 'grilla', 'lim', 'met', 'av', 'iso', 'frentes', 'ffia', 'centros', 'est', 'boyas'];   // de abajo hacia arriba
 const PV_FONDOS = [['relieve', 'Relieve y batimetría', 'url(data/fondo_polar.jpg)'], ['oscuro', 'Oscuro', 'linear-gradient(135deg,#0d2a45 55%,#1d3a52 55%)'], ['claro', 'Claro (como la carta)', 'linear-gradient(135deg,#dbe8f1 55%,#efeee6 55%)']];
 let PV_EST = null;
 const pvLeer = () => { try { return JSON.parse(localStorage.getItem('pv_estado') || 'null'); } catch (e) { return null; } };
