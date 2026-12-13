@@ -1,183 +1,183 @@
 [
  {
   "canal": 0,
-  "ifs_min": 267.37256,
-  "ifs_max": 371.59222,
+  "ifs_min": 266.98398,
+  "ifs_max": 365.63831,
   "ent_min": 213.78385,
   "ent_max": 391.30087
  },
  {
   "canal": 1,
-  "ifs_min": -16.32397,
-  "ifs_max": 19.67603,
+  "ifs_min": -24.80232,
+  "ifs_max": 19.88518,
   "ent_min": -36.901,
   "ent_max": 46.21829
  },
  {
   "canal": 2,
-  "ifs_min": -22.57097,
-  "ifs_max": 25.24153,
+  "ifs_min": -23.06358,
+  "ifs_max": 20.24892,
   "ent_min": -40.4841,
   "ent_max": 37.33518
  },
  {
   "canal": 3,
-  "ifs_min": 0.00056,
-  "ifs_max": 0.02314,
+  "ifs_min": 0.00044,
+  "ifs_max": 0.02247,
   "ent_min": 0.0,
   "ent_max": 0.02763
  },
  {
   "canal": 4,
-  "ifs_min": 269.41843,
-  "ifs_max": 364.83694,
+  "ifs_min": 268.50275,
+  "ifs_max": 365.07819,
   "ent_min": 225.41502,
   "ent_max": 381.17569
  },
  {
   "canal": 5,
-  "ifs_min": -26.53242,
-  "ifs_max": 30.40508,
+  "ifs_min": -34.89928,
+  "ifs_max": 31.53822,
   "ent_min": -64.17711,
   "ent_max": 56.21046
  },
  {
   "canal": 6,
-  "ifs_min": -33.13281,
-  "ifs_max": 39.30469,
+  "ifs_min": -34.26082,
+  "ifs_max": 34.67668,
   "ent_min": -60.2282,
   "ent_max": 64.91638
  },
  {
   "canal": 7,
-  "ifs_min": 0.00018,
-  "ifs_max": 0.02008,
+  "ifs_min": 0.0,
+  "ifs_max": 0.02094,
   "ent_min": 0.0,
   "ent_max": 0.02502
  },
  {
   "canal": 8,
-  "ifs_min": 271.5625,
-  "ifs_max": 365.57159,
+  "ifs_min": 271.19907,
+  "ifs_max": 365.09711,
   "ent_min": 232.27834,
   "ent_max": 377.73618
  },
  {
   "canal": 9,
-  "ifs_min": -23.42216,
-  "ifs_max": 32.89034,
+  "ifs_min": -29.80917,
+  "ifs_max": 34.75333,
   "ent_min": -64.96628,
   "ent_max": 60.77791
  },
  {
   "canal": 10,
-  "ifs_min": -32.56821,
-  "ifs_max": 33.86929,
+  "ifs_min": -34.75507,
+  "ifs_max": 35.86993,
   "ent_min": -68.00208,
   "ent_max": 67.20839
  },
  {
   "canal": 11,
-  "ifs_min": 0.00012,
-  "ifs_max": 0.0188,
+  "ifs_min": 0.0,
+  "ifs_max": 0.01874,
   "ent_min": 0.0,
   "ent_max": 0.02317
  },
  {
   "canal": 12,
-  "ifs_min": 276.98819,
-  "ifs_max": 366.51199,
+  "ifs_min": 276.97821,
+  "ifs_max": 358.90396,
   "ent_min": 242.18171,
   "ent_max": 380.07639
  },
  {
   "canal": 13,
-  "ifs_min": -21.1001,
-  "ifs_max": 31.5874,
+  "ifs_min": -20.16083,
+  "ifs_max": 34.77667,
   "ent_min": -61.63034,
   "ent_max": 66.4115
  },
  {
   "canal": 14,
-  "ifs_min": -33.61205,
-  "ifs_max": 23.76295,
+  "ifs_min": -34.42349,
+  "ifs_max": 26.13901,
   "ent_min": -56.71416,
   "ent_max": 63.84047
  },
  {
   "canal": 15,
   "ifs_min": 0.0,
-  "ifs_max": 0.01453,
+  "ifs_max": 0.01407,
   "ent_min": 0.0,
   "ent_max": 0.01859
  },
  {
   "canal": 16,
-  "ifs_min": 288.54556,
-  "ifs_max": 353.25803,
+  "ifs_min": 286.15781,
+  "ifs_max": 355.63315,
   "ent_min": 261.08604,
   "ent_max": 371.71913
  },
  {
   "canal": 17,
-  "ifs_min": -26.10938,
-  "ifs_max": 48.82812,
+  "ifs_min": -19.56654,
+  "ifs_max": 41.05846,
   "ent_min": -60.44733,
   "ent_max": 87.43904
  },
  {
   "canal": 18,
-  "ifs_min": -50.55884,
-  "ifs_max": 37.25366,
+  "ifs_min": -49.28793,
+  "ifs_max": 36.89957,
   "ent_min": -70.41167,
   "ent_max": 80.31824
  },
  {
   "canal": 19,
   "ifs_min": 0.0,
-  "ifs_max": 0.0069,
+  "ifs_max": 0.00751,
   "ent_min": -9e-05,
   "ent_max": 0.01042
  },
  {
   "canal": 20,
-  "ifs_min": 302.89542,
-  "ifs_max": 359.99823,
+  "ifs_min": 303.69556,
+  "ifs_max": 359.34061,
   "ent_min": 283.26637,
   "ent_max": 372.70237
  },
  {
   "canal": 21,
-  "ifs_min": -33.61658,
-  "ifs_max": 59.63342,
+  "ifs_min": -26.97935,
+  "ifs_max": 64.89565,
   "ent_min": -83.71035,
   "ent_max": 118.86315
  },
  {
   "canal": 22,
-  "ifs_min": -69.23155,
-  "ifs_max": 43.76845,
+  "ifs_min": -62.61615,
+  "ifs_max": 55.00885,
   "ent_min": -96.8094,
   "ent_max": 99.60968
  },
  {
   "canal": 23,
   "ifs_min": 0.0,
-  "ifs_max": 0.00173,
+  "ifs_max": 0.00183,
   "ent_min": -0.00058,
   "ent_max": 0.00306
  },
  {
   "canal": 24,
-  "ifs_min": -17.72939,
-  "ifs_max": 20.89561,
+  "ifs_min": -24.98384,
+  "ifs_max": 21.42241,
   "ent_min": -37.03348,
   "ent_max": 36.2663
  },
  {
   "canal": 25,
-  "ifs_min": -22.9156,
-  "ifs_max": 24.0844,
+  "ifs_min": -24.20694,
+  "ifs_max": 19.79306,
   "ent_min": -34.93788,
   "ent_max": 36.246
  },
