@@ -1,0 +1,50 @@
+name: Frentes FrontFinder (prueba)
+
+# Prueba en rama: corre FrontFinder v2.0.1 sobre ECMWF IFS y deja data/frentes_ff.json en esta misma rama.
+# No publica en GitHub Pages: la publicación la hace solo actualizar.yml, que corre únicamente en main.
+# Al llevarlo a main se puede agregar un horario (p. ej. "40 8,20 * * *", cuando IFS ya publicó la hora 120).
+on:
+  push:
+    branches: [frentes-frontfinder]
+    paths: ["scripts/frentes_ff.py", ".github/workflows/frentes_ff.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: frentes-ff
+  cancel-in-progress: false
+
+jobs:
+  frentes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: |
+          pip install "tensorflow>=2.16,<2.21" "keras>=3" xarray cfgrib eccodes ecmwf-opendata huggingface_hub scipy scikit-image
+          # Solo el código del modelo (capas propias de FrontFinder), sin sus dependencias de entrenamiento
+          pip install --no-deps "fronts @ git+https://github.com/ai2es/fronts@d85bd4385b6b0f2ab5d9cf91b4965ca572975448"
+
+      - name: Corrida de comparación (IFS 13-dic-2026 00 UTC, carta del Servicio 06 UTC)
+        continue-on-error: true
+        run: python scripts/frentes_ff.py --fecha 20261213 --hora 0 --pasos 0,6,12 --salida data/frentes_ff_20261213_00.json
+
+      - name: Última corrida IFS
+        run: python scripts/frentes_ff.py
+
+      - name: Guardar resultado en la rama
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git add data/frentes_ff*.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Frentes FrontFinder $(date -u +%Y-%m-%dT%H:%MZ) (prueba)"
+          git push origin HEAD:frentes-frontfinder

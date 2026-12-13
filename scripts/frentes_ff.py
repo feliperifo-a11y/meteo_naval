@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""Frentes automáticos con FrontFinder (NOAA / AI2ES) sobre ECMWF IFS open data — prueba en la página Desarrollo.
+
+Modelo: FrontFinder v2.0.1 (UNet3+, Keras 3), pesos públicos CC0 en Hugging Face (aaaTman/FrontFinder,
+archivo v2.0.1.keras). Código de referencia: https://github.com/ai2es/fronts (configs/sooner_eval_regions_v2.0.1.yaml).
+
+Entrada (27 canales, el mismo orden con que se entrenó; la normalización min-max va dentro del modelo):
+  para cada nivel 1000, 925, 850, 700, 500, 300 hPa:  θe, u, v, q   (24 canales, nivel por fuera, variable por dentro)
+  u10, v10, geopotencial de superficie                              (3 canales)
+θe se calcula con Bolton (1980) ec. 43, igual que fronts/data/derived.py. El geopotencial de superficie es el de
+ERA5 (ml/frentes_ff/zsfc_era5_sh.npz, extraído del archivo público ARCO ERA5 de Google), igual que en el entrenamiento.
+
+Hemisferio sur: el modelo se entrenó con análisis de NOAA del hemisferio norte. Igual que fronts.espr.ai y que
+fronts/evaluation/global_eval.py, la grilla se refleja respecto del ecuador (filas invertidas y componente
+meridional del viento con signo cambiado), se corre el modelo y la salida se vuelve a reflejar.
+
+Salida: data/frentes_ff.json con líneas de frente por hora de pronóstico, para la capa Leaflet de Desarrollo.
+Uso:
+  python scripts/frentes_ff.py                       # última corrida 00/12 UTC disponible
+  python scripts/frentes_ff.py --fecha 20261213 --hora 0 --pasos 0,6,12
+  python scripts/frentes_ff.py --modelo ruta/v2.0.1.keras   (sin descargar de Hugging Face)
+"""
+import argparse
+import json
+import os
+import sys
+import tempfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import numpy as np
+
+RAIZ = Path(__file__).resolve().parent.parent
+DATA = RAIZ / "data"
+ZSFC = RAIZ / "ml" / "frentes_ff" / "zsfc_era5_sh.npz"
+
+HF_REPO, HF_ARCHIVO = "aaaTman/FrontFinder", "v2.0.1.keras"
+NIVELES = [1000, 925, 850, 700, 500, 300]
+# Dominio de cálculo (más amplio que el área de MeteoIA, para que la red tenga contexto sinóptico)
+LAT_N, LAT_S = 0.0, -80.0
+LON_O, LON_E = 150.0, 340.0          # 150° E → 20° O, en grados 0–360
+PASOS_DEF = list(range(0, 73, 6)) + [84, 96, 108, 120]
+MULTIPLO = 16                        # la UNet3+ de 4 niveles reduce la grilla 8 veces; 16 deja margen
+# Clases de salida (índice en el vector one-hot; fronts/constants.py)
+CLASES = {1: "CF", 2: "WF", 3: "SF", 4: "OF", 5: "DL", 6: "TROF", 7: "TT", 8: "INST"}
+DIBUJAR = ["CF", "WF", "SF", "OF", "TROF"]
+UMBRAL = 0.30                        # probabilidad mínima (sin calibrar) para trazar un frente
+LARGO_MIN = 8                        # puntos de grilla (≈ 200 km) para conservar un tramo
+
+_R_D, _C_PD, _L_V, _EPS = 287.05, 1004.0, 2.501e6, 0.622
+
+
+def theta_e(t, q, p_hpa):
+    """Temperatura potencial equivalente (K), Bolton (1980) ec. 43, como fronts/data/derived.py."""
+    q = np.clip(q, 1e-9, None)
+    r = q / (1.0 - q)
+    e = r / (_EPS + r) * p_hpa
+    log_e = np.log(e / 6.112)
+    td = 243.5 * log_e / (17.67 - log_e) + 273.15
+    tl = 1.0 / (1.0 / (td - 56.0) + np.log(t / td) / 800.0) + 56.0
+    th = t * (1000.0 / p_hpa) ** (_R_D / _C_PD)
+    return th * np.exp((_L_V * r) / (_C_PD * tl))
+
+
+# ------------------------------------------------------------------ descarga IFS
+def ultima_corrida(cliente):
+    """Última corrida 00 o 12 UTC con la hora 120 publicada."""
+    d = cliente.latest(type="fc", step=120, param="t")
+    if d.hour not in (0, 12):
+        d = d.replace(hour=0 if d.hour < 12 else 12)
+    return d
+
+
+def descargar(cliente, fecha, hora, pasos, carpeta):
+    pl = Path(carpeta) / "pl.grib2"
+    sfc = Path(carpeta) / "sfc.grib2"
+    cliente.retrieve(date=fecha, time=hora, type="fc", step=pasos, param=["t", "q", "u", "v"], levelist=NIVELES, target=str(pl))
+    cliente.retrieve(date=fecha, time=hora, type="fc", step=pasos, param=["10u", "10v"], target=str(sfc))
+    return pl, sfc
+
+
+def recortar(da):
+    """Lleva la longitud a 0–360, ordena y recorta al dominio de cálculo (latitud de norte a sur)."""
+    da = da.assign_coords(longitude=(da.longitude % 360)).sortby("longitude")
+    lon = da.longitude.values
+    sel = (lon >= LON_O) & (lon <= LON_E)
+    da = da.isel(longitude=np.flatnonzero(sel))
+    return da.sel(latitude=slice(LAT_N, LAT_S))
+
+
+def leer_campos(pl, sfc):
+    import xarray as xr
+    dp = xr.open_dataset(pl, engine="cfgrib", backend_kwargs={"indexpath": ""})
+    ds = xr.open_dataset(sfc, engine="cfgrib", backend_kwargs={"indexpath": ""})
+    dp = recortar(dp)
+    ds = recortar(ds)
+    if "step" not in dp.dims:         # con un solo paso cfgrib deja «step» como coordenada escalar
+        dp = dp.expand_dims("step")
+    if "step" not in ds.dims:
+        ds = ds.expand_dims("step")
+    return dp, ds
+
+
+def zsfc_dominio(lat, lon):
+    z = np.load(ZSFC)
+    zlat, zlon = z["lat"], z["lon"]
+    i = [int(np.argmin(np.abs(zlat - v))) for v in lat]
+    j = [int(np.argmin(np.abs(zlon - v))) for v in lon]
+    zz = z["z"][np.ix_(i, j)]
+    if np.max(np.abs(zlat[i] - lat)) > 1e-3 or np.max(np.abs(zlon[j] - lon)) > 1e-3:
+        raise RuntimeError("La grilla del geopotencial ERA5 no coincide con la de IFS")
+    return zz.astype(np.float32)
+
+
+def apilar(dp, ds, k, zs):
+    """Arreglo (lat, lon, 27) del paso k en el orden del entrenamiento."""
+    canales = []
+    for lev in NIVELES:
+        t = dp["t"].isel(step=k).sel(isobaricInhPa=lev).values
+        q = dp["q"].isel(step=k).sel(isobaricInhPa=lev).values
+        u = dp["u"].isel(step=k).sel(isobaricInhPa=lev).values
+        v = dp["v"].isel(step=k).sel(isobaricInhPa=lev).values
+        canales += [theta_e(t, q, float(lev)), u, v, q]
+    canales += [ds["u10"].isel(step=k).values, ds["v10"].isel(step=k).values, zs]
+    x = np.stack(canales, axis=-1).astype(np.float32)
+    if not np.isfinite(x).all():
+        raise RuntimeError(f"Valores no finitos en la entrada del paso {k}")
+    return x
+
+
+# Canales con componente meridional del viento (se les cambia el signo al reflejar)
+IDX_V = [NIVELES.index(l) * 4 + 2 for l in NIVELES] + [25]
+
+
+def reflejar(x):
+    y = x[::-1].copy()
+    y[..., IDX_V] *= -1.0
+    return y
+
+
+# ------------------------------------------------------------------ modelo
+def cargar_modelo(ruta):
+    import keras
+    import fronts.layers  # noqa: F401  (registra las capas propias)
+    from fronts.model import SharedTargetModel
+    if not ruta:
+        from huggingface_hub import hf_hub_download
+        ruta = hf_hub_download(HF_REPO, HF_ARCHIVO)
+    return keras.models.load_model(ruta, compile=False, custom_objects={"SharedTargetModel": SharedTargetModel}), ruta
+
+
+def rangos_entrenamiento(modelo):
+    """Mínimo y máximo por canal de la capa Rescaling del modelo (para verificar el orden de los canales)."""
+    for capa in modelo.layers:
+        if capa.name == "input_normalization":
+            esc = np.asarray(capa.scale, dtype=np.float64)
+            off = np.asarray(capa.offset, dtype=np.float64)
+            mn = -off / esc
+            return mn, mn + 1.0 / esc
+    return None, None
+
+
+def inferir(modelo, x):
+    """x (lat, lon, C) en orientación hemisferio norte → probabilidades (lat, lon, 9)."""
+    h, w = x.shape[:2]
+    ph, pw = -h % MULTIPLO, -w % MULTIPLO
+    xp = np.pad(x, ((ph // 2, ph - ph // 2), (pw // 2, pw - pw // 2), (0, 0)), mode="reflect")
+    y = modelo(xp[None], training=False)
+    if isinstance(y, (list, tuple)):
+        y = y[0]
+    y = np.asarray(y)[0]
+    return y[ph // 2: ph // 2 + h, pw // 2: pw // 2 + w]
+
+
+# ------------------------------------------------------------------ líneas
+VEC = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
+
+
+def trazar(esq):
+    """Convierte un esqueleto binario en tramos (listas de (fila, col)), cortando en las uniones."""
+    h, w = esq.shape
+    pts = set(zip(*np.nonzero(esq)))
+
+    def vec(p):
+        return [(p[0] + a, p[1] + b) for a, b in VEC if (p[0] + a, p[1] + b) in pts]
+
+    grado = {p: len(vec(p)) for p in pts}
+    usados = set()
+    tramos = []
+
+    def caminar(a, b):
+        tramo = [a, b]
+        usados.add(frozenset((a, b)))
+        prev, cur = a, b
+        while grado[cur] == 2:
+            sig = [n for n in vec(cur) if n != prev and frozenset((cur, n)) not in usados]
+            if not sig:
+                break
+            prev, cur = cur, sig[0]
+            usados.add(frozenset((prev, cur)))
+            tramo.append(cur)
+        return tramo
+
+    nodos = [p for p in pts if grado[p] != 2]
+    for n in nodos:
+        for m in vec(n):
+            if frozenset((n, m)) not in usados:
+                tramos.append(caminar(n, m))
+    for p in pts:                      # anillos cerrados sin nodos
+        for m in vec(p):
+            if frozenset((p, m)) not in usados:
+                tramos.append(caminar(p, m))
+    return tramos
+
+
+def rdp(pts, tol):
+    pts = np.asarray(pts, dtype=float)
+    if len(pts) < 3:
+        return pts
+    a, b = pts[0], pts[-1]
+    ab = b - a
+    n = np.hypot(*ab)
+    d = np.abs(ab[0] * (pts[:, 1] - a[1]) - ab[1] * (pts[:, 0] - a[0])) / n if n > 0 else np.hypot(*(pts - a).T)
+    i = int(np.argmax(d))
+    if d[i] > tol:
+        return np.vstack([rdp(pts[: i + 1], tol)[:-1], rdp(pts[i:], tol)])
+    return np.vstack([a, b])
+
+
+def chaikin(pts, it=2):
+    pts = np.asarray(pts, dtype=float)
+    for _ in range(it):
+        if len(pts) < 3:
+            break
+        q = 0.75 * pts[:-1] + 0.25 * pts[1:]
+        r = 0.25 * pts[:-1] + 0.75 * pts[1:]
+        pts = np.vstack([pts[0], np.column_stack([q, r]).reshape(-1, 2), pts[-1]])
+    return pts
+
+
+def lineas(prob, lat, lon, umbral=UMBRAL):
+    from scipy import ndimage
+    from skimage.morphology import skeletonize
+    frentes = prob[..., 1:]
+    clase = np.argmax(frentes, axis=-1) + 1
+    pmax = frentes.max(axis=-1)
+    res = []
+    for k, nombre in CLASES.items():
+        if nombre not in DIBUJAR:
+            continue
+        m = (clase == k) & (pmax >= umbral)
+        if m.sum() < LARGO_MIN:
+            continue
+        m = ndimage.binary_closing(m, iterations=1)
+        et, n = ndimage.label(m, structure=np.ones((3, 3)))
+        if n:
+            tam = ndimage.sum(m, et, index=np.arange(1, n + 1))
+            m = np.isin(et, 1 + np.flatnonzero(tam >= LARGO_MIN))
+        esq = skeletonize(m)
+        for tramo in trazar(esq):
+            if len(tramo) < LARGO_MIN:
+                continue
+            f = np.array([p[0] for p in tramo]); c = np.array([p[1] for p in tramo])
+            p_tramo = float(np.round(np.mean(prob[f, c, k]), 2))
+            ll = np.column_stack([lat[f], lon[c]])
+            ll = chaikin(rdp(ll, 0.25), 2)
+            res.append({"t": nombre, "p": p_tramo, "c": [[round(float(a), 2), round(float(b) - 360.0, 2)] for a, b in ll]})
+    return res
+
+
+# ------------------------------------------------------------------ principal
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--fecha", help="AAAAMMDD de la corrida IFS (por defecto, la última)")
+    ap.add_argument("--hora", type=int, choices=[0, 12])
+    ap.add_argument("--pasos", help="horas de pronóstico separadas por coma")
+    ap.add_argument("--fuente", default=os.environ.get("FF_FUENTE", "ecmwf"), help="ecmwf, aws, azure o google")
+    ap.add_argument("--modelo", help="ruta local del .keras (si no, se descarga de Hugging Face)")
+    ap.add_argument("--salida", default=str(DATA / "frentes_ff.json"))
+    ap.add_argument("--npz", help="guarda también las probabilidades (para verificación)")
+    a = ap.parse_args()
+
+    from ecmwf.opendata import Client
+    cliente = Client(source=a.fuente, model="ifs", resol="0p25")
+    if a.fecha:
+        corrida = datetime.strptime(a.fecha, "%Y%m%d").replace(hour=a.hora or 0, tzinfo=timezone.utc)
+    else:
+        corrida = ultima_corrida(cliente).replace(tzinfo=timezone.utc)
+    pasos = [int(s) for s in a.pasos.split(",")] if a.pasos else PASOS_DEF
+    print(f"IFS {corrida:%Y-%m-%d %H} UTC, pasos {pasos}")
+
+    previo = {}
+    try:
+        previo = json.loads(Path(a.salida).read_text())
+    except Exception:
+        pass
+    if previo.get("corrida") == corrida.strftime("%Y-%m-%dT%HZ") and previo.get("pasos_pedidos") == pasos:
+        print("Corrida ya procesada; sin cambios")
+        return 0
+
+    modelo, ruta = cargar_modelo(a.modelo)
+    print("Modelo:", ruta, "entrada", modelo.input_shape)
+    mn, mx = rangos_entrenamiento(modelo)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        pl, sfc = descargar(cliente, corrida.strftime("%Y%m%d"), corrida.hour, pasos, tmp)
+        dp, ds = leer_campos(pl, sfc)
+        lat = dp.latitude.values.astype(float)
+        lon = dp.longitude.values.astype(float)
+        zs = zsfc_dominio(lat, lon)
+        salida_pasos, probs, diag = [], [], []
+        for k, fh in enumerate(pasos):
+            x = apilar(dp, ds, k, zs)
+            if k == 0 and mn is not None:
+                for ci in range(x.shape[-1]):
+                    diag.append({"canal": ci, "ifs_min": round(float(x[..., ci].min()), 5), "ifs_max": round(float(x[..., ci].max()), 5),
+                                 "ent_min": round(float(mn[ci]), 5), "ent_max": round(float(mx[ci]), 5)})
+            p = inferir(modelo, reflejar(x))[::-1]      # se corre reflejado y se devuelve al hemisferio sur
+            probs.append(p.astype(np.float16))
+            ln = lineas(p, lat, lon)
+            valida = corrida + timedelta(hours=fh)
+            salida_pasos.append({"fhr": fh, "valida": valida.strftime("%Y-%m-%dT%HZ"), "lineas": ln})
+            print(f"  +{fh:3d} h  {len(ln)} tramos  pmax={float(p[..., 1:].max()):.2f}")
+
+    doc = {
+        "modelo": "FrontFinder v2.0.1 (NOAA/AI2ES, UNet3+, CC0)",
+        "fuente_datos": "ECMWF IFS open data 0,25° (CC-BY-4.0)",
+        "corrida": corrida.strftime("%Y-%m-%dT%HZ"),
+        "pasos_pedidos": pasos,
+        "generado": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
+        "umbral": UMBRAL,
+        "dominio": [LAT_S, LAT_N, LON_O - 360, LON_E - 360],
+        "nota": "Prueba sin validar en el hemisferio sur: el modelo se entrenó con análisis de NOAA del hemisferio norte y se aplica reflejando la grilla.",
+        "pasos": salida_pasos,
+    }
+    Path(a.salida).write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))
+    print("Escrito", a.salida)
+    if diag:
+        Path(a.salida).with_name("frentes_ff_diag.json").write_text(json.dumps(diag, indent=1))
+    if a.npz:
+        np.savez_compressed(a.npz, p=np.stack(probs), lat=lat, lon=lon, pasos=np.array(pasos), corrida=corrida.strftime("%Y%m%d%H"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
