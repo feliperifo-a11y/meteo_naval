@@ -9,6 +9,9 @@
    Resultado: data/carta_frentes.png (transparente) y sus límites geográficos.
 4. Calcula las isobaras (cada 4 hPa) con la presión a nivel del mar del GFS 0,5° para la misma
    corrida y hora de validez de la carta, y las guarda como líneas: data/carta_isobaras.json.
+   Igual que la carta base del Servicio Meteorológico: presión reducida con el método del modelo Eta (MSLET)
+   y un filtro gaussiano de σ = 1,5 puntos de grilla (≈ 150 km), que deja isobaras lisas y menos centros falsos.
+   Si el archivo no trae MSLET se usa PRMSL, también suavizada.
 5. data/carta.json reúne la fecha de validez, la corrida, los límites de la imagen y el origen.
 
 La proyección de la carta se ajustó con su grilla de meridianos y paralelos (error < 1 píxel):
@@ -52,7 +55,8 @@ CONTROL = [(-90, -20), (-90, -30), (-90, -40), (-100, -30), (-80, -30), (-110, -
 OESTE, ESTE, SUR, NORTE = -165.0, -40.0, -80.0, 2.0
 ANCHO_SALIDA = 3000
 NIVELES = list(range(940, 1061, 4))
-VERSION = 5          # al cambiar el procesamiento se sube este número y la carta vigente se vuelve a procesar
+SIGMA = 1.5          # suavizado gaussiano de la presión, en puntos de grilla de 0,5° (igual que la carta base)
+VERSION = 6          # 6: isobaras con MSLET suavizada (σ = 1,5), igual que la carta base · al cambiar el procesamiento se sube este número y la carta vigente se vuelve a procesar
 
 
 def fwd(lon, lat):
@@ -172,28 +176,30 @@ def reproyectar(m):
 
 # ------------------------------------------------------------------ Isobaras GFS
 def descargar_prmsl(corrida, fhr):
-    """Campo PRMSL del GFS 0,5° (archivo GRIB2 parcial). Primero AWS, luego NOMADS."""
+    """Presión a nivel del mar del GFS 0,5° (archivo GRIB2 parcial): MSLET y, si no está, PRMSL.
+    Primero AWS, luego NOMADS. Devuelve (grib, origen)."""
     d, h = corrida.strftime("%Y%m%d"), corrida.strftime("%H")
     base = f"https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{d}/{h}/atmos/gfs.t{h}z.pgrb2.0p50.f{fhr:03d}"
     try:
         idx = requests.get(base + ".idx", headers=CAB, timeout=40)
         idx.raise_for_status()
         lineas = idx.text.strip().splitlines()
-        for i, l in enumerate(lineas):
-            if ":PRMSL:mean sea level:" in l:
-                ini = int(l.split(":")[1])
-                fin = int(lineas[i + 1].split(":")[1]) - 1 if i + 1 < len(lineas) else ""
-                r = requests.get(base, headers={**CAB, "Range": f"bytes={ini}-{fin}"}, timeout=60)
-                r.raise_for_status()
-                return r.content, "AWS"
+        for var in ("MSLET", "PRMSL"):
+            for i, l in enumerate(lineas):
+                if f":{var}:mean sea level:" in l:
+                    ini = int(l.split(":")[1])
+                    fin = int(lineas[i + 1].split(":")[1]) - 1 if i + 1 < len(lineas) else ""
+                    r = requests.get(base, headers={**CAB, "Range": f"bytes={ini}-{fin}"}, timeout=60)
+                    r.raise_for_status()
+                    return r.content, f"AWS {var}"
     except Exception as e:
         print("  AWS:", e)
     url = ("https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p50.pl?"
-           f"dir=%2Fgfs.{d}%2F{h}%2Fatmos&file=gfs.t{h}z.pgrb2full.0p50.f{fhr:03d}&var_PRMSL=on&lev_mean_sea_level=on"
+           f"dir=%2Fgfs.{d}%2F{h}%2Fatmos&file=gfs.t{h}z.pgrb2full.0p50.f{fhr:03d}&var_MSLET=on&lev_mean_sea_level=on"
            "&subregion=&toplat=10&leftlon=195&rightlon=330&bottomlat=-80")
     r = requests.get(url, headers=CAB, timeout=60)
     r.raise_for_status()
-    return r.content, "NOMADS"
+    return r.content, "NOMADS MSLET"
 
 
 def isobaras(grib):
@@ -201,9 +207,10 @@ def isobaras(grib):
     from matplotlib import pyplot as plt
     with tempfile.NamedTemporaryFile(suffix=".grb2") as f:
         f.write(grib); f.flush()
-        g = pygrib.open(f.name).select(name="Pressure reduced to MSL")[0]
+        g = pygrib.open(f.name)[1]                     # un solo campo: MSLET (o PRMSL de respaldo)
         v, lats, lons = g.data(lat1=-80, lat2=10, lon1=195, lon2=330)
-    v = v / 100.0
+    from scipy.ndimage import gaussian_filter
+    v = gaussian_filter(np.asarray(v, dtype=float) / 100.0, sigma=SIGMA, mode="nearest")
     lons = np.where(lons > 180, lons - 360, lons)
     if lats[0, 0] > lats[-1, 0]:
         v, lats, lons = v[::-1], lats[::-1], lons[::-1]
@@ -292,9 +299,11 @@ def main():
                 grib, origen = descargar_prmsl(c, fhr)
                 lineas, centros = isobaras(grib)
                 (DATA / "carta_isobaras.json").write_text(json.dumps({"valida": meta["valida"], "corrida": c.strftime("%Y-%m-%dT%HZ"),
-                                                                       "fhr": fhr, "origen": origen, "lineas": lineas, "centros": centros},
+                                                                       "fhr": fhr, "origen": origen, "suavizado_sigma": SIGMA,
+                                                                       "lineas": lineas, "centros": centros},
                                                                       separators=(",", ":")))
-                meta["isobaras"] = {"corrida": c.strftime("%Y-%m-%dT%HZ"), "fhr": fhr, "origen": origen, "lineas": len(lineas)}
+                meta["isobaras"] = {"corrida": c.strftime("%Y-%m-%dT%HZ"), "fhr": fhr, "origen": origen, "suavizado_sigma": SIGMA,
+                                   "lineas": len(lineas)}
                 print(f"Isobaras: GFS {c:%Y-%m-%d %HZ} +{fhr} h ({origen}), {len(lineas)} líneas")
                 break
             except Exception as e:
