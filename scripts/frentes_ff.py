@@ -17,9 +17,12 @@ meridional del viento con signo cambiado), se corre el modelo y la salida se vue
 Salida: data/frentes_ff.json con líneas de frente por hora de pronóstico, para la capa Leaflet de Desarrollo.
 
 Simbología: la red entrega el tipo de frente, pero no hacia dónde avanza. El lado de los triángulos y semicírculos
-se estima con los campos de 850 hPa a ambos lados de cada tramo (unos 150 km):
-  frente frío     → triángulos hacia el aire con mayor θe (el aire frío avanza sobre el cálido)
-  frente cálido   → semicírculos hacia el aire con menor θe
+se estima a ambos lados de cada tramo (unos 150 km). El lado cálido es el de mayor temperatura media de la capa
+1000–500 hPa (equivale al espesor de la capa). No se usa θe de 850 hPa: sobre el Pacífico subtropical 850 hPa queda
+sobre la inversión, el aire subsidente del anticiclón es muy seco y su θe resulta menor que la del aire más frío del
+sur, lo que invertía los símbolos.
+  frente frío     → triángulos hacia el lado cálido (el aire frío avanza sobre el cálido)
+  frente cálido   → semicírculos hacia el lado frío
   frente ocluido  → símbolos hacia donde sopla el viento normal a la línea (si es casi nulo, hacia el lado cálido)
   estacionario    → triángulos hacia el lado cálido y semicírculos hacia el frío
 Cada línea se guarda ordenada de modo que los símbolos van a su IZQUIERDA (con el norte arriba), y lleva "s": 1.
@@ -57,14 +60,21 @@ MULTIPLO = 16                        # la UNet3+ de 4 niveles reduce la grilla 8
 # Clases de salida (índice en el vector one-hot; fronts/constants.py)
 CLASES = {1: "CF", 2: "WF", 3: "SF", 4: "OF", 5: "DL", 6: "TROF", 7: "TT", 8: "INST"}
 DIBUJAR = ["CF", "WF", "SF", "OF", "TROF"]
-VERSION = 4                          # 2: líneas orientadas para triángulos y semicírculos · 3: centros A/B del IFS
+VERSION = 5                          # 2: líneas orientadas para triángulos y semicírculos · 3: centros A/B del IFS · 5: lado cálido por temperatura media 1000–500 hPa y relieve recortado
 VENTANA_CENTROS = 41                 # puntos de grilla (10° a 0,25°), igual criterio que las isobaras GFS de carta.py
 COTA_MAX_CENTROS = 1000.0            # m: sobre esa altura no se marcan centros
 RELIEVE_CENTROS = 4.0                # hPa: la alta debe superar en esto al mínimo de su entorno (la baja, quedar bajo el máximo)
 VENTANA_RELIEVE = 81                 # puntos (20°): entorno amplio, porque los anticiclones subtropicales son muy anchos
-DIST_LADO = 1.5                      # grados de latitud (≈ 165 km) a cada lado de la línea para comparar θe y viento
+DIST_LADO = 1.5                      # grados de latitud (≈ 165 km) a cada lado de la línea para comparar temperatura y viento
 UMBRAL = 0.30                        # probabilidad mínima (sin calibrar) para trazar un frente
 LARGO_MIN = 8                        # puntos de grilla (≈ 200 km) para conservar un tramo
+# Relieve. El entrenamiento (análisis NOAA sobre Norteamérica) solo vio geopotencial de superficie entre unos
+# -905 y 34 175 m²/s² (hasta ≈ 3 500 m). Los Andes y la meseta antártica superan ese rango y la red extrapola:
+# por eso el canal se recorta al rango del entrenamiento y no se trazan frentes sobre terreno alto.
+ZS_CANAL = 26
+ZS_ENT = (-905.19923, 34175.50013)   # respaldo, si el modelo no expone su capa de normalización
+ZS_MAX_TRAZO = 1500.0 * 9.80665      # no se trazan frentes donde el terreno supera 1 500 m
+NIVELES_CAPA = [1000, 925, 850, 700, 500]   # capa para la temperatura media (lado cálido de cada frente)
 
 _R_D, _C_PD, _L_V, _EPS = 287.05, 1004.0, 2.501e6, 0.622
 
@@ -265,9 +275,17 @@ def _muestrear(campo, lat, lon, la, lo):
     return map_coordinates(campo, [fi, fj], order=1, mode="nearest")
 
 
+def temperatura_capa(dp, k):
+    """Temperatura media (K) de la capa 1000–500 hPa, ponderada por ln p: proporcional al espesor de la capa."""
+    lp = np.log(np.array(NIVELES_CAPA, dtype=float))
+    t = [dp["t"].isel(step=k).sel(isobaricInhPa=lev).values.astype(float) for lev in NIVELES_CAPA]
+    acum = sum(0.5 * (t[i] + t[i + 1]) * (lp[i] - lp[i + 1]) for i in range(len(t) - 1))
+    return (acum / (lp[0] - lp[-1])).astype(np.float32)
+
+
 def lado_simbolos(ll, tipo, campos, lat, lon):
     """+1 si los símbolos van a la izquierda de la línea ll (lat, lon 0–360, con el norte arriba), −1 si a la derecha."""
-    te, u, v = campos
+    tc, u, v = campos                                              # temperatura media de la capa, u y v de 850 hPa
     a, b = ll[:-1], ll[1:]
     lam = 0.5 * (a[:, 0] + b[:, 0])
     lom = 0.5 * (a[:, 1] + b[:, 1])
@@ -279,8 +297,8 @@ def lado_simbolos(ll, tipo, campos, lat, lon):
         return 1
     nx, ny = -dy[ok] / largo[ok], dx[ok] / largo[ok]               # normal unitaria hacia la izquierda
     lam, lom, cl, w = lam[ok], lom[ok], cl[ok], largo[ok]
-    izq = _muestrear(te, lat, lon, lam + ny * DIST_LADO, lom + nx * DIST_LADO / cl)
-    der = _muestrear(te, lat, lon, lam - ny * DIST_LADO, lom - nx * DIST_LADO / cl)
+    izq = _muestrear(tc, lat, lon, lam + ny * DIST_LADO, lom + nx * DIST_LADO / cl)
+    der = _muestrear(tc, lat, lon, lam - ny * DIST_LADO, lom - nx * DIST_LADO / cl)
     calido_izq = 1 if np.sum((izq - der) * w) >= 0 else -1        # +1: el aire cálido está a la izquierda
     if tipo in ("CF", "SF"):
         return calido_izq
@@ -307,7 +325,7 @@ def centros_presion(msl_hpa, lat, lon, zs):
     return res
 
 
-def lineas(prob, lat, lon, umbral=UMBRAL, campos=None):
+def lineas(prob, lat, lon, umbral=UMBRAL, campos=None, zs=None):
     from scipy import ndimage
     from skimage.morphology import skeletonize
     frentes = prob[..., 1:]
@@ -318,6 +336,8 @@ def lineas(prob, lat, lon, umbral=UMBRAL, campos=None):
         if nombre not in DIBUJAR:
             continue
         m = (clase == k) & (pmax >= umbral)
+        if zs is not None:
+            m &= zs < ZS_MAX_TRAZO          # sin frentes sobre cordillera ni meseta antártica
         if m.sum() < LARGO_MIN:
             continue
         m = ndimage.binary_closing(m, iterations=1)
@@ -377,6 +397,7 @@ def main():
     modelo, ruta = cargar_modelo(a.modelo)
     print("Modelo:", ruta, "entrada", modelo.input_shape)
     mn, mx = rangos_entrenamiento(modelo)
+    zs_lim = (float(mn[ZS_CANAL]), float(mx[ZS_CANAL])) if mn is not None else ZS_ENT
 
     with tempfile.TemporaryDirectory() as tmp:
         pl, sfc = descargar(cliente, corrida.strftime("%Y%m%d"), corrida.hour, pasos, tmp)
@@ -391,10 +412,11 @@ def main():
                 for ci in range(x.shape[-1]):
                     diag.append({"canal": ci, "ifs_min": round(float(x[..., ci].min()), 5), "ifs_max": round(float(x[..., ci].max()), 5),
                                  "ent_min": round(float(mn[ci]), 5), "ent_max": round(float(mx[ci]), 5)})
+            x[..., ZS_CANAL] = np.clip(x[..., ZS_CANAL], *zs_lim)   # después del diagnóstico, que muestra el valor original
             p = inferir(modelo, reflejar(x))[::-1]      # se corre reflejado y se devuelve al hemisferio sur
             probs.append(p.astype(np.float16))
-            i850 = NIVELES.index(850) * 4                   # θe, u, v de 850 hPa (sin reflejar)
-            ln = lineas(p, lat, lon, campos=(x[..., i850], x[..., i850 + 1], x[..., i850 + 2]))
+            i850 = NIVELES.index(850) * 4                   # u, v de 850 hPa (sin reflejar)
+            ln = lineas(p, lat, lon, campos=(temperatura_capa(dp, k), x[..., i850 + 1], x[..., i850 + 2]), zs=zs)
             valida = corrida + timedelta(hours=fh)
             try:
                 cen = centros_presion(ds["msl"].isel(step=k).values / 100.0, lat, lon, zs)
@@ -405,7 +427,8 @@ def main():
 
     doc = {
         "version": VERSION,
-        "simbolos": "Lado de los símbolos estimado con θe y viento de 850 hPa; van a la izquierda de cada línea con \"s\": 1.",
+        "simbolos": "Lado cálido por temperatura media 1000–500 hPa (ocluido: viento de 850 hPa); los símbolos van a la izquierda de cada línea con \"s\": 1.",
+        "relieve": {"recorte_m2s2": [round(zs_lim[0], 1), round(zs_lim[1], 1)], "sin_trazo_sobre_m": 1500},
         "centros": "Altas (A) y bajas (B) calculadas con la presión a nivel del mar del mismo IFS, valor en hPa.",
         "modelo": "FrontFinder v2.0.1 (NOAA/AI2ES, UNet3+, CC0)",
         "fuente_datos": "ECMWF IFS open data 0,25° (CC-BY-4.0)",

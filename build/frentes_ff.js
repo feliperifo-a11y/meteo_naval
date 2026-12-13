@@ -2,7 +2,7 @@
 // Lee data/frentes_ff.json (scripts/frentes_ff.py): frentes que detecta la red FrontFinder v2.0.1 (NOAA/AI2ES)
 // sobre ECMWF IFS 0,25°. Se dibujan con la simbología de las cartas: triángulos (frío), semicírculos (cálido),
 // ambos alternados (ocluido) y a lados opuestos (estacionario). El modelo no entrega el sentido de desplazamiento:
-// frentes_ff.py lo estima con θe y viento de 850 hPa y deja cada línea orientada con los símbolos a su izquierda
+// frentes_ff.py lo estima con la temperatura media 1000–500 hPa (ocluido: viento de 850 hPa) y deja cada línea orientada con los símbolos a su izquierda
 // (campo "s": 1). Las líneas sin "s" (archivos antiguos) se dibujan sin símbolos. Prueba sin validar en el hemisferio sur.
 // ---- Dibujo compartido (capa de Desarrollo y carta polar) ----
 const FF_AZUL = '#1f5fd6', FF_ROJO = '#d62828', FF_MORADO = '#8e24aa', FF_NARANJA = '#e08a00';
@@ -150,7 +150,7 @@ function crearCapaFrentesFF(L, map, escapar, contenedor) {
       `<p>El modelo se entrenó con análisis de superficie de NOAA del hemisferio norte. Para el hemisferio sur se refleja la grilla respecto del ecuador, igual que el sitio de sus autores; el resultado no ha sido comparado sistemáticamente con los análisis del Servicio Meteorológico.</p>` +
       `<p>Se traza una línea donde la probabilidad del tipo de frente más probable supera ${pct(datos.umbral)} % (valor sin calibrar). Colores y símbolos siguen la convención de las cartas.</p>` +
       `<p>Las altas (A) y bajas (B) se calculan con la presión a nivel del mar del mismo IFS y la misma hora: no se copian de ninguna carta.</p>` +
-      `<p>El modelo no indica hacia dónde avanza el frente. El lado de los símbolos se estima con los campos de 850 hPa a unos 150 km de cada lado de la línea: el frente frío apunta hacia el aire más cálido (mayor θe), el cálido hacia el más frío, el ocluido hacia donde sopla el viento normal a la línea y el estacionario lleva triángulos hacia el lado cálido y semicírculos hacia el frío.</p>` +
+      `<p>El modelo no indica hacia dónde avanza el frente. El lado de los símbolos se estima a unos 150 km de cada lado de la línea con la temperatura media de la capa 1000–500 hPa (su espesor): el frente frío apunta hacia el aire más cálido, el cálido hacia el más frío, el ocluido hacia donde sopla el viento de 850 hPa normal a la línea y el estacionario lleva triángulos hacia el lado cálido y semicírculos hacia el frío. No se trazan frentes sobre terreno de más de 1 500 m.</p>` +
       `<p>Procesado: ${escapar(datos.generado)}.</p>`;
   }
 
