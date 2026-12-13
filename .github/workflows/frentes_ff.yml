@@ -1,0 +1,53 @@
+name: Frentes FrontFinder
+
+# Corre FrontFinder v2.0.1 sobre ECMWF IFS y deja data/frentes_ff.json en main.
+# No publica por sí mismo: actualizar.yml copia el archivo al sitio en su siguiente ciclo.
+# Horario: 08:40 y 20:40 UTC, cuando IFS 00/12 UTC ya publicó la hora 120.
+on:
+  schedule:
+    - cron: "40 8,20 * * *"
+  push:
+    branches: [main]
+    paths: ["scripts/frentes_ff.py", ".github/workflows/frentes_ff.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: frentes-ff
+  cancel-in-progress: false
+
+jobs:
+  frentes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: |
+          pip install "tensorflow>=2.16,<2.21" "keras>=3" xarray cfgrib eccodes ecmwf-opendata huggingface_hub scipy scikit-image
+          # Solo el código del modelo (capas propias de FrontFinder), sin sus dependencias de entrenamiento
+          pip install --no-deps "fronts @ git+https://github.com/ai2es/fronts@d85bd4385b6b0f2ab5d9cf91b4965ca572975448"
+
+      - name: Última corrida IFS
+        run: python scripts/frentes_ff.py
+
+      - name: Guardar resultado en main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git add data/frentes_ff.json data/frentes_ff_diag.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Frentes FrontFinder $(date -u +%Y-%m-%dT%H:%MZ)"
+          # El equipo local envía a main cada pocos minutos: reintenta sobre lo último.
+          for i in 1 2 3 4 5; do
+            git pull --rebase -q origin main && git push -q origin HEAD:main && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
