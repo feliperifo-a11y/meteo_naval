@@ -345,9 +345,15 @@ const ARCHIVO = { servicio: 'data/wrf_ia.json', mia: 'data/wrf_propio.json', ant
 // Campos del modelo propio por pestaña: el de Chile y el antártico (12 km + 4 km) viven en carpetas separadas.
 const CARPETA = { mia: { viento: 'data/viento_mia/', nubes: 'data/nubes_mia/' },
   antartica: { viento: 'data/nubes_mia/antartica/viento/', nubes: 'data/nubes_mia/antartica/nubes/' } };
+// Pestaña del pronóstico de bahías de los meteogramas del Servicio, desconectada
+// el 13-12-2026: la página trabaja con el modelo propio. No se borró nada, ni el
+// archivo wrf_ia.json ni el código que lo dibuja, así que para volver a ofrecerla
+// basta poner esta constante en true. Sigue siendo el respaldo si el modelo
+// propio no publica: una página de bahías en blanco no sirve a nadie.
+const SERVICIO_ACTIVO = false;
 const PROPIO = () => FUENTE !== 'servicio';
 const ETIQ = { servicio: 'WRF', mia: 'WRF MIA', antartica: 'WRF MIA Antártica' };
-let FUENTE = 'servicio';
+let FUENTE = SERVICIO_ACTIVO ? 'servicio' : 'mia';
 let FAV = new Set(); try { FAV = new Set(JSON.parse(localStorage.getItem('ia_fav') || '[]')); ZONA = localStorage.getItem('ia_zona') || ''; } catch (e) {}
 const guardarFav = () => { try { localStorage.setItem('ia_fav', JSON.stringify([...FAV])); } catch (e) {} };
 const olaDe = (b, fecha) => { const o = OLA && OLA.bahias && OLA.bahias[b.codigo]; return o && !o.sin_cobertura ? (o.dias || []).find(x => x.fecha === fecha) || null : null; };
@@ -875,10 +881,19 @@ map.fitBounds(VISTA_INI);
 let REENCUADRAR = false;
 const hayCorrida = f => leerJSON(ARCHIVO[f]).then(j => !!(j && (j.bahias || []).length)).catch(() => false);
 Promise.all([hayCorrida('mia'), hayCorrida('antartica')]).then(([mia, ant]) => {
-  if (!mia && !ant) return;
-  const g = document.getElementById('tabsFuente'); g.hidden = false;
+  // Sin corrida propia la página quedaría vacía, así que ahí vuelve el Servicio
+  // aunque esté desconectado, y su pestaña se muestra para que se note de dónde
+  // salen los números.
+  const respaldo = !mia && !ant;
+  const g = document.getElementById('tabsFuente');
+  g.querySelector('[data-f="servicio"]').hidden = !(SERVICIO_ACTIVO || respaldo);
   g.querySelector('[data-f="mia"]').hidden = !mia;
   g.querySelector('[data-f="antartica"]').hidden = !ant;
+  if (respaldo) { FUENTE = 'servicio'; cargar(); cargarViento(); }
+  // La marca activa la decide el estado, no la clase que trae el HTML.
+  g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.f === FUENTE));
+  // Un selector de una sola opción es ruido.
+  g.hidden = [...g.querySelectorAll('button')].filter(b => !b.hidden).length < 2;
   g.querySelectorAll('button').forEach(bt => bt.onclick = () => {
     if (bt.dataset.f === FUENTE) return;
     const antes = FUENTE; FUENTE = bt.dataset.f;
