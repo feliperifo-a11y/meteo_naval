@@ -46,6 +46,12 @@ CLASES = {1: "CF", 2: "WF", 3: "SF", 4: "OF", 5: "DL", 6: "TROF", 7: "TT", 8: "I
 DIBUJAR = ["CF", "WF", "SF", "OF", "TROF"]
 UMBRAL = 0.30                        # probabilidad mínima (sin calibrar) para trazar un frente
 LARGO_MIN = 8                        # puntos de grilla (≈ 200 km) para conservar un tramo
+# Relieve. El entrenamiento (análisis NOAA sobre Norteamérica) solo vio geopotencial de superficie entre unos
+# -905 y 34 175 m²/s² (hasta ≈ 3 500 m). Los Andes y la meseta antártica superan ese rango y la red extrapola:
+# por eso el canal se recorta al rango del entrenamiento y no se trazan frentes sobre terreno alto.
+ZS_CANAL = 26
+ZS_ENT = (-905.19923, 34175.50013)   # respaldo, si el modelo no expone su capa de normalización
+ZS_MAX_TRAZO = 1500.0 * 9.80665      # no se trazan frentes donde el terreno supera 1 500 m
 
 _R_D, _C_PD, _L_V, _EPS = 287.05, 1004.0, 2.501e6, 0.622
 
@@ -238,7 +244,7 @@ def chaikin(pts, it=2):
     return pts
 
 
-def lineas(prob, lat, lon, umbral=UMBRAL):
+def lineas(prob, lat, lon, umbral=UMBRAL, zs=None):
     from scipy import ndimage
     from skimage.morphology import skeletonize
     frentes = prob[..., 1:]
@@ -249,6 +255,8 @@ def lineas(prob, lat, lon, umbral=UMBRAL):
         if nombre not in DIBUJAR:
             continue
         m = (clase == k) & (pmax >= umbral)
+        if zs is not None:
+            m &= zs < ZS_MAX_TRAZO          # sin frentes sobre cordillera ni meseta antártica
         if m.sum() < LARGO_MIN:
             continue
         m = ndimage.binary_closing(m, iterations=1)
@@ -301,6 +309,7 @@ def main():
     modelo, ruta = cargar_modelo(a.modelo)
     print("Modelo:", ruta, "entrada", modelo.input_shape)
     mn, mx = rangos_entrenamiento(modelo)
+    zs_lim = (float(mn[ZS_CANAL]), float(mx[ZS_CANAL])) if mn is not None else ZS_ENT
 
     with tempfile.TemporaryDirectory() as tmp:
         pl, sfc = descargar(cliente, corrida.strftime("%Y%m%d"), corrida.hour, pasos, tmp)
@@ -315,9 +324,10 @@ def main():
                 for ci in range(x.shape[-1]):
                     diag.append({"canal": ci, "ifs_min": round(float(x[..., ci].min()), 5), "ifs_max": round(float(x[..., ci].max()), 5),
                                  "ent_min": round(float(mn[ci]), 5), "ent_max": round(float(mx[ci]), 5)})
+            x[..., ZS_CANAL] = np.clip(x[..., ZS_CANAL], *zs_lim)   # después del diagnóstico, que muestra el valor original
             p = inferir(modelo, reflejar(x))[::-1]      # se corre reflejado y se devuelve al hemisferio sur
             probs.append(p.astype(np.float16))
-            ln = lineas(p, lat, lon)
+            ln = lineas(p, lat, lon, zs=zs)
             valida = corrida + timedelta(hours=fh)
             salida_pasos.append({"fhr": fh, "valida": valida.strftime("%Y-%m-%dT%HZ"), "lineas": ln})
             print(f"  +{fh:3d} h  {len(ln)} tramos  pmax={float(p[..., 1:].max()):.2f}")
@@ -329,6 +339,8 @@ def main():
         "pasos_pedidos": pasos,
         "generado": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
         "umbral": UMBRAL,
+        "relieve": {"recorte_m2s2": [round(zs_lim[0], 1), round(zs_lim[1], 1)], "sin_trazo_sobre_m": 1500,
+                    "puntos_recortados_pct": round(100.0 * float((zs > zs_lim[1]).mean() + (zs < zs_lim[0]).mean()), 2)},
         "dominio": [LAT_S, LAT_N, LON_O - 360, LON_E - 360],
         "nota": "Prueba sin validar en el hemisferio sur: el modelo se entrenó con análisis de NOAA del hemisferio norte y se aplica reflejando la grilla.",
         "pasos": salida_pasos,
