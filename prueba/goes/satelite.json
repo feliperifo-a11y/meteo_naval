@@ -1,6 +1,6 @@
 {
  "version": 1,
- "actualizado": "2026-12-14T00:23:44Z",
+ "actualizado": "2026-12-14T00:25:39Z",
  "last_modified": "2026-12-14T00:10Z",
  "hora": "2026-12-14T00:10Z",
  "hora_aprox": false,
@@ -40,7 +40,7 @@
    287,
    4488
   ],
-  "segundos": 3.0
+  "segundos": 2.7
  },
  "archivo": "ABI-L2-CMIPF/2026/348/00/OR_ABI-L2-CMIPF-M6C13_G19_s20263480010209_e20263480019529_c20263480019591.nc",
  "canal": "13 · IR onda larga",
