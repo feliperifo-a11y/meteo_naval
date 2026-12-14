@@ -1,14 +1,15 @@
 name: Prueba satélite GOES propio
 
 # Solo para la rama de prueba: genera las capas IR y visible desde GOES-19 (scripts/goes.py) junto a las actuales
-# de Directemar y las sube como artefacto para compararlas. No publica ni escribe en main.
+# de Directemar y guarda láminas de comparación en esta rama. No publica ni escribe en main.
 on:
   push:
     branches: [satelite-goes]
+    paths-ignore: ["prueba/**"]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   prueba:
@@ -31,8 +32,11 @@ jobs:
           FORZAR=1 python scripts/satelite_vis.py || true
           mkdir -p prueba/directemar && cp data/satelite*.png data/satelite*.json prueba/directemar/ 2>/dev/null || true
           ls -la prueba/directemar
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: comparacion-satelite
-          path: prueba/
-          retention-days: 7
+      - name: Láminas de comparación (se guardan en la rama de prueba, nunca en main)
+        run: |
+          python tests/comparar_satelite.py prueba
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git add -f prueba/comparacion_*.jpg prueba/goes/*.json prueba/directemar/*.json
+          git commit -qm "Prueba satélite: láminas de comparación [skip ci]" || exit 0
+          git push -q origin HEAD:satelite-goes
