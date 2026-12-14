@@ -1,0 +1,50 @@
+{
+ "version": 1,
+ "actualizado": "2026-12-14T00:23:44Z",
+ "last_modified": "2026-12-14T00:10Z",
+ "hora": "2026-12-14T00:10Z",
+ "hora_aprox": false,
+ "satelite": "GOES-19",
+ "limites": [
+  [
+   -70.0,
+   -130.0
+  ],
+  [
+   0.0,
+   -40.0
+  ]
+ ],
+ "polar": {
+  "x0": -500,
+  "y0": -400,
+  "x1": 1600,
+  "y1": 1200
+ },
+ "hielo": {
+  "x0": -1100,
+  "y0": 0,
+  "x1": 4100,
+  "y1": 2560
+ },
+ "fuente": "https://registry.opendata.aws/noaa-goes/",
+ "imagen": "https://noaa-goes19.s3.amazonaws.com/ABI-L2-CMIPF/2026/348/00/OR_ABI-L2-CMIPF-M6C13_G19_s20263480010209_e20263480019529_c20263480019591.nc",
+ "origen": "propio (NOAA GOES L2 CMIP)",
+ "descarga": {
+  "archivo": "ABI-L2-CMIPF/2026/348/00/OR_ABI-L2-CMIPF-M6C13_G19_s20263480010209_e20263480019529_c20263480019591.nc",
+  "bytes_archivo": 23802788,
+  "lectura": "parcial",
+  "recorte": [
+   2695,
+   5377,
+   287,
+   4488
+  ],
+  "segundos": 3.0
+ },
+ "archivo": "ABI-L2-CMIPF/2026/348/00/OR_ABI-L2-CMIPF-M6C13_G19_s20263480010209_e20263480019529_c20263480019591.nc",
+ "canal": "13 · IR onda larga",
+ "umbral_nube_c": 5.0,
+ "umbral_color_c": -20.0,
+ "t_min_c": -87.9
+}
