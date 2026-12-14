@@ -1603,7 +1603,7 @@ async function cargarSat() {
   const el = document.getElementById('satInfo');
   if (el) el.innerHTML = `<b>Imagen satelital IR</b> · ${escH(m.satelite || 'GOES')} canal 13<br>${hu ? `${hu} (${escH(hc)} hora Chile) · hace ${edad < 120 ? edad + ' min' : Math.round(edad / 60) + ' h'}` : ''}
     <div class="satBar"></div><div class="satEsc"><span>+5</span><span>−20</span><span>−40</span><span>−60</span><span>−75 °C</span></div>
-    Blanco: nubes bajas y medias · color: topes fríos (convección)<br><a href="${escH(m.fuente)}" target="_blank" rel="noopener">imagen original ↗</a>`;
+    Blanco: nubes bajas y medias · color: topes fríos (convección)<br><a href="${escH(m.fuente)}" target="_blank" rel="noopener">datos GOES-19 (NOAA) ↗</a>`;
 }
 const SatCtl = L.Control.extend({ options: { position: 'bottomleft' }, onAdd() { const d = L.DomUtil.create('div', 'satInfo'); d.id = 'satInfo'; L.DomEvent.disableClickPropagation(d); return d; } });
 map.on('layeradd layerremove', e => {
@@ -1623,7 +1623,7 @@ function textoVis(m, enlace) {
   const edad = ok ? Math.round((Date.now() - d) / 60000) : null;
   return `<b>Imagen satelital visible</b> · ${escH(m.satelite || 'GOES')} canal 01<br>${hu ? `${hu} (${escH(hc)} hora Chile) · hace ${edad < 120 ? edad + ' min' : Math.round(edad / 60) + ' h'}` : ''}
     <div class="visBar"></div><div class="satEsc"><span>despejado (oscuro)</span><span>nubes delgadas</span><span>densas</span></div>
-    Solo de día: la zona sin luz solar queda vacía. Nieve y hielo también se ven blancos.${enlace ? `<br><a href="${escH(m.fuente)}" target="_blank" rel="noopener">imagen original ↗</a>` : ''}`;
+    Solo de día: la zona sin luz solar queda vacía. Nieve y hielo también se ven blancos.${enlace ? `<br><a href="${escH(m.fuente)}" target="_blank" rel="noopener">datos GOES-19 (NOAA) ↗</a>` : ''}`;
 }
 function buildVis() { VIS_GRUPO = L.layerGroup(); VIS_VER = ''; cargarVis(); return VIS_GRUPO; }
 async function cargarVis() {

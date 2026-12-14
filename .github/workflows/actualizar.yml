@@ -120,16 +120,13 @@ jobs:
         timeout-minutes: 8
         run: python scripts/carta.py
 
-      - name: Imagen satelital IR (nubosidad)
-        # Solo procesa cuando se publica una imagen nueva; si falla, se mantiene la capa anterior.
+      - name: Imágenes satelitales propias IR y visible (GOES-19, NOAA)
+        # Barrido más reciente del disco completo (cada 10 min); solo procesa cuando hay uno nuevo y el visible solo de día.
+        # Lee del archivo en AWS solo la porción del dominio. Si falla, se mantiene la capa anterior.
+        # Las capas anteriores desde la imagen de Directemar (scripts/satelite.py y satelite_vis.py) quedan sin uso.
         continue-on-error: true
         timeout-minutes: 6
-        run: python scripts/satelite.py
-
-      - name: Imagen satelital visible (nubosidad diurna)
-        continue-on-error: true
-        timeout-minutes: 6
-        run: python scripts/satelite_vis.py
+        run: python scripts/goes.py
 
       - name: Pronósticos marítimos publicados (bahías y áreas)
         continue-on-error: true
