@@ -11,7 +11,10 @@
 <meta name="theme-color" content="#0f2a44">
 <meta name="apple-mobile-web-app-title" content="MeteoIA">
 <meta name="application-name" content="MeteoIA">
-<style>/*LEAFLET_CSS*/</style>
+<style>/*LEAFLET_CSS*/.mantTag{display:inline-block;margin-right:6px;padding:1px 6px;border-radius:999px;
+  background:#f0a030;color:#2b1a00;font-size:10px;font-weight:800;letter-spacing:.3px;
+  vertical-align:middle;animation:none}
+</style>
 <style>
 :root{--bg:#0a1a2c;--panel:#0d2136;--panel2:#10284200;--line:#1e3a58;--ink:#e8f1fb;--mut:#93a9c0;--acc:#2f8cff;--chip:#0f2a45;--mn:#6fb2ff;--mx:#ff7a6b}
 *{box-sizing:border-box}
@@ -914,7 +917,25 @@ setInterval(async () => {
   try { const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); if (v && v !== VERSION_PAGINA) location.reload(); } catch (e) {}
 }, 5 * 60000);
 </script>
-<script>/*INSTALAR*/</script>
+<script>/*INSTALAR*/
+// Marca de mantenimiento en los botones que llevan a WRF + IA. Sale del mismo
+// archivo que la banda de esa página, así se apagan los dos de una sola vez.
+(async () => {
+  try {
+    const m = (await leerJSON('data/mantenimiento.json') || {}).wrfia;
+    if (!m || !m.activo) return;
+    document.querySelectorAll('a[href="wrfia.html"]').forEach(a => {
+      if (a.querySelector('.mantTag')) return;
+      // Reemplaza el distintivo de atraso: decir las dos cosas a la vez sobra.
+      a.querySelectorAll('.badge').forEach(x => x.remove());
+      const s = document.createElement('span');
+      s.className = 'badge mantTag'; s.dataset.i18n = 'no'; s.textContent = 'EN MANTENIMIENTO';
+      a.title = m.titulo + (m.detalle ? ' · ' + m.detalle : '');
+      a.prepend(s);
+    });
+  } catch (e) {}
+})();
+</script>
 <div id="firmaAutor">Desarrollado por Felipe Rifo Espósito</div>
 </body>
 </html>

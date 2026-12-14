@@ -13,7 +13,10 @@
 <meta name="application-name" content="MeteoIA">
 
 <style>/*LEAFLET_CSS*//*AVISOS_MAPA_CSS*//*CAPAS_MODELO_CSS*/
-.puertoViejo{color:#b35c00!important;font-weight:600}</style>
+.puertoViejo{color:#b35c00!important;font-weight:600}.mantTag{display:inline-block;margin-right:6px;padding:1px 6px;border-radius:999px;
+  background:#f0a030;color:#2b1a00;font-size:10px;font-weight:800;letter-spacing:.3px;
+  vertical-align:middle;animation:none}
+</style>
 <style>
 :root{--bg:#06121f;--bg2:#0a1a2c;--card:#0e2136;--card2:#12294292;--line:#1d3a58;--ink:#e8f1fa;--muted:#8fa7bf;--acc:#2f8cff;--acc2:#5fb0ff;--am:#f2c230;--rj:#e53935;--ok:#34c26b;--ret:#f0a030;--no:#e5534b}
 *{box-sizing:border-box}
@@ -963,6 +966,24 @@ async function contarVisita(nueva) {
   const pieVid = document.querySelector('.pie .pieVideo');
   if (pieVid) pieVid.onclick = e => { e.preventDefault(); abrir(); };
   if (new URLSearchParams(location.search).has('video')) abrir();
+})();
+
+// Marca de mantenimiento en los botones que llevan a WRF + IA. Sale del mismo
+// archivo que la banda de esa página, así se apagan los dos de una sola vez.
+(async () => {
+  try {
+    const m = (await leerJSON('data/mantenimiento.json') || {}).wrfia;
+    if (!m || !m.activo) return;
+    document.querySelectorAll('a[href="wrfia.html"]').forEach(a => {
+      if (a.querySelector('.mantTag')) return;
+      // Reemplaza el distintivo de atraso: decir las dos cosas a la vez sobra.
+      a.querySelectorAll('.badge').forEach(x => x.remove());
+      const s = document.createElement('span');
+      s.className = 'badge mantTag'; s.dataset.i18n = 'no'; s.textContent = 'EN MANTENIMIENTO';
+      a.title = m.titulo + (m.detalle ? ' · ' + m.detalle : '');
+      a.prepend(s);
+    });
+  } catch (e) {}
 })();
 </script>
 </body>

@@ -11,7 +11,12 @@
 <meta name="theme-color" content="#0f2a44">
 <meta name="apple-mobile-web-app-title" content="MeteoIA">
 <meta name="application-name" content="MeteoIA">
-<style>/*LEAFLET_CSS*/</style>
+<style>/*LEAFLET_CSS*/#bandaMant{display:flex;gap:10px;align-items:flex-start;margin:0;padding:11px 16px;
+  background:#f0a030;color:#2b1a00;font-size:14px;line-height:1.4;border-bottom:1px solid #c07d16}
+#bandaMant b{font-weight:800;letter-spacing:.2px}
+#bandaMant .t{font-size:19px;line-height:1}
+@media (max-width:700px){#bandaMant{padding:10px 12px;font-size:13px}}
+</style>
 <style>
 :root{--bg:#0a1a2c;--panel:#0d2136;--line:#1e3a58;--ink:#e8f1fb;--mut:#93a9c0;--acc:#2f8cff;--chip:#0f2a45;--ia:#b48cff;--of:#5fd08a;--wrf:#5fb0ff}
 *{box-sizing:border-box}
@@ -81,6 +86,7 @@ main{flex:1;display:flex;min-height:0}
   <div class="tit"><h1>Pronósticos WRF + IA · Bahías</h1><div class="sub" id="sub">Cargando…</div></div>
   <div class="hDer"><a class="btnV" href="ia.html">Pronósticos WRF</a><a class="btnV" href="monan.html">MONAN</a><a class="btnV az" href="./">← Volver al inicio</a></div>
 </header>
+<div id="bandaMant" hidden></div>
 <main>
   <section class="mapa">
     <div id="map" role="application" aria-label="Mapa de pronósticos WRF + IA"></div>
@@ -223,6 +229,19 @@ async function cargar() {
 cargar(); setInterval(cargar, 20 * 60 * 1000);
 setInterval(async () => { try { const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); if (v && v !== VERSION_PAGINA) location.reload(); } catch (e) {} }, 10 * 60 * 1000);
 </script>
-<script>/*INSTALAR*/</script>
+<script>/*INSTALAR*/
+// Cartel de mantenimiento. Vive en data/mantenimiento.json para poder encenderlo
+// y apagarlo sin tocar la página ni reconstruir el sitio.
+(async () => {
+  try {
+    const m = (await leerJSON('data/mantenimiento.json') || {}).wrfia;
+    if (!m || !m.activo) return;
+    const d = document.getElementById('bandaMant');
+    d.innerHTML = `<span class="t" aria-hidden="true">&#9888;</span><span><b>${escH(m.titulo || 'En mantenimiento')}</b>`
+      + `${m.detalle ? ' · ' + escH(m.detalle) : ''}${m.desde ? ` <span style="opacity:.75">(desde el ${escH(m.desde)})</span>` : ''}</span>`;
+    d.hidden = false;
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>
