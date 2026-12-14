@@ -8,3 +8,6 @@ matplotlib
 pygrib
 pyproj>=3.6
 scikit-learn
+h5py
+fsspec
+aiohttp

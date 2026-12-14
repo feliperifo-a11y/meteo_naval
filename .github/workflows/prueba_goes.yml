@@ -1,0 +1,38 @@
+name: Prueba satélite GOES propio
+
+# Solo para la rama de prueba: genera las capas IR y visible desde GOES-19 (scripts/goes.py) junto a las actuales
+# de Directemar y las sube como artefacto para compararlas. No publica ni escribe en main.
+on:
+  push:
+    branches: [satelite-goes]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Dependencias
+        run: pip install -r requirements.txt
+      - name: GOES-19 propio
+        run: |
+          SALIDA=prueba/goes FORZAR=1 python scripts/goes.py
+          ls -la prueba/goes
+      - name: Capas actuales (Directemar), para comparar
+        run: |
+          FORZAR=1 python scripts/satelite.py || true
+          FORZAR=1 python scripts/satelite_vis.py || true
+          mkdir -p prueba/directemar && cp data/satelite*.png data/satelite*.json prueba/directemar/ 2>/dev/null || true
+          ls -la prueba/directemar
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: comparacion-satelite
+          path: prueba/
+          retention-days: 7
