@@ -51,13 +51,20 @@ VERSION = 1
 CANAL_IR, CANAL_VIS = 13, 1
 SIGMA_VIS = 0.8            # suavizado previo del visible (1 km) antes de remuestrear a la grilla de salida
 
-# Escala de la barra de la leyenda (build/plantilla.html, .satBar): posición 0–1 → temperatura (°C) y color.
-# Los rótulos de la leyenda son +5, −20, −40, −60 y −75 °C en 0, ¼, ½, ¾ y 1.
-_ANCLA_F = [0.0, 0.25, 0.5, 0.75, 1.0]
-_ANCLA_T = [5.0, -20.0, -40.0, -60.0, -75.0]
-_BARRA = [(0.28, "#ffffff"), (0.32, "#00cce3"), (0.37, "#0073b2"), (0.42, "#001a81"), (0.47, "#00554d"),
-          (0.52, "#00ea0a"), (0.57, "#99ff00"), (0.62, "#ff9900"), (0.67, "#e60000"), (0.72, "#330000"),
-          (0.77, "#808080"), (0.82, "#e566bc"), (0.87, "#8c0d87"), (0.93, "#ffffff")]
+# Paleta de los topes fríos: la misma escala temperatura → color de la imagen IR que se usaba hasta ahora
+# (leída de su barra de colores, cada ≈ 1,3 °C), para que la lectura de la imagen no cambie para el usuario.
+PALETA_IR = [
+    (-20.0, (254, 254, 254)), (-23.4, (0, 230, 241)), (-24.6, (0, 204, 227)), (-25.9, (0, 179, 213)),
+    (-27.2, (0, 140, 192)), (-28.5, (0, 115, 178)), (-29.8, (0, 77, 157)), (-31.1, (0, 51, 143)),
+    (-32.4, (0, 26, 129)), (-33.7, (0, 0, 115)), (-35.0, (0, 43, 96)), (-36.3, (0, 85, 77)),
+    (-37.5, (0, 149, 48)), (-38.8, (0, 191, 29)), (-40.1, (0, 234, 10)), (-41.4, (51, 255, 0)),
+    (-42.7, (102, 255, 0)), (-44.0, (153, 255, 0)), (-45.3, (230, 255, 0)), (-46.6, (255, 230, 0)),
+    (-47.9, (255, 153, 0)), (-49.2, (255, 102, 0)), (-50.5, (255, 51, 0)), (-51.7, (230, 0, 0)),
+    (-53.0, (179, 0, 0)), (-54.3, (128, 0, 0)), (-55.6, (51, 0, 0)), (-56.9, (0, 0, 0)),
+    (-58.2, (52, 52, 52)), (-59.5, (128, 128, 128)), (-60.8, (179, 179, 179)), (-62.1, (255, 127, 203)),
+    (-63.4, (229, 102, 188)), (-64.6, (204, 76, 173)), (-65.9, (165, 38, 150)), (-67.2, (140, 13, 135)),
+    (-68.5, (255, 255, 255)), (-100.0, (255, 255, 255)),
+]
 
 
 def log(*a):
@@ -233,16 +240,10 @@ def leer_canal(clave, tam, sigma=0.0):
     return salida, info
 
 
-def _hex(c):
-    return [int(c[i:i + 2], 16) for i in (1, 3, 5)]
-
-
 def color_ir(t):
-    """Color de la barra de la leyenda para cada temperatura (°C)."""
-    f = np.interp(-t, [-v for v in _ANCLA_T], _ANCLA_F)           # temperatura → posición en la barra
-    pos = [p for p, _ in _BARRA]
-    rgb = np.stack([np.interp(f, pos, [_hex(c)[i] for _, c in _BARRA]) for i in range(3)], -1)
-    return rgb
+    """Color de cada temperatura (°C) por interpolación lineal en la paleta."""
+    tt = [-p[0] for p in PALETA_IR]
+    return np.stack([np.interp(-t, tt, [p[1][k] for p in PALETA_IR]) for k in range(3)], -1)
 
 
 def pintar_ir(t):
