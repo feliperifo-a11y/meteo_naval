@@ -1,9 +1,11 @@
 {
   "_comentario": "Carteles de mantenimiento por producto. Para apagar uno, basta poner su 'activo' en false: no hay que tocar código ni reconstruir el sitio, la página lee este archivo en cada carga.",
   "wrfia": {
-    "activo": true,
+    "activo": false,
     "titulo": "WRF + IA en mantenimiento",
     "detalle": "La redacción automática se está migrando desde los meteogramas del Servicio al modelo propio del Mac mini M6. Mientras dure el cambio, los textos pueden no corresponder a la corrida de hoy.",
-    "desde": "2026-12-14"
+    "desde": "2026-12-14",
+    "hasta": "2026-12-14",
+    "_nota": "Apagado el 14-12-2026: la cadena volvió a publicar desde el modelo propio y el borrador se destrabó. Para volver a encenderlo, \"activo\": true."
   }
 }
