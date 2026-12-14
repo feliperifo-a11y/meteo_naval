@@ -1,0 +1,47 @@
+name: Prueba aprendizaje de frentes
+
+# Solo en la rama frentes-ml: corre ml/frentes_chile de punta a punta con 4 cartas de etiquetas sintéticas,
+# GFS real de AWS y FrontFinder real de Hugging Face. No publica nada.
+on:
+  push:
+    branches: [frentes-ml]
+    paths: ["ml/frentes_chile/**", "tests/prueba_frentes_ml.py", ".github/workflows/prueba_frentes_ml.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      FRENTES_DATOS: ${{ github.workspace }}/datos_prueba
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependencias (las mismas de instalar.sh)
+        run: |
+          pip install -q "tensorflow>=2.16,<2.21" "keras>=3" xarray scipy scikit-image matplotlib requests eccodes eccodeslib huggingface_hub
+          pip install -q --no-deps "fronts @ git+https://github.com/ai2es/fronts@d85bd4385b6b0f2ab5d9cf91b4965ca572975448"
+      - name: Etiquetas de prueba
+        run: python tests/prueba_frentes_ml.py
+      - name: 1. preparar (GFS real)
+        run: python ml/frentes_chile/preparar.py
+      - name: Revisar muestras
+        run: |
+          python - <<'P'
+          import numpy as np, glob
+          for f in sorted(glob.glob("datos_prueba/ml/muestras/*.npz")):
+              z = np.load(f); x = z["x"].astype("float32")
+              print(f.split("/")[-1], z["origen"], x.shape, "θe850", x[...,8].min().round(1), x[...,8].max().round(1),
+                    "q850", float(x[...,11].max()), "zs", float(x[...,26].max()), "etiquetas", np.bincount(z["y"].ravel(), minlength=5).tolist(), "cobertura", round(float(z["m"].mean()),3))
+          P
+      - name: 2. entrenar (1 época corta)
+        run: python ml/frentes_chile/entrenar.py --epocas 1 --lote 1
+      - name: 3. evaluar
+        run: python ml/frentes_chile/evaluar.py
+      - name: Archivos generados
+        run: find datos_prueba -type f | sort && cat datos_prueba/ml/evaluacion/resumen.md
