@@ -411,6 +411,8 @@ def versiones_wrf():
             d = json.loads(datos[s])
         except Exception:
             continue
+        if d.get("origen") == "wrf_propio":
+            continue   # desde el 14-12-2026 wrf_ia.json se redacta desde el WRF propio: no es el WRF del Servicio que se evalúa aquí
         b = {x.get("codigo"): x for x in d.get("bahias", []) if x.get("codigo") in {y["wrf"] for y in BAHIAS}}
         out.append((t, s, b, d.get("modelo_ia")))
     return out

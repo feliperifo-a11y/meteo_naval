@@ -251,7 +251,7 @@ body.mia .d3 .n{font-size:14px}
 <body>
 <header>
   <a class="marca" href="./" title="MeteoIA · volver al inicio"><img src="app/logo-meteoia.png" alt="MeteoIA"></a>
-  <div class="tit"><h1>Pronósticos WRF · Bahías</h1><div class="tabsG" id="tabsFuente" data-i18n="no" hidden><button type="button" data-f="servicio" class="on">WRF</button><button type="button" data-f="mia">WRF MIA</button><button type="button" data-f="antartica" hidden>WRF MIA Antártica</button></div><div class="sub" id="sub">Cargando…</div></div>
+  <div class="tit"><h1>Pronósticos WRF · Bahías</h1><div class="tabsG" id="tabsFuente" data-i18n="no" hidden><button type="button" data-f="servicio" class="on">WRF</button><button type="button" data-f="mia">WRF MIA</button><button type="button" data-f="mia_ia" hidden>WRF MIA + IA</button><button type="button" data-f="antartica" hidden>WRF MIA Antártica</button></div><div class="sub" id="sub">Cargando…</div></div>
   <div class="hDer">
     <div class="diaNav"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><b id="diaTxt">Hoy</b></span><button type="button" id="diaAnt" aria-label="Día anterior">‹</button><button type="button" id="diaSig" aria-label="Día siguiente">›</button></div>
     <a class="btnV" href="wrfia.html" title="Pronósticos de bahía redactados con IA">WRF + IA</a><a class="btnV" href="monan.html" title="Modelo MONAN 3 km (corrida propia)">MONAN</a><a class="btnV" href="./">← Volver al inicio</a>
@@ -341,9 +341,10 @@ const flechaDir = (g, px = 26) => g == null ? '' : `<svg width="${px}" height="$
 let DATOS = null, OLA = null, EST = [], ZONA = '', VISTA = 'todas', BUSCA = '', DIA = 0, SEL = null, PRIMERA = true, TAB = 'viento';
 // Dos modelos para las mismas bahías: el de los meteogramas, que cubre toda la costa, y el propio del Mac mini M6,
 // que corre una vez al día y por ahora llega a menos lugares. Cada uno en su archivo, para que no se pisen.
-const ARCHIVO = { servicio: 'data/wrf_ia.json', mia: 'data/wrf_propio.json', antartica: 'data/nubes_mia/antartica/wrf_antartica.json' };
+// Desde el 14-12-2026 wrf_ia.json se redacta con IA desde el WRF propio (origen «wrf_propio»): es la pestaña WRF MIA + IA.
+const ARCHIVO = { servicio: 'data/wrf_ia.json', mia: 'data/wrf_propio.json', mia_ia: 'data/wrf_ia.json', antartica: 'data/nubes_mia/antartica/wrf_antartica.json' };
 // Campos del modelo propio por pestaña: el de Chile y el antártico (12 km + 4 km) viven en carpetas separadas.
-const CARPETA = { mia: { viento: 'data/viento_mia/', nubes: 'data/nubes_mia/' },
+const CARPETA = { mia: { viento: 'data/viento_mia/', nubes: 'data/nubes_mia/' }, mia_ia: { viento: 'data/viento_mia/', nubes: 'data/nubes_mia/' },
   antartica: { viento: 'data/nubes_mia/antartica/viento/', nubes: 'data/nubes_mia/antartica/nubes/' } };
 // Pestaña del pronóstico de bahías de los meteogramas del Servicio, desconectada
 // el 13-12-2026: la página trabaja con el modelo propio. No se borró nada, ni el
@@ -352,7 +353,8 @@ const CARPETA = { mia: { viento: 'data/viento_mia/', nubes: 'data/nubes_mia/' },
 // propio no publica: una página de bahías en blanco no sirve a nadie.
 const SERVICIO_ACTIVO = false;
 const PROPIO = () => FUENTE !== 'servicio';
-const ETIQ = { servicio: 'WRF', mia: 'WRF MIA', antartica: 'WRF MIA Antártica' };
+const ETIQ = { servicio: 'WRF', mia: 'WRF MIA', mia_ia: 'WRF MIA + IA', antartica: 'WRF MIA Antártica' };
+const CON_IA = () => FUENTE === 'servicio' || FUENTE === 'mia_ia';
 let FUENTE = SERVICIO_ACTIVO ? 'servicio' : 'mia';
 let FAV = new Set(); try { FAV = new Set(JSON.parse(localStorage.getItem('ia_fav') || '[]')); ZONA = localStorage.getItem('ia_zona') || ''; } catch (e) {}
 const guardarFav = () => { try { localStorage.setItem('ia_fav', JSON.stringify([...FAV])); } catch (e) {} };
@@ -646,7 +648,7 @@ document.getElementById('btnCapasM').onclick = () => document.getElementById('ca
 const marcadores = new Map(), puntos = new Map();
 function tip(b, d) {
   const o = olaDe(b, d.fecha);
-  return `<div style="width:230px;white-space:normal;line-height:1.4"><b style="font-size:13px">${escH(b.nombre)}</b> <span style="opacity:.7;font-size:11px">WRF ${escH(b.resolucion || '3 km')} + IA</span>` +
+  return `<div style="width:230px;white-space:normal;line-height:1.4"><b style="font-size:13px">${escH(b.nombre)}</b> <span style="opacity:.7;font-size:11px">WRF ${escH(b.resolucion || '3 km')}${CON_IA() ? ' + IA' : ''}</span>` +
     `<div style="opacity:.75;font-size:11px;text-transform:capitalize">${fDia(d.fecha, true)}</div>` +
     `<div style="display:flex;align-items:center;gap:6px;font-weight:600">${svgNub(d.nubosidad, 18, nivelPP(d.precipitacion, d.precip_mm))}${escH(d.nubosidad || '–')}</div>` +
     `<div><b class="mn">${tG(d.temp_min)}</b> / <b class="mx">${tG(d.temp_max)}</b> <span style="opacity:.75">mín / máx</span></div>` +
@@ -819,6 +821,7 @@ function pintarDetalle() {
     ia +
     (dias ? `<div class="card"><h3><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Resumen próximos días<a class="btnS der" href="pronosticos.html" title="Pronósticos marítimos publicados">Ver más →</a></h3><div class="dias3">${dias}</div>${tabla}</div>` : '') +
     (FUENTE === 'antartica' ? `<div class="pieN">Redacción automática (sin IA) desde la salida del modelo propio WRF 4.8.1 (ARW), corrido en el Mac mini M6 con condiciones iniciales NOAA GFS 0,25°: 4 km en las Shetland del Sur, el Estrecho Bransfield y el Gerlache; 12 km en el Paso Drake y el resto de la Península. Hielo marino fraccionario del GFS. Nubosidad en octas según la fracción de nubes del modelo. Posiciones de las bases referenciales. Producto <b>referencial y experimental</b>: no reemplaza los pronósticos y avisos oficiales.</div>` :
+    FUENTE === 'mia_ia' ? `<div class="pieN">Redactado por inteligencia artificial (Claude) desde la salida del modelo propio WRF 4.8.1 (ARW), corrido en el Mac mini M6 con condiciones iniciales NOAA GFS 0,25°: 3 km en la zona central y 12 km en el resto del país. La IA recibe por bahía la serie del modelo cada 3 horas y redacta la situación sinóptica, la nubosidad, el viento y la precipitación; las temperaturas máxima y mínima y la precipitación total se toman directamente del modelo. Las bahías cuya celda no representa el lugar —canales y fiordos que la malla de 12 km no resuelve— no se publican. Oleaje: altura significativa máxima del día del modelo marino de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, en rangos de 1 m; no resuelve fiordos ni canales angostos. Producto <b>referencial y experimental</b>: no reemplaza los pronósticos y avisos oficiales.</div>` :
     FUENTE === 'mia' ? `<div class="pieN">Redacción automática (sin IA) desde la salida del modelo propio WRF 4.8.1 (ARW), corrido en el Mac mini M6 con condiciones iniciales NOAA GFS 0,25°: 3 km en la zona central, entre Los Vilos y Constitución, y 12 km en el resto del país. El texto de cada día se genera de forma determinista a partir de los valores del modelo en la bahía, de modo que el mismo dato produce siempre el mismo texto. Las bahías cuya celda no representa el lugar —canales y fiordos que la malla de 12 km no resuelve— no se publican. Oleaje: altura significativa máxima del día del modelo marino de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, en rangos de 1 m; no resuelve fiordos ni canales angostos. Producto <b>referencial y experimental</b>: no reemplaza los pronósticos y avisos oficiales.</div>` :
     `<div class="pieN">Generado automáticamente por inteligencia artificial (Claude) a partir de los meteogramas del modelo WRF (3 km; 9 km donde no hay 3 km; 10 km en la Antártica; 27 km en Juan Fernández). Oleaje: altura significativa máxima del día del modelo marino de <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, en rangos de 1 m; no resuelve fiordos ni canales angostos. Producto <b>referencial y experimental</b>: no reemplaza los pronósticos y avisos oficiales.</div>`);
   el.querySelectorAll('.fav').forEach(bt => bt.onclick = () => alternarFav(bt.dataset.f));
@@ -879,15 +882,17 @@ map.fitBounds(VISTA_INI);
 // La pestaña del modelo propio se muestra solo cuando hay una corrida publicada, para no ofrecer una vista vacía.
 // Lo mismo para la Antártica: el botón aparece cuando hay corrida antártica publicada.
 let REENCUADRAR = false;
-const hayCorrida = f => leerJSON(ARCHIVO[f]).then(j => !!(j && (j.bahias || []).length)).catch(() => false);
-Promise.all([hayCorrida('mia'), hayCorrida('antartica')]).then(([mia, ant]) => {
+const hayCorrida = f => leerJSON(ARCHIVO[f]).then(j => !!(j && (j.bahias || []).length) && (f !== 'mia_ia' || j.origen === 'wrf_propio')).catch(() => false);
+Promise.all([hayCorrida('mia'), hayCorrida('antartica'), hayCorrida('mia_ia')]).then(([mia, ant, miaIA]) => {
   // Sin corrida propia la página quedaría vacía, así que ahí vuelve el Servicio
   // aunque esté desconectado, y su pestaña se muestra para que se note de dónde
   // salen los números.
-  const respaldo = !mia && !ant;
+  const respaldo = !mia && !ant && !miaIA;
   const g = document.getElementById('tabsFuente');
   g.querySelector('[data-f="servicio"]').hidden = !(SERVICIO_ACTIVO || respaldo);
   g.querySelector('[data-f="mia"]').hidden = !mia;
+  g.querySelector('[data-f="mia_ia"]').hidden = !miaIA;
+  if (!mia && miaIA && FUENTE === 'mia') { FUENTE = 'mia_ia'; cargar(); cargarViento(); }
   g.querySelector('[data-f="antartica"]').hidden = !ant;
   if (respaldo) { FUENTE = 'servicio'; cargar(); cargarViento(); }
   // La marca activa la decide el estado, no la clase que trae el HTML.

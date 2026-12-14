@@ -9,7 +9,7 @@ del pronóstico de bahía que se emite a las 16:00, para que el meteorólogo sol
   · ww3: el oleaje NOAA GFS-Wave en el punto de mar más cercano, por período;
   · ejemplos: pares archivados de esa bahía (data/evaluacion/pares.jsonl) con lo que entregaron el WRF + IA y el WW3 y lo
     que finalmente escribió el especialista; se eligen los más parecidos a la situación de hoy y los más recientes.
-"listo" es verdadero cuando el WRF + IA de las bahías ya corresponde a la corrida 12Z de hoy.
+"listo" es verdadero cuando el WRF + IA de las bahías ya corresponde a la corrida de hoy (00Z del WRF propio; 12Z cuando venía del Servicio).
 """
 import json
 import sys
@@ -148,7 +148,9 @@ def main():
     except Exception:
         obs = {}
     obj = periodos_objetivo(hoy)
-    init_hoy = datetime.now(timezone.utc).strftime("%Y-%m-%dT12")
+    # Desde el 14-12-2026 el WRF + IA se redacta desde el WRF propio, que corre una vez al día con la 00Z;
+    # antes venía de los meteogramas del Servicio y se esperaba la 12Z.
+    init_hoy = datetime.now(timezone.utc).strftime("%Y-%m-%dT00" if wrf.get("origen") == "wrf_propio" else "%Y-%m-%dT12")
     bahias, listos = [], 0
     for codigo, nombre, cod_wrf, pos in BAHIAS:
         b = por_codigo.get(cod_wrf) or {}
@@ -175,7 +177,7 @@ def main():
     SALIDA.parent.mkdir(parents=True, exist_ok=True)
     SALIDA.write_text(json.dumps(res, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     n_obs = sum(1 for b in bahias for e in b["ejemplos"] for x in e["boletin_especialista"] if x.get("observado"))
-    print(f"Entradas del borrador: {hoy} · listo={res['listo']} ({listos}/{len(BAHIAS)} con WRF 12Z de hoy) · ejemplos {[len(b['ejemplos']) for b in bahias]} · {n_obs} períodos con observación")
+    print(f"Entradas del borrador: {hoy} · listo={res['listo']} ({listos}/{len(BAHIAS)} con el WRF de hoy, {init_hoy}) · ejemplos {[len(b['ejemplos']) for b in bahias]} · {n_obs} períodos con observación")
 
 
 if __name__ == "__main__":

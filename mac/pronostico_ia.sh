@@ -1,20 +1,22 @@
 #!/bin/bash
 # PRONÓSTICOS WRF + IA desde este Mac, con la suscripción de Claude (Claude Code), sin costo de API.
-# Cada hora (minuto 30) revisa si cambió algún meteograma WRF: la consulta es liviana (solo la fecha de cada imagen)
-# y la IA trabaja únicamente cuando hay corrida nueva, así se toman la 00Z y la 12Z apenas se publican.
-# Solo si hay corrida nueva:
-#   1. descarga los meteogramas nuevos y los reduce de tamaño;
+# Desde el 14-12-2026 el pronóstico se redacta desde el WRF propio (WRF 4.8.1 que corre el Mac mini M6 con el GFS 0,25°),
+# ya no desde los meteogramas del Servicio. El Mac mini publica en el repositorio data/wrf_local.json con la serie horaria
+# de cada bahía; este script corre cada hora (minuto 30) y la IA trabaja únicamente cuando aparece una corrida nueva:
+#   1. descarga data/wrf_local.json y, si la corrida es nueva, arma por bahía un resumen diario y una tabla cada 3 h;
 #   2. le pide a Claude Code (sesión iniciada con su cuenta de Claude) el pronóstico escrito, por zona;
-#   3. sube el resultado al repositorio como data/wrf_ia.json (la página ia.html lo muestra).
+#   3. fija las temperaturas y la precipitación con los valores del modelo y sube el resultado como data/wrf_ia.json.
 # Lo ejecuta launchd cada hora a los :30 (si el Mac dormía, al despertar). Se actualiza solo desde el repositorio.
+# Prueba sin subir nada: MN_PRUEBA=1 MN_FORZAR=1 bash pronostico_ia.sh
 set -u
 unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN      # siempre la suscripción, nunca la API pagada
 REPO="feliperifo-a11y/meteo_naval"
 DIR="$HOME/Library/Application Support/meteo_naval"
 TRAB="$DIR/ia"; YO="$DIR/pronostico_ia.sh"
+[ -n "${MN_PRUEBA:-}" ] && TRAB="$DIR/ia_prueba"   # la prueba no toca las marcas ni el archivo de la corrida real
 CLAUDE="${MN_CLAUDE:-$HOME/.local/bin/claude}"
-BASE="http://triton.directemar.cl/web/meteograma_"
-mkdir -p "$TRAB/img"
+RAW="https://raw.githubusercontent.com/$REPO/main/data"
+mkdir -p "$TRAB/tab"
 ts() { date '+%Y-%m-%d %H:%M:%S'; }
 
 # 0. Autoactualización
@@ -27,66 +29,6 @@ if [ -z "${MN_ACTUALIZADO:-}" ] && [ -z "${MN_PRUEBA:-}" ]; then
 fi
 [ -x "$CLAUDE" ] || CLAUDE=$(command -v claude || true)
 [ -n "$CLAUDE" ] || { echo "$(ts) ERROR: Claude Code no está instalado"; exit 1; }
-
-# Bahías con meteograma WRF: zona|nombre|código|resolución (3 km; 9 km donde no hay 3 km; 10 km en la Antártica; 27 km en Juan Fernández)
-BAHIAS="Zona Norte|Arica|ARICA_norte_d03|3 km
-Zona Norte|Iquique|IQUIQUE_norte_d03|3 km
-Zona Norte|Patache|PATACHE_norte_d03|3 km
-Zona Norte|Tocopilla|TOCOPILLA_norte_d04|3 km
-Zona Norte|Antofagasta|ANTOFAGASTA_norte_d04|3 km
-Zona Central|Chañaral|CHANARAL_norte_d05|3 km
-Zona Central|Caldera|CALDERA_norte_d05|3 km
-Zona Central|Huasco|HUASCO_centro_d06|9 km
-Zona Central|Coquimbo|COQUIMBO_centro_d07|3 km
-Zona Central|Los Vilos|LOSVILOS_centro_d08|3 km
-Zona Central|Quintero|QUINTERO_centro_d08|3 km
-Zona Central|Valparaíso|VALPARAISO_centro_d08|3 km
-Zona Central|San Antonio|SANANTONIO_centro_d08|3 km
-Zona Central|Juan Fernández|ISLAROBINSONCRUSOE_1dom_d01|27 km
-Zona Central Sur|Constitución|CONSTITUCION_centro_d06|9 km
-Zona Central Sur|Lirquén|LIRQUEN_centro_d09|3 km
-Zona Central Sur|Talcahuano|TALCAHUANO_centro_d09|3 km
-Zona Central Sur|San Vicente|SANVICENTE_centro_d09|3 km
-Zona Central Sur|Coronel|CORONEL_centro_d09|3 km
-Zona Central Sur|Lota|LOTA_centro_d09|3 km
-Zona Central Sur|Lebu|LEBU_centro_d09|3 km
-Zona Central Sur|Isla Mocha|ISLAMOCHA_centro_d06|9 km
-Zona Central Sur|Puerto Saavedra|PUERTOSAAVEDRA_centro_d06|9 km
-Zona Central Sur|Valdivia|VALDIVIA_centro_d10|3 km
-Zona Central Sur|Corral|CORRAL_centro_d10|3 km
-Zona Sur|Puerto Montt|PUERTOMONTT_sur_d12|3 km
-Zona Sur|Golfo Coronado|GCORONADO_sur_d12|3 km
-Zona Sur|Ancud|ANCUD_sur_d12|3 km
-Zona Sur|Castro|CASTRO_sur_d12|3 km
-Zona Sur|Quellón|QUELLON_sur_d12|3 km
-Zona Sur|Golfo Corcovado|GOLFOCORCOVADO_sur_d12|3 km
-Zona Sur|Isla Guafo|ISLAGUAFO_sur_d12|3 km
-Zona Sur|Canal Moraleda|CMORALEDA_sur_d11|9 km
-Zona Sur|Puerto Chacabuco|PUERTOCHACABUCO_sur_d11|9 km
-Zona Sur|Golfo de Penas|GOLFOPENAS_sur_d11|9 km
-Zona Austral|Faro Evangelistas|FAROEVANGELISTA_sur_d13|3 km
-Zona Austral|Paso Tamar|PASOTAMAR_sur_d13|3 km
-Zona Austral|Puerto Natales|PUERTONATALES_sur_d11|9 km
-Zona Austral|Primera Angostura|PRIMERANGOSTURA_sur_d11|9 km
-Zona Austral|Seno Otway|SENOOTWAY_sur_d14|3 km
-Zona Austral|Punta Arenas|PUNTAARENAS_sur_d14|3 km
-Zona Austral|Cabo Froward|FROWARD_sur_d11|9 km
-Zona Austral|Paso Brecknock|BRECKNOCK_sur_d15|3 km
-Zona Austral|Paso Tortuoso|TORTUOSO_sur_d11|3 km
-Zona Austral|Puerto Williams|PUERTOWILLIAMS_sur_d11|9 km
-Zona Austral|Cabo de Hornos|CABODEHORNOS_sur_d11|9 km
-Zona Antártica|Bahía Fildes|A_FILDES_Antartica_d02|10 km
-Zona Antártica|Base Prat|A_BASEPRAT_Antartica_d02|10 km
-Zona Antártica|Isla Decepción|A_DECEPCION_Antartica_d02|10 km
-Zona Antártica|Bahía Whisky|A_BAHIAWHISKY_Antartica_d02|10 km
-Zona Antártica|Base O’Higgins|A_BASEOHIGGINS_Antartica_d02|10 km
-Zona Antártica|Paso Antarctic|A_ANTARCTIC_Antartica_d02|10 km
-Zona Antártica|Caleta Snow|A_CALETASNOW_Antartica_d02|10 km
-Zona Antártica|Estrecho Gerlache|A_GERLACHE_Antartica_d02|10 km
-Zona Antártica|Bahía Paraíso|A_BAHIAPARAISO_Antartica_d02|10 km
-Zona Antártica|Base Yelcho|A_BAHIASOUTH_Antartica_d02|10 km"
-
-printf '%s\n' "$BAHIAS" > "$TRAB/bahias.txt"
 
 # 0b. Borrador de boletín «estilo especialista» (paso aislado, una vez al día entre 09 y 16 h; si falla no afecta lo que sigue)
 if [ -z "${MN_PRUEBA:-}" ] && curl -fsS --max-time 20 "https://raw.githubusercontent.com/$REPO/main/mac/borrador_boletin.sh" -o "$DIR/borrador_boletin.sh" 2>/dev/null \
@@ -102,39 +44,86 @@ traducir_en() {
 }
 traducir_en
 
-# 1. ¿Qué meteogramas cambiaron? (consulta liviana de la fecha de modificación)
-MARCAS="$TRAB/marcas.txt"; touch "$MARCAS"
-: > "$TRAB/cambios.txt"
-while IFS='|' read -r zona nombre cod res; do
-  m=$(curl -sI --max-time 20 "$BASE$cod.png" | tr -d '\r' | awk -F': ' 'tolower($1)=="last-modified"{print $2}')
-  [ -n "$m" ] || continue
-  if [ "${MN_FORZAR:-}" = "1" ] || [ "$(grep "^$cod|" "$MARCAS" | cut -d'|' -f2-)" != "$m" ]; then
-    echo "$zona|$nombre|$cod|$m" >> "$TRAB/cambios.txt"
-  fi
-done <<< "$BAHIAS"
-N=$(wc -l < "$TRAB/cambios.txt" | tr -d ' ')
-[ "$N" -gt 0 ] || { echo "$(ts) Sin corrida nueva"; exit 0; }
-echo "$(ts) $N meteogramas nuevos (publicados: $(head -1 "$TRAB/cambios.txt" | cut -d'|' -f4))"
+# 1. ¿Hay corrida nueva del WRF propio? (data/wrf_local.json, que publica el Mac mini M6)
+curl -fsS --max-time 60 "$RAW/wrf_local.json?t=$(date +%s)" -o "$TRAB/wrf_local.json.nuevo" 2>/dev/null \
+  && mv "$TRAB/wrf_local.json.nuevo" "$TRAB/wrf_local.json" \
+  || { rm -f "$TRAB/wrf_local.json.nuevo"; echo "$(ts) Sin acceso a wrf_local.json"; exit 0; }
+touch "$TRAB/marcas.txt"; rm -f "$TRAB/tab/"*.txt
+osascript -l JavaScript - "$TRAB" "${MN_FORZAR:-0}" <<'JS' > "$TRAB/preparar.log" 2>&1
+ObjC.import('Foundation');
+function leer(p) { const s = $.NSString.stringWithContentsOfFileEncodingError(p, 4, null); return s.isNil() ? null : s.js; }
+function escribir(p, t) { $(t).writeToFileAtomicallyEncodingError(p, true, 4, null); }
+function run(argv) { return preparar(argv[0], argv[1] === '1'); }
+// Por bahía: resumen diario (hora de Chile, UTC-3) calculado de la serie horaria y tabla cada 3 h para la IA.
+function preparar(T, forzar) {
+  // Nombre de la bahía en wrf_local.json → zona y código que usa el sitio (los mismos de las páginas de bahías)
+  const SITIO = { 'Arica': ['Zona Norte', 'ARICA_norte_d03'], 'Iquique': ['Zona Norte', 'IQUIQUE_norte_d03'], 'Patache': ['Zona Norte', 'PATACHE_norte_d03'], 'Tocopilla': ['Zona Norte', 'TOCOPILLA_norte_d04'], 'Antofagasta': ['Zona Norte', 'ANTOFAGASTA_norte_d04'], 'Chañaral': ['Zona Central', 'CHANARAL_norte_d05'], 'Caldera': ['Zona Central', 'CALDERA_norte_d05'], 'Huasco': ['Zona Central', 'HUASCO_centro_d06'], 'Coquimbo': ['Zona Central', 'COQUIMBO_centro_d07'], 'Los Vilos': ['Zona Central', 'LOSVILOS_centro_d08'], 'Quintero': ['Zona Central', 'QUINTERO_centro_d08'], 'Valparaíso': ['Zona Central', 'VALPARAISO_centro_d08'], 'San Antonio': ['Zona Central', 'SANANTONIO_centro_d08'], 'Juan Fernández': ['Zona Central', 'ISLAROBINSONCRUSOE_1dom_d01'], 'Constitución': ['Zona Central Sur', 'CONSTITUCION_centro_d06'], 'Lirquén': ['Zona Central Sur', 'LIRQUEN_centro_d09'], 'Talcahuano': ['Zona Central Sur', 'TALCAHUANO_centro_d09'], 'San Vicente': ['Zona Central Sur', 'SANVICENTE_centro_d09'], 'Coronel': ['Zona Central Sur', 'CORONEL_centro_d09'], 'Lota': ['Zona Central Sur', 'LOTA_centro_d09'], 'Lebu': ['Zona Central Sur', 'LEBU_centro_d09'], 'Isla Mocha': ['Zona Central Sur', 'ISLAMOCHA_centro_d06'], 'Puerto Saavedra': ['Zona Central Sur', 'PUERTOSAAVEDRA_centro_d06'], 'Valdivia': ['Zona Central Sur', 'VALDIVIA_centro_d10'], 'Corral': ['Zona Central Sur', 'CORRAL_centro_d10'], 'Puerto Montt': ['Zona Sur', 'PUERTOMONTT_sur_d12'], 'Golfo Coronado': ['Zona Sur', 'GCORONADO_sur_d12'], 'Ancud': ['Zona Sur', 'ANCUD_sur_d12'], 'Castro': ['Zona Sur', 'CASTRO_sur_d12'], 'Quellón': ['Zona Sur', 'QUELLON_sur_d12'], 'Golfo Corcovado': ['Zona Sur', 'GOLFOCORCOVADO_sur_d12'], 'Isla Guafo': ['Zona Sur', 'ISLAGUAFO_sur_d12'], 'Canal Moraleda': ['Zona Sur', 'CMORALEDA_sur_d11'], 'Puerto Chacabuco': ['Zona Sur', 'PUERTOCHACABUCO_sur_d11'], 'Golfo de Penas': ['Zona Sur', 'GOLFOPENAS_sur_d11'], 'Faro Evangelistas': ['Zona Austral', 'FAROEVANGELISTA_sur_d13'], 'Paso Tamar': ['Zona Austral', 'PASOTAMAR_sur_d13'], 'Puerto Natales': ['Zona Austral', 'PUERTONATALES_sur_d11'], 'Primera Angostura': ['Zona Austral', 'PRIMERANGOSTURA_sur_d11'], 'Seno Otway': ['Zona Austral', 'SENOOTWAY_sur_d14'], 'Punta Arenas': ['Zona Austral', 'PUNTAARENAS_sur_d14'], 'Cabo Froward': ['Zona Austral', 'FROWARD_sur_d11'], 'Paso Brecknock': ['Zona Austral', 'BRECKNOCK_sur_d15'], 'Paso Tortuoso': ['Zona Austral', 'TORTUOSO_sur_d11'], 'Puerto Williams': ['Zona Austral', 'PUERTOWILLIAMS_sur_d11'], 'Cabo de Hornos': ['Zona Austral', 'CABODEHORNOS_sur_d11'] };
+  const L = JSON.parse(leer(T + '/wrf_local.json') || '{}');
+  if (!L.ciclo || !(L.bahias || []).length) return 'cambios 0 (wrf_local.json sin corrida)';
+  const marcas = {}; (leer(T + '/marcas.txt') || '').split('\n').filter(Boolean).forEach(l => { const i = l.indexOf('|'); marcas[l.slice(0, i)] = l.slice(i + 1); });
+  const pad = n => String(n).padStart(2, '0'), r1 = x => x == null ? '–' : String(Math.round(x * 10) / 10).replace('.', ',');
+  const ROSA = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+  const rumbo = g => g == null ? '–' : ROSA[Math.round(((g % 360) + 360) % 360 / 22.5) % 16];
+  const chile = s => new Date(Date.parse(String(s).replace(' ', 'T') + 'Z') - 3 * 3600e3);   // usar getUTC*
+  const fecha = d => d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  const ini = L.ciclo.replace(/^(\d{4})(\d\d)(\d\d)(\d\d).*$/, '$1-$2-$3T$4');
+  const filas = [], cambios = [], dias = {};
+  let regional = '';
+  const fuera = [];
+  for (const b0 of L.bahias) {
+    const s = SITIO[b0.nombre]; if (!b0.codigo && !s) { fuera.push(b0.nombre); continue; }
+    const b = Object.assign({}, b0, { codigo: b0.codigo || s[1], zona: s ? s[0] : b0.zona });
+    const p = b.punto || {}, apto = p.confiable !== false && p.sobre_mar !== false;
+    filas.push([b.zona, b.nombre, b.codigo, b.resolucion || '', apto ? 1 : 0].join('|'));
+    const H = (b.horas || []).slice().sort((x, y) => x.hora < y.hora ? -1 : 1);
+    const g = {};
+    H.forEach((h, i) => { const f = fecha(chile(h.hora)); (g[f] = g[f] || []).push(Object.assign({ i }, h)); });
+    dias[b.codigo] = Object.keys(g).sort().filter(f => g[f].length >= 6).map(f => {
+      const x = g[f], T2 = x.map(h => h.temp_c).filter(v => v != null), V = x.map(h => h.viento_kt).filter(v => v != null);
+      const R = x.filter(h => h.i > 0 && h.racha_kt > 0).map(h => h.racha_kt);   // la hora 0 trae racha 0
+      const sum = k => Math.round(x.reduce((s, h) => s + (h[k] || 0), 0) * 10) / 10;
+      return { fecha: f, horas: x.length, temp_min: T2.length ? Math.round(Math.min(...T2)) : null, temp_max: T2.length ? Math.round(Math.max(...T2)) : null,
+               viento_max_kt: V.length ? Math.round(Math.max(...V)) : null, racha_max_kt: R.length ? Math.round(Math.max(...R)) : null,
+               precip_mm: sum('precip_mm'), nieve_mm: sum('nieve_mm') };
+    });
+    if (!regional && (b.regional || []).length) regional = 'Anticiclón del Pacífico según el modelo (hora UTC: centro, presión): ' +
+      b.regional.filter(r => r.anticiclon).map(r => `${r.hora.slice(8, 10)}/${r.hora.slice(11, 13)}Z ${Math.abs(r.anticiclon.lat).toFixed(1)}°S ${Math.abs(r.anticiclon.lon).toFixed(1)}°W ${Math.round(r.anticiclon.hpa)} hPa`).join('; ');
+    if (!apto || !dias[b.codigo].length) continue;
+    if (forzar || marcas[b.codigo] !== L.ciclo) cambios.push([b.zona, b.nombre, b.codigo].join('|'));
+    const t = [`### ${b.nombre} (codigo ${b.codigo}) · malla ${b.resolucion || '–'} · punto del modelo ${Math.abs(p.lat || 0).toFixed(2)}°S ${Math.abs(p.lon || 0).toFixed(2)}°W, a ${r1(p.dist_km)} km de la bahía`,
+      `inicializacion_utc: ${ini}`,
+      'Resumen diario (hora de Chile; temperaturas y precipitación definitivas, calculadas de la serie horaria):'];
+    dias[b.codigo].forEach(d => t.push(`- ${d.fecha} (${d.horas} h): T mín ${d.temp_min} °C, T máx ${d.temp_max} °C, viento máx ${d.viento_max_kt} kt, racha máx ${d.racha_max_kt == null ? '–' : d.racha_max_kt + ' kt'}, precipitación ${r1(d.precip_mm)} mm` + (d.nieve_mm > 0 ? `, nieve ${r1(d.nieve_mm)} mm` : '')));
+    t.push('Serie cada 3 h (hora de Chile) | viento 10 m: dirección (grados y rumbo) e intensidad kt | racha kt | T 2 m °C | HR % | presión NMM hPa | nubes baja/media/alta % | pp 3 h mm | z500 m | T850 °C | viento 500 hPa');
+    H.forEach((h, i) => {
+      const d = chile(h.hora); if (d.getUTCHours() % 3) return;
+      const pp = H.slice(Math.max(0, i - 2), i + 1).reduce((s, q) => s + (q.precip_mm || 0), 0), nb = h.nubosidad || {}, a = h.altura || {};
+      t.push(`${pad(d.getUTCDate())}/${pad(d.getUTCHours())}h | ${h.viento_dir == null ? '–' : Math.round(h.viento_dir)}° ${rumbo(h.viento_dir)} ${r1(h.viento_kt)} | ${i > 0 && h.racha_kt > 0 ? r1(h.racha_kt) : '–'} | ${r1(h.temp_c)} | ${h.humedad ?? '–'} | ${r1(h.presion_hpa)} | ${nb.baja ?? '–'}/${nb.media ?? '–'}/${nb.alta ?? '–'} | ${r1(pp)} | ${a.z500 ?? '–'} | ${r1(a.t850)} | ${a.d500 == null ? '–' : rumbo(a.d500)} ${a.v500 ?? '–'} kt`);
+    });
+    escribir(T + '/tab/' + b.codigo + '.txt', t.join('\n') + '\n');
+  }
+  escribir(T + '/bahias.txt', filas.join('\n') + '\n');
+  escribir(T + '/cambios.txt', cambios.length ? cambios.join('\n') + '\n' : '');
+  escribir(T + '/dias.json', JSON.stringify(dias));
+  escribir(T + '/regional.txt', regional);
+  return 'cambios ' + cambios.length + ' (corrida ' + L.ciclo + (fuera.length ? '; sin código en el sitio: ' + fuera.join(', ') : '') + ')';
+}
+JS
+N=$(tail -1 "$TRAB/preparar.log" | sed -nE 's/^cambios ([0-9]+).*/\1/p'); N=${N:-0}
+[ "$N" -gt 0 ] || { echo "$(ts) Sin corrida nueva ($(tail -1 "$TRAB/preparar.log"))"; exit 0; }
+echo "$(ts) WRF propio: $(tail -1 "$TRAB/preparar.log")"
 
-# 2. Descarga y reducción (menos peso = menos consumo de la suscripción)
-rm -f "$TRAB/img/"*.png
-while IFS='|' read -r zona nombre cod m; do
-  curl -fsS --max-time 60 "$BASE$cod.png" -o "$TRAB/img/$cod.png" && sips -Z 1600 "$TRAB/img/$cod.png" >/dev/null 2>&1
-done < "$TRAB/cambios.txt"
+INSTR='Eres meteorólogo marino. Para cada bahía recibes la salida del modelo WRF 4.8.1 (ARW) propio, corrido en un equipo local con condiciones iniciales del GFS 0,25°: malla de 3 km en la zona central y de 12 km en el resto. Cada bahía trae un resumen diario calculado de la serie horaria y una tabla cada 3 horas en hora de Chile (UTC-3): viento a 10 m (dirección desde donde sopla, en grados y rumbo, e intensidad en nudos), racha, temperatura y humedad relativa a 2 m, presión a nivel del mar, fracción de nubes baja, media y alta, precipitación acumulada en 3 horas, altura de 500 hPa, temperatura de 850 hPa y viento en 500 hPa. Al comienzo va la posición del anticiclón del Pacífico según el modelo.
+Para cada bahía, y solo para los días que trae su resumen diario:
+- situacion_sinoptica: una o dos frases deducidas de los datos (tendencia de presión, altura de 500 hPa, temperatura de 850 hPa, viento en altura, precipitación y posición del anticiclón); usa dorsal o vaguada en altura, baja segregada, sistema frontal, vaguada costera o alta presión solo si los datos lo respaldan; si la señal es débil, dilo.
+- nubosidad: exactamente "Cubierto", "Nublado", "Parcial" o "Despejado", según la fracción de nubes del día (la mayor de las tres capas); nubosidad_detalle opcional y breve (ej. "nubosidad baja en la mañana").
+- viento: dirección en rosa de 8 o 16 rumbos, desde donde sopla, e intensidad en rangos de nudos al estilo boletín (ej. "S/SW 10/15 kt, aumentando a 15/20 kt en la tarde"), con los valores de la tabla; el límite superior del rango no debe pasar del viento máximo del día; menciona rachas solo si la tabla las muestra claramente sobre el viento sostenido.
+- precipitacion: solo si el resumen del día trae precipitación mayor que 0, con su total (ej. "Lloviznas débiles, 1,6 mm"); si es 0, cadena vacía.
+- inicializacion_utc: la que indica cada bahía.
+Las temperaturas máxima y mínima no se redactan: se toman del resumen diario.
+No inventes datos que la tabla no muestre. Español técnico y breve.'
 
-INSTR='Eres meteorólogo marino. Cada imagen es el meteograma del modelo WRF (3, 9, 10 o 27 km según el lugar) de una bahía de Chile o de la Antártica.
-Paneles, de arriba hacia abajo: (1) perfil vertical de temperatura y viento 1000-100 hPa; (2) agua de nube por niveles (nubosidad) y techo de nubes; (3) temperatura (azul) y humedad relativa (rojo) a 2 m; (4) viento a 10 m: intensidad en nudos (línea azul) y dirección (barbas rojas, círculos = calma); (5) precipitación (barras, mm) y presión a nivel del mar (hPa); (6) alturas de 700 y 850 hPa; (7) temperatura y altura de 500 hPa. Si una imagen trae otros paneles u otro orden, guíate por los títulos de cada panel.
-Eje horizontal en UTC (día/hora, ej. 09/00z). Hora de Chile continental (y del Territorio Antártico) = UTC-3.
-Para cada bahía, por día calendario en hora de Chile (descarta días con menos de 6 horas de datos):
-- situacion_sinoptica: una o dos frases deducidas del meteograma (tendencia de presión, alturas y temperatura en 500 hPa, precipitación); usa dorsal/vaguada en altura, baja segregada, sistema frontal, vaguada costera o alta presión solo si el gráfico lo respalda.
-- nubosidad: exactamente "Cubierto", "Nublado", "Parcial" o "Despejado"; nubosidad_detalle opcional y breve.
-- viento: dirección (rosa de 8 o 16 rumbos, desde donde sopla) e intensidad en nudos al estilo boletín (ej. "S/SW 10/15 kt, aumentando a 15/20 kt en la tarde").
-- precipitacion: solo si el meteograma la muestra; si no, cadena vacía.
-- temp_max y temp_min: temperatura máxima y mínima del día a 2 m (superficie), en °C, leídas de la línea azul del panel TT-2m, redondeadas a enteros.
-- inicializacion_utc: la inicialización que indica la imagen (ej. 2026-10-08T12).
-No inventes datos que el gráfico no muestre. Español técnico y breve.'
-
-ESQUEMA='{"type":"object","properties":{"bahias":{"type":"array","items":{"type":"object","properties":{"codigo":{"type":"string"},"inicializacion_utc":{"type":"string"},"situacion_sinoptica":{"type":"string"},"dias":{"type":"array","items":{"type":"object","properties":{"fecha":{"type":"string"},"nubosidad":{"type":"string","enum":["Cubierto","Nublado","Parcial","Despejado"]},"nubosidad_detalle":{"type":"string"},"viento":{"type":"string"},"precipitacion":{"type":"string"},"temp_max":{"type":"number"},"temp_min":{"type":"number"}},"required":["fecha","nubosidad","viento","temp_max","temp_min"]}}},"required":["codigo","situacion_sinoptica","dias"]}}},"required":["bahias"]}'
+ESQUEMA='{"type":"object","properties":{"bahias":{"type":"array","items":{"type":"object","properties":{"codigo":{"type":"string"},"inicializacion_utc":{"type":"string"},"situacion_sinoptica":{"type":"string"},"dias":{"type":"array","items":{"type":"object","properties":{"fecha":{"type":"string"},"nubosidad":{"type":"string","enum":["Cubierto","Nublado","Parcial","Despejado"]},"nubosidad_detalle":{"type":"string"},"viento":{"type":"string"},"precipitacion":{"type":"string"}},"required":["fecha","nubosidad","viento"]}}},"required":["codigo","situacion_sinoptica","dias"]}}},"required":["bahias"]}'
 
 # Climatología del Derrotero por bahía (la publica GitHub con el sitio): contexto regional para la IA, no datos del modelo
 curl -fsS --max-time 30 "https://meteoia.cl/data/clima_derrotero_wrf.json?t=$(date +%s)" -o "$TRAB/clima_wrf.json" 2>/dev/null \
@@ -156,65 +145,85 @@ function run(argv) {
 JS
 }
 
-# 3. Una consulta por zona, en grupos de hasta 6 imágenes (pocas consultas = menos uso del cupo)
+# 3. Una consulta por zona, en grupos de hasta 6 bahías (pocas consultas = menos uso del cupo)
 rm -f "$TRAB/res_"*.json
-for zona in "Zona Norte" "Zona Central" "Zona Central Sur" "Zona Sur" "Zona Austral" "Zona Antártica"; do
-  grep "^$zona|" "$TRAB/cambios.txt" | while IFS='|' read -r z nombre cod m; do [ -s "$TRAB/img/$cod.png" ] && echo "- $nombre: archivo $cod.png (codigo $cod)"; done > "$TRAB/lista.txt"
-  [ -s "$TRAB/lista.txt" ] || continue
+cut -d'|' -f1 "$TRAB/cambios.txt" | awk '!v[$0]++' > "$TRAB/zonas.txt"
+while IFS= read -r zona; do
+  grep "^$zona|" "$TRAB/cambios.txt" | cut -d'|' -f3 > "$TRAB/lista.txt"
   slug=$(echo "$zona" | tr ' ' '_' | iconv -f UTF-8 -t ASCII//TRANSLIT 2>/dev/null | tr -cd 'A-Za-z_'); g=0
   while [ -s "$TRAB/lista.txt" ]; do
-    g=$((g+1)); LISTA=$(head -6 "$TRAB/lista.txt"); tail -n +7 "$TRAB/lista.txt" > "$TRAB/lista2.txt"; mv "$TRAB/lista2.txt" "$TRAB/lista.txt"
-    CLIMA=$(clima_de $(echo "$LISTA" | sed -nE 's/.*\(codigo ([^)]+)\).*/\1/p'))
+    g=$((g+1)); COD=$(head -6 "$TRAB/lista.txt"); tail -n +7 "$TRAB/lista.txt" > "$TRAB/lista2.txt"; mv "$TRAB/lista2.txt" "$TRAB/lista.txt"
+    DATOS=$(for c in $COD; do cat "$TRAB/tab/$c.txt"; echo; done)
+    CLIMA=$(clima_de $COD)
     [ -n "$CLIMA" ] && CLIMA="
 
-Contexto climatológico del Derrotero de la Costa de Chile para estas bahías (no son datos del meteograma). Úsalo solo para interpretar y redactar la situación sinóptica con criterio regional, por ejemplo la evolución típica de un temporal; no agregues viento, precipitación ni fenómenos que el meteograma no muestre:
+Contexto climatológico del Derrotero de la Costa de Chile para estas bahías (no son datos del modelo). Úsalo solo para interpretar y redactar la situación sinóptica con criterio regional, por ejemplo la evolución típica de un temporal; no agregues viento, precipitación ni fenómenos que los datos no muestren:
 $CLIMA"
-    ( cd "$TRAB/img" && "$CLAUDE" -p "$INSTR
+    ( cd "$TRAB" && "$CLAUDE" -p "$INSTR
 
-Lee con la herramienta Read cada uno de estos archivos de imagen (están en la carpeta actual) y entrega el pronóstico de cada bahía:
-$LISTA${CLIMA:-}" --allowedTools "Read" --output-format json --json-schema "$ESQUEMA" > "$TRAB/res_${slug}_$g.json" 2> "$TRAB/err_${slug}_$g.txt" ) \
+$(cat "$TRAB/regional.txt")
+
+$DATOS${CLIMA:-}" --output-format json --json-schema "$ESQUEMA" < /dev/null > "$TRAB/res_${slug}_$g.json" 2> "$TRAB/err_${slug}_$g.txt" ) \
       && echo "$(ts) IA: $zona ($g) listo" || echo "$(ts) IA: $zona ($g) falló ($(cat "$TRAB/err_${slug}_$g.txt" "$TRAB/res_${slug}_$g.json" 2>/dev/null | tr -d '\n' | head -c 300))"
   done
-done
+done < "$TRAB/zonas.txt"
 
 # 4. Fusión con el archivo anterior (JavaScript de macOS) y subida
 ACTUAL="$TRAB/wrf_ia.json"
-[ -s "$ACTUAL" ] || curl -fsS --max-time 30 "https://raw.githubusercontent.com/$REPO/main/data/wrf_ia.json" -o "$ACTUAL" 2>/dev/null || echo '{}' > "$ACTUAL"
+[ -s "$ACTUAL" ] || curl -fsS --max-time 30 "$RAW/wrf_ia.json" -o "$ACTUAL" 2>/dev/null || echo '{}' > "$ACTUAL"
 osascript -l JavaScript - "$TRAB" <<'JS' > "$TRAB/fusion.log" 2>&1
 ObjC.import('Foundation');
 function leer(p) { const s = $.NSString.stringWithContentsOfFileEncodingError(p, 4, null); return s.isNil() ? null : s.js; }
 function escribir(p, t) { $(t).writeToFileAtomicallyEncodingError(p, true, 4, null); }
-function run(argv) {
-  const T = argv[0], ahora = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+function listar(p) { return (ObjC.unwrap($.NSFileManager.defaultManager.contentsOfDirectoryAtPathError(p, null)) || []).map(x => ObjC.unwrap(x)); }
+function run(argv) { return fusionar(argv[0]); }
+// Arma data/wrf_ia.json con las bahías del WRF propio. Temperaturas, precipitación y máximos de viento salen del modelo,
+// no del texto de la IA. Una bahía que falla conserva el pronóstico anterior (si también es del WRF propio) y lo dice.
+function fusionar(T) {
+  const ahora = new Date().toISOString().replace(/\.\d+Z$/, 'Z'), MODELO_IA = 'Claude (suscripción, Claude Code)';
+  const L = JSON.parse(leer(T + '/wrf_local.json') || '{}');
   let act = {}; try { act = JSON.parse(leer(T + '/wrf_ia.json') || '{}'); } catch (e) {}
-  const previo = {}; (act.bahias || []).forEach(b => previo[b.codigo] = b);
-  const cambios = (leer(T + '/cambios.txt') || '').trim().split('\n').filter(Boolean).map(l => l.split('|'));
+  const previo = {}; if (act.origen === 'wrf_propio') (act.bahias || []).forEach(b => previo[b.codigo] = b);   // nunca se mezcla con el Servicio
+  const dias = JSON.parse(leer(T + '/dias.json') || '{}');
+  const ptos = {}; (L.bahias || []).forEach(b => ptos[b.nombre] = b.punto || null);
+  const cambios = (leer(T + '/cambios.txt') || '').trim().split('\n').filter(Boolean).map(l => l.split('|')[2]);
   const nuevos = {};
-  const fm = $.NSFileManager.defaultManager, lista = ObjC.unwrap(fm.contentsOfDirectoryAtPathError(T, null)) || [];
-  lista.map(x => ObjC.unwrap(x)).filter(f => /^res_.*\.json$/.test(f)).forEach(f => {
+  listar(T).filter(f => /^res_.*\.json$/.test(f)).forEach(f => {
     try { const r = JSON.parse(leer(T + '/' + f)); const so = r.structured_output || (typeof r.result === 'string' ? JSON.parse(r.result) : null);
       (so && so.bahias || []).forEach(b => { nuevos[b.codigo] = b; }); } catch (e) {}
   });
+  const marcas = {}; (leer(T + '/marcas.txt') || '').split('\n').filter(Boolean).forEach(l => { const i = l.indexOf('|'); marcas[l.slice(0, i)] = l.slice(i + 1); });
   const BAH = (leer(T + '/bahias.txt') || '').trim().split('\n').filter(Boolean).map(l => l.split('|'));
-  const marcasTxt = (leer(T + '/marcas.txt') || '').trim().split('\n').filter(Boolean);
-  const marcas = {}; marcasTxt.forEach(l => { const i = l.indexOf('|'); marcas[l.slice(0, i)] = l.slice(i + 1); });
   let ok = 0;
-  const bahias = BAH.map(([zona, nombre, cod, res]) => {
-    const base = { zona, nombre, codigo: cod, resolucion: res || '3 km', imagen: 'http://triton.directemar.cl/web/meteograma_' + cod + '.png' };
-    const n = nuevos[cod], c = cambios.find(x => x[2] === cod);
-    if (n) { ok++; if (c) marcas[cod] = c[3];
-      const { codigo, ...pr } = n; return { ...base, pronostico: pr, generado: ahora, modelo_ia: 'Claude (suscripción, Claude Code)', error: null }; }
-    const p = previo[cod] || {};
-    return { ...p, ...base, error: c ? (p.pronostico ? 'pronóstico de la corrida anterior' : 'no se pudo generar') : (p.error || null) };
+  const bahias = BAH.map(([zona, nombre, cod, res, apto]) => {
+    const base = { zona, nombre, codigo: cod, resolucion: res || null, punto: ptos[nombre] || null };
+    if (apto !== '1') return { ...base, error: 'no se publica: la malla de 12 km no resuelve el agua en este lugar' };
+    const n = nuevos[cod], D = dias[cod] || [];
+    if (n && D.length) {
+      const porFecha = {}; (n.dias || []).forEach(d => porFecha[d.fecha] = d);
+      const ds = D.filter(d => porFecha[d.fecha]).map(d => { const x = porFecha[d.fecha];
+        return { fecha: d.fecha, nubosidad: x.nubosidad, nubosidad_detalle: x.nubosidad_detalle || '', viento: x.viento,
+                 precipitacion: d.precip_mm > 0 ? (x.precipitacion || `${String(d.precip_mm).replace('.', ',')} mm`) : '',
+                 precip_mm: d.precip_mm, temp_max: d.temp_max, temp_min: d.temp_min, viento_max_kt: d.viento_max_kt, racha_max_kt: d.racha_max_kt }; });
+      if (ds.length) { ok++; marcas[cod] = L.ciclo;
+        return { ...base, ciclo: L.ciclo, pronostico: { inicializacion_utc: n.inicializacion_utc || L.ciclo.replace(/^(\d{4})(\d\d)(\d\d)(\d\d).*$/, '$1-$2-$3T$4'),
+          situacion_sinoptica: n.situacion_sinoptica, dias: ds }, generado: ahora, modelo_ia: MODELO_IA, error: null }; }
+    }
+    const p = previo[cod] || {}, falla = cambios.includes(cod);
+    return { ...p, ...base, error: falla ? (p.pronostico ? 'pronóstico de la corrida anterior' : 'no se pudo generar') : (p.error || null) };
   });
+  if (!ok) return 'nuevos 0';   // nada nuevo: no se reescribe ni se sube; se reintenta en la próxima hora
   escribir(T + '/marcas.txt', Object.entries(marcas).map(([k, v]) => k + '|' + v).join('\n') + '\n');
-  escribir(T + '/wrf_ia.json', JSON.stringify({ actualizado: ahora, modelo_ia: 'Claude (suscripción, Claude Code)', resolucion: '3, 9, 10 y 27 km',
-    fuente: 'https://meteoarmada.directemar.cl/meteo/site/edic/base/port/Modelo_meteogramas.html', estado: { nuevos: ok }, bahias }));
+  escribir(T + '/wrf_ia.json', JSON.stringify({ actualizado: ahora, modelo_ia: MODELO_IA, origen: 'wrf_propio', ciclo: L.ciclo, plazo_h: L.plazo_h || null,
+    resolucion: L.resolucion || null, fuente: [L.modelo, L.condiciones_iniciales && 'condiciones iniciales ' + L.condiciones_iniciales, L.corrido_en].filter(Boolean).join(' · '),
+    estado: { nuevos: ok }, bahias }));
   return 'nuevos ' + ok;
 }
 JS
 echo "$(ts) Fusión: $(tail -1 "$TRAB/fusion.log")"
+NUEVOS=$(tail -1 "$TRAB/fusion.log" | sed -nE 's/^nuevos ([0-9]+).*/\1/p'); NUEVOS=${NUEVOS:-0}
 [ -n "${MN_PRUEBA:-}" ] && { echo "$(ts) PRUEBA: resultado en $ACTUAL"; exit 0; }
+[ "$NUEVOS" -gt 0 ] || { echo "$(ts) Nada nuevo que subir"; exit 0; }
 
 TOKEN=$(security find-generic-password -s meteo_naval_github -a meteo_naval -w 2>/dev/null) || { echo "$(ts) ERROR: sin token de GitHub"; exit 1; }
 API="https://api.github.com/repos/$REPO/contents/data/wrf_ia.json"

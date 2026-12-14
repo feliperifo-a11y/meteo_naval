@@ -183,7 +183,12 @@ def main():
         return 0
     previo = {}
     try:
-        previo = {b["codigo"]: b for b in json.loads(SALIDA.read_text(encoding="utf-8")).get("bahias", [])}
+        actual = json.loads(SALIDA.read_text(encoding="utf-8"))
+        if actual.get("origen") == "wrf_propio":
+            # Desde el 14-12-2026 el Mac redacta wrf_ia.json desde el WRF propio: los meteogramas del Servicio no lo pisan.
+            print("WRF + IA: el archivo viene del WRF propio; no se usan los meteogramas del Servicio.")
+            return 0
+        previo = {b["codigo"]: b for b in actual.get("bahias", [])}
     except Exception:
         pass
 

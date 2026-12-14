@@ -1,7 +1,7 @@
 #!/bin/bash
 # BORRADOR DE BOLETÍN DE BAHÍA «estilo especialista», desde este Mac con la suscripción de Claude (Claude Code), sin costo de API.
 # Lo llama pronostico_ia.sh cada hora; trabaja una sola vez al día, entre las 09:00 y las 22:59 (hora de Chile), cuando
-# GitHub ya preparó las entradas con el WRF + IA de la corrida 12Z de hoy (data/evaluacion/entradas_borrador.json).
+# GitHub ya preparó las entradas con el WRF + IA de la corrida de hoy (00Z del WRF propio) (data/evaluacion/entradas_borrador.json).
 #   1. descarga las entradas: por bahía, el WRF + IA, el oleaje WW3 por período y ejemplos de boletines del especialista;
 #   2. le pide a Claude Code que redacte el boletín de las 16:00 de cada bahía imitando a los ejemplos;
 #   3. sube el resultado al repositorio como data/borradores.json (la página Desarrollo lo muestra).
@@ -25,7 +25,7 @@ curl -fsS --max-time 40 "https://meteoia.cl/data/evaluacion/entradas_borrador.js
   || { echo "$(ts) Borrador: sin entradas publicadas"; exit 0; }
 grep -q "\"fecha_base\":\"$HOY\"" "$B/entradas.json" || { echo "$(ts) Borrador: entradas aún no son de hoy"; exit 0; }
 if [ -z "${MN_FORZAR_BORRADOR:-}" ]; then
-  grep -q '"listo":true' "$B/entradas.json" || { echo "$(ts) Borrador: esperando el WRF + IA de la corrida 12Z"; exit 0; }
+  grep -q '"listo":true' "$B/entradas.json" || { echo "$(ts) Borrador: esperando el WRF + IA de la corrida de hoy"; exit 0; }
 fi
 
 INSTR='Eres meteorólogo previsionista del Servicio Meteorológico de la Armada de Chile y redactas el pronóstico de bahía que se emite a las 16:00.
