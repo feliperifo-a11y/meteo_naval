@@ -48,6 +48,11 @@ traducir_en
 curl -fsS --max-time 60 "$RAW/wrf_local.json?t=$(date +%s)" -o "$TRAB/wrf_local.json.nuevo" 2>/dev/null \
   && mv "$TRAB/wrf_local.json.nuevo" "$TRAB/wrf_local.json" \
   || { rm -f "$TRAB/wrf_local.json.nuevo"; echo "$(ts) Sin acceso a wrf_local.json"; exit 0; }
+# Serie horaria del dominio antártico (12 + 4 km), que el Mac mini publica unos 40 min después de Chile.
+# Es opcional: si no está, se redacta solo Chile y las bases antárticas esperan a la hora siguiente.
+curl -fsS --max-time 60 "$RAW/nubes_mia/antartica/wrf_antartica_local.json?t=$(date +%s)" -o "$TRAB/wrf_antartica_local.json.nuevo" 2>/dev/null \
+  && mv "$TRAB/wrf_antartica_local.json.nuevo" "$TRAB/wrf_antartica_local.json" \
+  || rm -f "$TRAB/wrf_antartica_local.json.nuevo"
 touch "$TRAB/marcas.txt"; rm -f "$TRAB/tab/"*.txt
 osascript -l JavaScript - "$TRAB" "${MN_FORZAR:-0}" <<'JS' > "$TRAB/preparar.log" 2>&1
 ObjC.import('Foundation');
@@ -60,6 +65,17 @@ function preparar(T, forzar) {
   const SITIO = { 'Arica': ['Zona Norte', 'ARICA_norte_d03'], 'Iquique': ['Zona Norte', 'IQUIQUE_norte_d03'], 'Patache': ['Zona Norte', 'PATACHE_norte_d03'], 'Tocopilla': ['Zona Norte', 'TOCOPILLA_norte_d04'], 'Antofagasta': ['Zona Norte', 'ANTOFAGASTA_norte_d04'], 'Chañaral': ['Zona Central', 'CHANARAL_norte_d05'], 'Caldera': ['Zona Central', 'CALDERA_norte_d05'], 'Huasco': ['Zona Central', 'HUASCO_centro_d06'], 'Coquimbo': ['Zona Central', 'COQUIMBO_centro_d07'], 'Los Vilos': ['Zona Central', 'LOSVILOS_centro_d08'], 'Quintero': ['Zona Central', 'QUINTERO_centro_d08'], 'Valparaíso': ['Zona Central', 'VALPARAISO_centro_d08'], 'San Antonio': ['Zona Central', 'SANANTONIO_centro_d08'], 'Juan Fernández': ['Zona Central', 'ISLAROBINSONCRUSOE_1dom_d01'], 'Constitución': ['Zona Central Sur', 'CONSTITUCION_centro_d06'], 'Lirquén': ['Zona Central Sur', 'LIRQUEN_centro_d09'], 'Talcahuano': ['Zona Central Sur', 'TALCAHUANO_centro_d09'], 'San Vicente': ['Zona Central Sur', 'SANVICENTE_centro_d09'], 'Coronel': ['Zona Central Sur', 'CORONEL_centro_d09'], 'Lota': ['Zona Central Sur', 'LOTA_centro_d09'], 'Lebu': ['Zona Central Sur', 'LEBU_centro_d09'], 'Isla Mocha': ['Zona Central Sur', 'ISLAMOCHA_centro_d06'], 'Puerto Saavedra': ['Zona Central Sur', 'PUERTOSAAVEDRA_centro_d06'], 'Valdivia': ['Zona Central Sur', 'VALDIVIA_centro_d10'], 'Corral': ['Zona Central Sur', 'CORRAL_centro_d10'], 'Puerto Montt': ['Zona Sur', 'PUERTOMONTT_sur_d12'], 'Golfo Coronado': ['Zona Sur', 'GCORONADO_sur_d12'], 'Ancud': ['Zona Sur', 'ANCUD_sur_d12'], 'Castro': ['Zona Sur', 'CASTRO_sur_d12'], 'Quellón': ['Zona Sur', 'QUELLON_sur_d12'], 'Golfo Corcovado': ['Zona Sur', 'GOLFOCORCOVADO_sur_d12'], 'Isla Guafo': ['Zona Sur', 'ISLAGUAFO_sur_d12'], 'Canal Moraleda': ['Zona Sur', 'CMORALEDA_sur_d11'], 'Puerto Chacabuco': ['Zona Sur', 'PUERTOCHACABUCO_sur_d11'], 'Golfo de Penas': ['Zona Sur', 'GOLFOPENAS_sur_d11'], 'Faro Evangelistas': ['Zona Austral', 'FAROEVANGELISTA_sur_d13'], 'Paso Tamar': ['Zona Austral', 'PASOTAMAR_sur_d13'], 'Puerto Natales': ['Zona Austral', 'PUERTONATALES_sur_d11'], 'Primera Angostura': ['Zona Austral', 'PRIMERANGOSTURA_sur_d11'], 'Seno Otway': ['Zona Austral', 'SENOOTWAY_sur_d14'], 'Punta Arenas': ['Zona Austral', 'PUNTAARENAS_sur_d14'], 'Cabo Froward': ['Zona Austral', 'FROWARD_sur_d11'], 'Paso Brecknock': ['Zona Austral', 'BRECKNOCK_sur_d15'], 'Paso Tortuoso': ['Zona Austral', 'TORTUOSO_sur_d11'], 'Puerto Williams': ['Zona Austral', 'PUERTOWILLIAMS_sur_d11'], 'Cabo de Hornos': ['Zona Austral', 'CABODEHORNOS_sur_d11'] };
   const L = JSON.parse(leer(T + '/wrf_local.json') || '{}');
   if (!L.ciclo || !(L.bahias || []).length) return 'cambios 0 (wrf_local.json sin corrida)';
+  // Bases antárticas: vienen del dominio antártico, que tiene su propio ciclo (se marca por bahía).
+  const ANT = { 'Bahía Fildes': 'A_FILDES_Antartica_d02', 'Base Prat': 'A_BASEPRAT_Antartica_d02', 'Isla Decepción': 'A_DECEPCION_Antartica_d02',
+    'Bahía Whisky': 'A_BAHIAWHISKY_Antartica_d02', 'Base O’Higgins': 'A_BASEOHIGGINS_Antartica_d02', 'Paso Antarctic': 'A_ANTARCTIC_Antartica_d02',
+    'Caleta Snow': 'A_CALETASNOW_Antartica_d02', 'Estrecho Gerlache': 'A_GERLACHE_Antartica_d02', 'Bahía Paraíso': 'A_BAHIAPARAISO_Antartica_d02',
+    'Base Yelcho': 'A_BAHIASOUTH_Antartica_d02', 'Base Esperanza': 'A_ESPERANZA_Antartica', 'Base Marambio': 'A_MARAMBIO_Antartica',
+    'Estación Palmer': 'A_PALMER_Antartica', 'Base Carvajal': 'A_CARVAJAL_Antartica', 'Estación Rothera': 'A_ROTHERA_Antartica' };
+  Object.keys(ANT).forEach(n => SITIO[n] = ['Zona Antártica', ANT[n]]);
+  L.bahias.forEach(b => b._ciclo = L.ciclo);
+  try { const A = JSON.parse(leer(T + '/wrf_antartica_local.json') || '{}');
+    if (A.ciclo) (A.bahias || []).forEach(b => { if (ANT[b.nombre]) L.bahias.push(Object.assign({}, b, { _ciclo: A.ciclo })); }); } catch (e) {}
+  const ciclos = {};
   const marcas = {}; (leer(T + '/marcas.txt') || '').split('\n').filter(Boolean).forEach(l => { const i = l.indexOf('|'); marcas[l.slice(0, i)] = l.slice(i + 1); });
   const pad = n => String(n).padStart(2, '0'), r1 = x => x == null ? '–' : String(Math.round(x * 10) / 10).replace('.', ',');
   const ROSA = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
@@ -73,6 +89,8 @@ function preparar(T, forzar) {
   for (const b0 of L.bahias) {
     const s = SITIO[b0.nombre]; if (!b0.codigo && !s) { fuera.push(b0.nombre); continue; }
     const b = Object.assign({}, b0, { codigo: b0.codigo || s[1], zona: s ? s[0] : b0.zona });
+    ciclos[b.codigo] = b._ciclo;
+    const iniB = b._ciclo.replace(/^(\d{4})(\d\d)(\d\d)(\d\d).*$/, '$1-$2-$3T$4');
     const p = b.punto || {}, apto = p.confiable !== false && p.sobre_mar !== false;
     filas.push([b.zona, b.nombre, b.codigo, b.resolucion || '', apto ? 1 : 0].join('|'));
     const H = (b.horas || []).slice().sort((x, y) => x.hora < y.hora ? -1 : 1);
@@ -89,9 +107,9 @@ function preparar(T, forzar) {
     if (!regional && (b.regional || []).length) regional = 'Anticiclón del Pacífico según el modelo (hora UTC: centro, presión): ' +
       b.regional.filter(r => r.anticiclon).map(r => `${r.hora.slice(8, 10)}/${r.hora.slice(11, 13)}Z ${Math.abs(r.anticiclon.lat).toFixed(1)}°S ${Math.abs(r.anticiclon.lon).toFixed(1)}°W ${Math.round(r.anticiclon.hpa)} hPa`).join('; ');
     if (!apto || !dias[b.codigo].length) continue;
-    if (forzar || marcas[b.codigo] !== L.ciclo) cambios.push([b.zona, b.nombre, b.codigo].join('|'));
+    if (forzar || marcas[b.codigo] !== b._ciclo) cambios.push([b.zona, b.nombre, b.codigo].join('|'));
     const t = [`### ${b.nombre} (codigo ${b.codigo}) · malla ${b.resolucion || '–'} · punto del modelo ${Math.abs(p.lat || 0).toFixed(2)}°S ${Math.abs(p.lon || 0).toFixed(2)}°W, a ${r1(p.dist_km)} km de la bahía`,
-      `inicializacion_utc: ${ini}`,
+      `inicializacion_utc: ${iniB}`,
       'Resumen diario (hora de Chile; temperaturas y precipitación definitivas, calculadas de la serie horaria):'];
     dias[b.codigo].forEach(d => t.push(`- ${d.fecha} (${d.horas} h): T mín ${d.temp_min} °C, T máx ${d.temp_max} °C, viento máx ${d.viento_max_kt} kt, racha máx ${d.racha_max_kt == null ? '–' : d.racha_max_kt + ' kt'}, precipitación ${r1(d.precip_mm)} mm` + (d.nieve_mm > 0 ? `, nieve ${r1(d.nieve_mm)} mm` : '')));
     t.push('Serie cada 3 h (hora de Chile) | viento 10 m: dirección (grados y rumbo) e intensidad kt | racha kt | T 2 m °C | HR % | presión NMM hPa | nubes baja/media/alta % | pp 3 h mm | z500 m | T850 °C | viento 500 hPa');
@@ -105,6 +123,7 @@ function preparar(T, forzar) {
   escribir(T + '/bahias.txt', filas.join('\n') + '\n');
   escribir(T + '/cambios.txt', cambios.length ? cambios.join('\n') + '\n' : '');
   escribir(T + '/dias.json', JSON.stringify(dias));
+  escribir(T + '/ciclos.json', JSON.stringify(ciclos));
   escribir(T + '/regional.txt', regional);
   return 'cambios ' + cambios.length + ' (corrida ' + L.ciclo + (fuera.length ? '; sin código en el sitio: ' + fuera.join(', ') : '') + ')';
 }
@@ -113,7 +132,7 @@ N=$(tail -1 "$TRAB/preparar.log" | sed -nE 's/^cambios ([0-9]+).*/\1/p'); N=${N:
 [ "$N" -gt 0 ] || { echo "$(ts) Sin corrida nueva ($(tail -1 "$TRAB/preparar.log"))"; exit 0; }
 echo "$(ts) WRF propio: $(tail -1 "$TRAB/preparar.log")"
 
-INSTR='Eres meteorólogo marino. Para cada bahía recibes la salida del modelo WRF 4.8.1 (ARW) propio, corrido en un equipo local con condiciones iniciales del GFS 0,25°: malla de 3 km en la zona central y de 12 km en el resto. Cada bahía trae un resumen diario calculado de la serie horaria y una tabla cada 3 horas en hora de Chile (UTC-3): viento a 10 m (dirección desde donde sopla, en grados y rumbo, e intensidad en nudos), racha, temperatura y humedad relativa a 2 m, presión a nivel del mar, fracción de nubes baja, media y alta, precipitación acumulada en 3 horas, altura de 500 hPa, temperatura de 850 hPa y viento en 500 hPa. Al comienzo va la posición del anticiclón del Pacífico según el modelo.
+INSTR='Eres meteorólogo marino. Para cada bahía recibes la salida del modelo WRF 4.8.1 (ARW) propio, corrido en un equipo local con condiciones iniciales del GFS 0,25°: malla de 3 km entre Coquimbo y Puerto Chacabuco y de 12 km en el resto; en la Península Antártica, dominio propio de 12 km con malla de 4 km en las Shetland del Sur y el estrecho de Gerlache. Cada bahía trae un resumen diario calculado de la serie horaria y una tabla cada 3 horas en hora de Chile (UTC-3): viento a 10 m (dirección desde donde sopla, en grados y rumbo, e intensidad en nudos), racha, temperatura y humedad relativa a 2 m, presión a nivel del mar, fracción de nubes baja, media y alta, precipitación acumulada en 3 horas, altura de 500 hPa, temperatura de 850 hPa y viento en 500 hPa. Al comienzo va la posición del anticiclón del Pacífico según el modelo.
 Para cada bahía, y solo para los días que trae su resumen diario:
 - situacion_sinoptica: una o dos frases deducidas de los datos (tendencia de presión, altura de 500 hPa, temperatura de 850 hPa, viento en altura, precipitación y posición del anticiclón); usa dorsal o vaguada en altura, baja segregada, sistema frontal, vaguada costera o alta presión solo si los datos lo respaldan; si la señal es débil, dilo.
 - nubosidad: exactamente "Cubierto", "Nublado", "Parcial" o "Despejado", según la fracción de nubes del día (la mayor de las tres capas); nubosidad_detalle opcional y breve (ej. "nubosidad baja en la mañana").
@@ -186,6 +205,8 @@ function fusionar(T) {
   const previo = {}; if (act.origen === 'wrf_propio') (act.bahias || []).forEach(b => previo[b.codigo] = b);   // nunca se mezcla con el Servicio
   const dias = JSON.parse(leer(T + '/dias.json') || '{}');
   const ptos = {}; (L.bahias || []).forEach(b => ptos[b.nombre] = b.punto || null);
+  try { (JSON.parse(leer(T + '/wrf_antartica_local.json') || '{}').bahias || []).forEach(b => { if (!(b.nombre in ptos)) ptos[b.nombre] = b.punto || null; }); } catch (e) {}
+  const ciclos = JSON.parse(leer(T + '/ciclos.json') || '{}');
   const cambios = (leer(T + '/cambios.txt') || '').trim().split('\n').filter(Boolean).map(l => l.split('|')[2]);
   const nuevos = {};
   listar(T).filter(f => /^res_.*\.json$/.test(f)).forEach(f => {
@@ -205,8 +226,9 @@ function fusionar(T) {
         return { fecha: d.fecha, nubosidad: x.nubosidad, nubosidad_detalle: x.nubosidad_detalle || '', viento: x.viento,
                  precipitacion: d.precip_mm > 0 ? (x.precipitacion || `${String(d.precip_mm).replace('.', ',')} mm`) : '',
                  precip_mm: d.precip_mm, temp_max: d.temp_max, temp_min: d.temp_min, viento_max_kt: d.viento_max_kt, racha_max_kt: d.racha_max_kt }; });
-      if (ds.length) { ok++; marcas[cod] = L.ciclo;
-        return { ...base, ciclo: L.ciclo, pronostico: { inicializacion_utc: n.inicializacion_utc || L.ciclo.replace(/^(\d{4})(\d\d)(\d\d)(\d\d).*$/, '$1-$2-$3T$4'),
+      const cb = ciclos[cod] || L.ciclo;
+      if (ds.length) { ok++; marcas[cod] = cb;
+        return { ...base, ciclo: cb, pronostico: { inicializacion_utc: n.inicializacion_utc || cb.replace(/^(\d{4})(\d\d)(\d\d)(\d\d).*$/, '$1-$2-$3T$4'),
           situacion_sinoptica: n.situacion_sinoptica, dias: ds }, generado: ahora, modelo_ia: MODELO_IA, error: null }; }
     }
     const p = previo[cod] || {}, falla = cambios.includes(cod);
