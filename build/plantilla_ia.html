@@ -11,7 +11,8 @@
 <meta name="theme-color" content="#0f2a44">
 <meta name="apple-mobile-web-app-title" content="MeteoIA">
 <meta name="application-name" content="MeteoIA">
-<style>/*LEAFLET_CSS*/.mantTag{display:inline-block;margin-right:6px;padding:1px 6px;border-radius:999px;
+<style>/*LEAFLET_CSS*//* En la barra de botones del pronóstico la marca va en línea, no colgando. */
+.mantTag{position:static;display:inline-block;margin-right:6px;padding:1px 6px;border-radius:999px;
   background:#f0a030;color:#2b1a00;font-size:10px;font-weight:800;letter-spacing:.3px;
   vertical-align:middle;animation:none}
 </style>
@@ -928,8 +929,9 @@ setInterval(async () => {
       if (a.querySelector('.mantTag')) return;
       // Reemplaza el distintivo de atraso: decir las dos cosas a la vez sobra.
       a.querySelectorAll('.badge').forEach(x => x.remove());
+      a.classList.add('mant');
       const s = document.createElement('span');
-      s.className = 'badge mantTag'; s.dataset.i18n = 'no'; s.textContent = 'EN MANTENIMIENTO';
+      s.className = 'badge mantTag'; s.dataset.i18n = 'no'; s.textContent = 'MANTENIMIENTO';
       a.title = m.titulo + (m.detalle ? ' · ' + m.detalle : '');
       a.prepend(s);
     });
