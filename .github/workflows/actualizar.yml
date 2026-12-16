@@ -284,7 +284,7 @@ jobs:
           python scripts/sanear_datos.py
           python scripts/construir_index.py
           mkdir -p _site/data/geo
-          cp index.html dashboard.html carta.html rutas.html casosar.html ia.html wrfia.html monan.html pronosticos.html hielos.html nuevo.html sitemap.xml robots.txt version.txt sw.js sw-app.js favicon.ico apple-touch-icon.png apple-touch-icon-precomposed.png _site/
+          cp index.html dashboard.html carta.html rutas.html casosar.html ia.html wrfia.html monan.html minera.html pronosticos.html hielos.html nuevo.html sitemap.xml robots.txt version.txt sw.js sw-app.js favicon.ico apple-touch-icon.png apple-touch-icon-precomposed.png _site/
           cp -r app _site/
           mkdir -p _site/media && cp media/meteoia_intro.mp4 media/meteoia_intro.jpg media/mia_intro.mp4 media/mia_intro.jpg _site/media/
           cp data/geo/talcahuano.geojson data/geo/talcahuano.kml _site/data/geo/
@@ -320,15 +320,16 @@ jobs:
         env:
           STATICRYPT_PASSWORD: ${{ secrets.DESARROLLO_CLAVE }}
         run: |
-          if [ -z "$STATICRYPT_PASSWORD" ]; then echo "::warning::Falta el secreto DESARROLLO_CLAVE: Desarrollo se publica sin clave"; exit 0; fi
+          if [ -z "$STATICRYPT_PASSWORD" ]; then echo "::warning::Falta el secreto DESARROLLO_CLAVE: Desarrollo y la página de puertos mineros se publican sin clave"; exit 0; fi
           SAL=$(printf 'meteoia-desarrollo-%s' "$STATICRYPT_PASSWORD" | sha256sum | cut -c1-32)
           mkdir -p _cifrado
-          npx --yes staticrypt@3.5.4 _site/dashboard.html -c false -s "$SAL" -d _cifrado --short --remember 30 \
+          npx --yes staticrypt@3.5.4 _site/dashboard.html _site/minera.html -c false -s "$SAL" -d _cifrado --short --remember 30 \
             --template-title "MeteoIA · Desarrollo" --template-instructions "Página de desarrollo de MeteoIA: acceso restringido." \
             --template-button "Entrar" --template-placeholder "Clave" --template-remember "Recordar en este equipo (30 días)" \
             --template-error "Clave incorrecta" --template-color-primary "#2f7bff" --template-color-secondary "#0b1d33"
           grep -q "staticrypt" _cifrado/dashboard.html
-          mv _cifrado/dashboard.html _site/dashboard.html
+          grep -q "staticrypt" _cifrado/minera.html
+          mv _cifrado/dashboard.html _cifrado/minera.html _site/
           echo "Desarrollo cifrado ($(wc -c < _site/dashboard.html) bytes)"
 
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
