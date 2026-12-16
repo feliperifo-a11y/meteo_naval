@@ -8,12 +8,15 @@ la rapidez del viento, su dirección y la ráfaga máxima del período, en la gr
 
 Cada plazo se escribe como un archivo binario de un byte por valor (data/ecmwf/fXXX.bin); data/ecmwf/indice.json
 describe la grilla, la codificación y los plazos. Si la corrida no cambió, no hace nada; si el sitio publicado
-ya la tiene, la copia desde ahí. Nunca hace fallar el flujo de trabajo.
+ya la tiene, la copia desde ahí. Si a la corrida le faltan plazos (el repositorio S3 responde 503 cuando se le pide
+demasiado rápido), los vuelve a pedir en las ejecuciones siguientes hasta completarla; indice.json los lista en
+"faltan". Nunca hace fallar el flujo de trabajo.
 """
 import json
 import os
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -80,9 +83,55 @@ def corrida_completa(ahora):
             r = pedir(url(corrida, PLAZOS[-1], "index"), timeout=30)
             if '"10u"' in r.text:
                 return corrida
-        except Exception:
-            pass
+        except requests.HTTPError as e:
+            if e.response is None or e.response.status_code not in (403, 404):
+                log(f"Viento ECMWF: no se pudo confirmar la corrida {corrida:%Y%m%d%H}:", repr(e))
+        except Exception as e:
+            log(f"Viento ECMWF: no se pudo confirmar la corrida {corrida:%Y%m%d%H}:", repr(e))
     return None
+
+
+GRILLA = ("lat0", "lon0", "dlat", "dlon", "nlat", "nlon")
+
+
+def faltantes(idx):
+    hay = {p["paso"] for p in idx.get("plazos", [])}
+    return [p for p in PLAZOS if p not in hay]
+
+
+def escribir_indice(idx):
+    idx["faltan"] = faltantes(idx)
+    idx["plazos_previstos"] = PLAZOS
+    INDICE.write_text(json.dumps(idx, separators=(",", ":")), encoding="utf-8")
+
+
+def completar(corrida, idx, limite_s=300):
+    """Pide de nuevo los plazos que faltan en una corrida ya publicada y actualiza el índice."""
+    falta = faltantes(idx)
+    if not falta:
+        return
+    t0, nuevos = time.monotonic(), []
+    for p in falta:
+        if time.monotonic() - t0 > limite_s:
+            log("Viento ECMWF: se acabó el tiempo para completar; se sigue en la próxima ejecución")
+            break
+        try:
+            malla = plazo(corrida, p)
+        except Exception as e:
+            log(f"Viento ECMWF: plazo {p} h sigue sin estar disponible:", repr(e))
+            continue
+        if any(malla[k] != idx.get(k) for k in GRILLA):
+            log(f"Viento ECMWF: plazo {p} h con grilla distinta; se descarta")
+            (CARPETA / f"f{p:03d}.bin").unlink(missing_ok=True)
+            continue
+        nuevos.append({"paso": p, "archivo": f"f{p:03d}.bin",
+                       "valido": (corrida + timedelta(hours=p)).strftime("%Y-%m-%dT%H:%MZ")})
+    if nuevos:
+        idx["plazos"] = sorted(idx["plazos"] + nuevos, key=lambda x: x["paso"])
+        idx["completado"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    escribir_indice(idx)
+    log(f"Viento ECMWF: {idx['clave']} completada con {len(nuevos)} plazos; faltan {len(idx['faltan'])}"
+        + (f" ({', '.join(map(str, idx['faltan']))} h)" if idx["faltan"] else ""))
 
 
 def decodificar(grib):
@@ -198,10 +247,18 @@ def main():
     clave = corrida.strftime("%Y%m%d%H")
     previo = leer(INDICE, {})
     if previo.get("clave") == clave and previo.get("version") == VERSION:
-        log("Viento ECMWF: sin cambios", clave); return
-    if copiar_publicado(clave):
+        if faltantes(previo):
+            completar(corrida, previo)
+        else:
+            log("Viento ECMWF: sin cambios", clave)
         return
-    with ThreadPoolExecutor(max_workers=3) as ex:
+    if copiar_publicado(clave):
+        copiado = leer(INDICE, {})
+        if faltantes(copiado):
+            completar(corrida, copiado)
+        return
+    # Dos descargas en paralelo: con más, el repositorio S3 responde 503 y quedan plazos sin bajar.
+    with ThreadPoolExecutor(max_workers=2) as ex:
         futuros = {p: ex.submit(plazo, corrida, p) for p in PLAZOS}
     mallas, plazos = [], []
     for p, fut in futuros.items():
@@ -221,12 +278,13 @@ def main():
         "plazos": plazos,
         "fuente": "ECMWF IFS 0,1° · datos abiertos CC-BY-4.0",
     }
-    INDICE.write_text(json.dumps(indice, separators=(",", ":")), encoding="utf-8")
+    escribir_indice(indice)
     vigentes = {p["archivo"] for p in plazos}
     for f in CARPETA.glob("f*.bin"):
         if f.name not in vigentes:
             f.unlink()
-    log(f"Viento ECMWF: {clave} · {len(plazos)} plazos · {indice['nlat']}×{indice['nlon']} puntos")
+    log(f"Viento ECMWF: {clave} · {len(plazos)} plazos · {indice['nlat']}×{indice['nlon']} puntos"
+        + (f" · faltan {', '.join(map(str, indice['faltan']))} h (se reintentan en la próxima ejecución)" if indice["faltan"] else ""))
 
 
 if __name__ == "__main__":
