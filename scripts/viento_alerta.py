@@ -11,7 +11,10 @@ Es una estimación automática: no constituye aviso.
 Viento "general Norte" = componente norte (procedencia de 270° a 90° pasando por el norte); "general Sur" = componente sur.
 Criterio de MeteoIA para "viento general" (el PD no lo define): el umbral se cumple en al menos el 10 % de los puntos del
 área (mínimo 2 puntos) durante al menos dos plazos consecutivos del modelo (6 h hasta 72 h; 12 h después).
-Si la corrida no cambió, solo se actualiza la marca de avisos oficiales vigentes. Nunca hace fallar el flujo.
+Dos plazos son consecutivos solo si no falta ningún plazo del modelo entre ellos. Los días del horizonte 0–120 h sin
+ningún plazo descargado se publican en "fechas" sin celda (la página los muestra como "sin datos"), y los días con
+plazos faltantes llevan "incompleto". Si la corrida no cambió y tampoco su número de plazos, solo se actualiza la marca
+de avisos oficiales vigentes. Nunca hace fallar el flujo.
 """
 import json
 import math
@@ -31,7 +34,9 @@ ECMWF = DATA / "ecmwf"
 SALIDA = DATA / "viento_alerta.json"
 TZ = ZoneInfo("America/Santiago")
 VERSION = 1     # criterios (la persistencia solo compara corridas con la misma versión)
-FORMATO = 2     # contenido del archivo; si cambia, se recalcula aunque la corrida sea la misma
+FORMATO = 3     # contenido del archivo; si cambia, se recalcula aunque la corrida sea la misma
+# Plazos que publica scripts/ecmwf_viento.py (si indice.json no trae "plazos_previstos").
+PLAZOS_ECMWF = list(range(0, 73, 3)) + list(range(78, 121, 6))
 CORRIDAS_HISTORIAL = 3
 FRAC_MIN, PUNTOS_MIN, PLAZOS_MIN = 0.10, 2, 2
 SUBMUESTREO = 2          # 0,2° a partir de la grilla de 0,1°
@@ -151,7 +156,12 @@ def leer_ecmwf():
         pasos.append({"valido": datetime.fromisoformat(p["valido"].replace("Z", "+00:00")), "paso": p["paso"], **campos})
     if len(pasos) < 5:
         return None
-    return {"indice": idx, "lats": lats, "lons": lons, "pasos": pasos}
+    corrida = datetime.strptime(idx["corrida"], "%Y-%m-%dT%HZ").replace(tzinfo=timezone.utc)
+    previstos = idx.get("plazos_previstos") or PLAZOS_ECMWF
+    hay = {p["paso"] for p in pasos}
+    return {"indice": idx, "lats": lats, "lons": lons, "pasos": pasos, "corrida": corrida,
+            "previstos": [corrida + timedelta(hours=h) for h in previstos],
+            "faltan": [h for h in previstos if h not in hay]}
 
 
 def seleccionar(ec):
@@ -255,8 +265,12 @@ def condiciones(a, vel, dirc):
     return cond
 
 
-def evaluar_area(a, pts, vel, dirc, raf, validos):
+def evaluar_area(a, pts, vel, dirc, raf, validos, previstos=None):
     n = vel.shape[1]
+    previstos = previstos or validos
+    orden = {v: k for k, v in enumerate(previstos)}
+    # consecutivos en la secuencia del modelo: un plazo faltante corta el tramo
+    seguido = [orden.get(validos[f + 1], -9) - orden.get(validos[f], -99) == 1 for f in range(len(validos) - 1)]
     cond = condiciones(a, vel, dirc)
     activo = {}
     for k, c in cond.items():
@@ -267,7 +281,7 @@ def evaluar_area(a, pts, vel, dirc, raf, validos):
         while f < len(cumple):   # tramos de al menos PLAZOS_MIN plazos consecutivos
             if cumple[f]:
                 g = f
-                while g + 1 < len(cumple) and cumple[g + 1]:
+                while g + 1 < len(cumple) and cumple[g + 1] and seguido[g]:
                     g += 1
                 if g - f + 1 >= PLAZOS_MIN:
                     dur[f:g + 1] = True
@@ -281,6 +295,10 @@ def evaluar_area(a, pts, vel, dirc, raf, validos):
     for d in dias:
         fs = [f for f, v in enumerate(validos) if v.astimezone(TZ).date() == d]
         celda = {"fecha": d.isoformat(), "cat": None, "plazos": len(fs)}
+        esperados = sum(1 for v in previstos if v.astimezone(TZ).date() == d)
+        if len(fs) < esperados:
+            celda["incompleto"] = True
+            celda["plazos_previstos"] = esperados
         vmax = np.nanmax(vel[fs]) if len(fs) and np.isfinite(vel[fs]).any() else None
         celda["vmax"] = None if vmax is None else round(float(vmax))
         if vmax is not None:
@@ -380,7 +398,8 @@ def main():
             marcar_avisos(previo); escribir(previo)
         return
     clave = ec["indice"]["clave"]
-    if previo.get("clave") == clave and previo.get("version") == VERSION and previo.get("formato") == FORMATO and not os.environ.get("FORZAR"):
+    if (previo.get("clave") == clave and previo.get("version") == VERSION and previo.get("formato") == FORMATO
+            and previo.get("n_plazos") == len(ec["pasos"]) and not os.environ.get("FORZAR")):
         marcar_avisos(previo); escribir(previo)
         print("Alerta de viento: sin corrida nueva", clave, "(avisos oficiales revisados)"); return
     validos = [p["valido"] for p in ec["pasos"]]
@@ -393,7 +412,7 @@ def main():
             else:
                 pts = puntos[a["id"]]
                 vel, dirc, raf = serie_ecmwf(ec, pts)
-            z = evaluar_area(a, pts, vel, dirc, raf, validos)
+            z = evaluar_area(a, pts, vel, dirc, raf, validos, ec["previstos"])
             if a.get("openmeteo"):
                 z["fuente"] = "ECMWF IFS 0,25° (Open-Meteo)"
         except Exception as e:
@@ -404,19 +423,24 @@ def main():
         zonas.append(z)
     if not zonas:
         print("Alerta de viento: ninguna área evaluada; se mantiene lo anterior"); return
-    fechas = sorted({c["fecha"] for z in zonas for c in z["celdas"]})
+    hoy = datetime.now(TZ).date()
+    # todos los días del horizonte del modelo, también los que quedaron sin ningún plazo descargado
+    fechas = sorted({c["fecha"] for z in zonas for c in z["celdas"]}
+                    | {v.astimezone(TZ).date().isoformat() for v in ec["previstos"] if v.astimezone(TZ).date() >= hoy})
     res = {
         "version": VERSION, "formato": FORMATO, "clave": clave, "corrida": ec["indice"]["corrida"],
         "generado": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "fuente": "ECMWF IFS 0,1° (datos abiertos CC-BY-4.0), viento a 10 m, 0–120 h",
         "fechas": fechas, "zonas": zonas, "categorias": {k: v[1] for k, v in CATS.items()},
         "criterios": CRITERIOS, "fallas": fallas,
+        "n_plazos": len(ec["pasos"]), "faltan": ec["faltan"],
     }
     persistencia(res, previo)
     marcar_avisos(res, coords)
     escribir(res)
     n = sum(1 for z in zonas for c in z["celdas"] if c["cat"])
-    print(f"Alerta de viento: {clave} · {sum(z['n_puntos'] for z in zonas)} puntos · {n} días-área con aviso estimado")
+    print(f"Alerta de viento: {clave} · {sum(z['n_puntos'] for z in zonas)} puntos · {n} días-área con aviso estimado"
+          + (f" · faltan plazos {', '.join(map(str, ec['faltan']))} h" if ec["faltan"] else ""))
 
 
 if __name__ == "__main__":

@@ -58,7 +58,8 @@ function crearAlertaViento(L, map, h) {
     const fechas = d.fechas.filter(f => f >= h0);
     const viejo = Date.now() - new Date(d.generado) > 20 * 3600e3;
     sub.innerHTML = `Corrida ${escH(d.corrida.replace('T', ' ').replace('Z', ' UTC'))} · ${escH(d.fuente)} · procesada ${escH(horaChile(d.generado))} (hora Chile). Cada área va desde la costa hasta su límite oceánico, sin aguas interiores.`
-      + (viejo ? ' <b class="mar-viejo">Datos con más de 20 h: la corrida no se ha actualizado.</b>' : '');
+      + (viejo ? ' <b class="mar-viejo">Datos con más de 20 h: la corrida no se ha actualizado.</b>' : '')
+      + (d.faltan && d.faltan.length ? ` <b class="mar-viejo">Faltan plazos del modelo (${escH(d.faltan.join(', '))} h): los días marcados «–» no tienen datos y los marcados con * están incompletos. Se reintentan en las próximas actualizaciones.</b>` : '');
     const dia = f => Math.round((new Date(f + 'T12:00:00Z') - new Date(h0 + 'T12:00:00Z')) / 864e5);
     const grupoDe = f => dia(f) < 1 ? 0 : dia(f) < 3 ? 1 : 2;
     const tramos = [];
@@ -70,12 +71,12 @@ function crearAlertaViento(L, map, h) {
       html += `<tr><th class="mar-z" title="${escH(z.nombre)}">${escH(z.id)}</th>`;
       fechas.forEach(f => {
         const i = z.celdas.findIndex(c => c.fecha === f), c = z.celdas[i];
-        if (!c) { html += '<td><span class="mar-c vto-sd" title="Sin datos">–</span></td>'; return; }
+        if (!c) { html += '<td><span class="mar-c vto-sd" title="Sin datos del modelo para este día: no indica ausencia de aviso">–</span></td>'; return; }
         const k = CAT[c.cat] || NADA, p = c.persistencia || [0, 0], esSel = sel && sel[0] === zi && sel[1] === i;
         const rg = c.rango ? `${c.dir_dom != null ? rosa(c.dir_dom) + ' ' : ''}${c.rango[0]}/${c.rango[1]} kt` : '';
-        const tit = `${z.nombre} · ${fechaLarga(f)}: ${k.txt}${c.cat ? ` (${c.vel} kt del ${rosa(c.dir)})` : ''}${rg ? ` · viento ${rg}` : ''}${c.cat && p[1] > 1 ? ` · ${p[0]} de ${p[1]} corridas` : ''}${c.aviso ? ' · aviso oficial vigente' : ''}`;
+        const tit = `${z.nombre} · ${fechaLarga(f)}: ${k.txt}${c.cat ? ` (${c.vel} kt del ${rosa(c.dir)})` : ''}${rg ? ` · viento ${rg}` : ''}${c.cat && p[1] > 1 ? ` · ${p[0]} de ${p[1]} corridas` : ''}${c.aviso ? ' · aviso oficial vigente' : ''}${c.incompleto ? ` · datos incompletos (${c.plazos} de ${c.plazos_previstos} plazos)` : ''}`;
         html += `<td><button type="button" class="mar-c ${k.cls}${c.aviso ? ' mav' : ''}${esSel ? ' sel' : ''}" data-z="${zi}" data-i="${i}" title="${escH(tit)}" aria-label="${escH(tit)}">`
-          + `${k.corto ? `<b>${k.corto}</b>` : ''}${c.rango ? `<small class="mar-rg">${c.rango[0]}/${c.rango[1]}</small>` : ''}</button></td>`;
+          + `${k.corto ? `<b>${k.corto}</b>` : ''}${c.incompleto ? '<sup>*</sup>' : ''}${c.rango ? `<small class="mar-rg">${c.rango[0]}/${c.rango[1]}</small>` : ''}</button></td>`;
       });
       html += '</tr>';
     });
@@ -104,6 +105,7 @@ function crearAlertaViento(L, map, h) {
     } else if (c.vmax != null) {
       t += `<p>${c.rango ? `Viento en el área: ${c.dir_dom != null ? escH(rosa(c.dir_dom)) + ' ' : ''}${c.rango[0]}/${c.rango[1]} kt. ` : ''}Máximo puntual: ${c.vmax} kt, bajo los parámetros de aviso (o sin la extensión y duración requeridas).</p>`;
     }
+    if (c.incompleto) t += `<p class="mar-nota">Datos incompletos: ${c.plazos} de ${c.plazos_previstos} plazos del modelo para este día. Un aviso podría no aparecer.</p>`;
     if (c.aviso) t += `<p class="mar-nota mar-nota-av">Aviso oficial de viento vigente: ${escH(c.aviso)}.</p>`;
     const n = Math.round((new Date(c.fecha + 'T12:00:00Z') - new Date(hoy() + 'T12:00:00Z')) / 864e5);
     t += `<p class="mar-nota">${n < 1 ? 'Plazo menor que las 24 h de antelación que exige el PD OPE-07 para emitir el aviso.' : n < 3 ? 'Alerta preventiva: plazo de 1 a 2 días.' : 'Perspectiva: plazo de 3 a 5 días; la confianza disminuye con el plazo.'}</p>`;
