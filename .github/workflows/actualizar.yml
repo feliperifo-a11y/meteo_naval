@@ -320,7 +320,7 @@ jobs:
         env:
           STATICRYPT_PASSWORD: ${{ secrets.DESARROLLO_CLAVE }}
         run: |
-          if [ -z "$STATICRYPT_PASSWORD" ]; then echo "::warning::Falta el secreto DESARROLLO_CLAVE: Desarrollo se publica sin clave y sin la página de la minera"; rm -f _site/minera.html; exit 0; fi
+          if [ -z "$STATICRYPT_PASSWORD" ]; then echo "::warning::Falta el secreto DESARROLLO_CLAVE: Desarrollo y la página de puertos mineros se publican sin clave"; exit 0; fi
           SAL=$(printf 'meteoia-desarrollo-%s' "$STATICRYPT_PASSWORD" | sha256sum | cut -c1-32)
           mkdir -p _cifrado
           npx --yes staticrypt@3.5.4 _site/dashboard.html _site/minera.html -c false -s "$SAL" -d _cifrado --short --remember 30 \
