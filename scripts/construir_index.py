@@ -182,6 +182,12 @@ html_monan = (leer(B / "plantilla_monan.html").replace("/*LEAFLET_CSS*/", leer(B
 (R / "monan.html").write_text(con_meta(preparar_app(con_idioma(html_monan)), "monan.html", "Corrida experimental del modelo MONAN a 3 km sobre el golfo de Arauco: viento, temperatura, precipitación y verificación diaria contra estaciones."), encoding="utf-8")
 print(f"monan.html: {len(html_monan) / 1024:.0f} KB")
 
+# Pronósticos portuarios para una minera (prueba, se abre desde Desarrollo): sin buscadores ni mapa del sitio.
+html_minera = (leer(B / "plantilla_minera.html").replace("/*LEAFLET_CSS*/", leer(B / "leaflet.css")).replace("/*LEAFLET_JS*/", leer(B / "leaflet.js"))
+               .replace("/*DATA*/", "const LAND = " + leer(D / "geo" / "land.json") + ";"))
+(R / "minera.html").write_text(preparar_app(html_minera), encoding="utf-8")
+print(f"minera.html: {len(html_minera) / 1024:.0f} KB")
+
 # Página de pronósticos marítimos publicados (bahías y áreas): misma estructura que la de WRF + IA.
 html_pron = (leer(B / "plantilla_pron.html").replace("/*LEAFLET_CSS*/", leer(B / "leaflet.css")).replace("/*LEAFLET_JS*/", leer(B / "leaflet.js"))
              .replace("/*DATA*/", datos_ia).replace("/*IA_COMUN*/", leer(B / "ia_comun.js")).replace("/*INSTALAR*/", leer(B / "instalar.js") + "\n" + leer(B / "estadisticas.js")))
