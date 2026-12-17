@@ -24,8 +24,8 @@ main>*{min-width:0}.todo{grid-column:1/-1}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .card h2{margin:0 0 8px;font-size:15px}.fila{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .nota{font-size:12.5px;color:var(--mut);margin:6px 0 0}
-#resumen{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.puerto{display:block;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+#resumen{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.puerto{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
 .puerto[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .puerto dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:6px 0 4px;font-size:13px}.puerto dt{color:var(--mut)}.puerto dd{margin:0}.pill.ok{background:#1d6b3f;color:#fff}.pill.res{background:#f2a900;color:#221600}.pill.par{background:#c93420;color:#fff}
 .puerto b{font-size:16px}.puerto p{margin:3px 0 0;font-size:13px}.puerto small{color:var(--mut);font-size:12.5px}
@@ -61,6 +61,7 @@ svg{display:block;width:100%}svg text{fill:var(--mut);font:11px system-ui}
 details summary{cursor:pointer;font-weight:600}.of ul{margin:6px 0 0;padding-left:18px;font-size:13px}.of small{color:var(--mut)}details li{margin:3px 0}
 footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
 [hidden]{display:none!important}
+@media(max-width:1250px){#resumen{grid-template-columns:1fr 1fr}}
 @media(max-width:980px){main,#det{grid-template-columns:minmax(0,1fr)}main{padding:10px}#resumen{grid-template-columns:1fr}}
 </style>
 </head>
@@ -76,7 +77,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
 <main>
   <section id="resumen" class="todo" aria-label="Estado por puerto"></section>
   <section class="card" id="mapCard">
-    <div class="fila" id="zonas"><button type="button" class="btn" data-z="t">Los 3 puertos</button><button type="button" class="btn" data-z="c">Caldera</button><button type="button" class="btn" data-z="s">San Antonio</button></div>
+    <div class="fila" id="zonas"><button type="button" class="btn" data-z="t">Los 4 puertos</button><button type="button" class="btn" data-z="a">Antofagasta</button><button type="button" class="btn" data-z="c">Caldera</button><button type="button" class="btn" data-z="s">San Antonio</button></div>
     <div id="map" role="application" aria-label="Mapa de los puertos"></div>
   </section>
   <section class="card">
@@ -93,14 +94,14 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
     <div id="graf"></div><div class="lat" id="lat"></div></div></section>
   <section class="card todo"><details><summary>Criterios, fuentes y limitaciones</summary>
     <ul>
-      <li><b>Viento:</b> PD OPE-07 «Elaboración y emisión de avisos meteorológicos» (05-08-2025), cap. VII, área de 26° S a 34,6° S: especial N 15–19 kt; mal tiempo N 20–33 kt; temporal N 34 kt o más; viento fuerte S 34 kt o más. Norte y sur son componentes: procedencia de 270° a 90° pasando por el norte, y el resto.</li>
+      <li><b>Viento:</b> PD OPE-07 «Elaboración y emisión de avisos meteorológicos» (05-08-2025), cap. VII, áreas de Arica a 26° S (Coloso) y de 26° S a 34,6° S (los demás puertos), con los mismos umbrales: especial N 15–19 kt; mal tiempo N 20–33 kt; temporal N 34 kt o más; viento fuerte S 34 kt o más. Norte y sur son componentes: procedencia de 270° a 90° pasando por el norte, y el resto.</li>
       <li><b>Marejadas:</b> O.P.I. N° 1107 de la Gobernación Marítima de Valparaíso (21-03-2024, ver. 1.6), puntos II.2 y II.3, sobre mar de fondo y mar de viento del modelo.</li>
       <li><b>Mar de fondo largo:</b> mar de fondo del NW/W con período de 14 s o más y 0,7 m o más. Es un dato informativo de MeteoIA, no una categoría de aviso, y no modifica los parámetros de viento ni de marejadas anteriores: señala oleaje bajo y de período largo, que no alcanza las alturas de la O.P.I. Los 14 s provienen de la O.P.I.; los 0,7 m se ajustaron solo con los avisos de marejadas anormales 48/2026 y 52/2026, y están por validar.</li>
       <li><b>Período:</b> la tabla muestra el mayor período dominante del día y su procedencia, aunque ese oleaje sea bajo.</li>
       <li><b>Duración:</b> la condición debe mantenerse al menos 3 horas seguidas. Es un criterio de MeteoIA para un punto, por validar; la norma no lo define.</li>
       <li><b>Horizonte:</b> el viento se extiende aquí a 10 días. La confianza baja con el plazo: después del día 5 debe leerse como tendencia.</li>
-      <li><b>Mareas:</b> nivel del mar del modelo respecto del nivel medio, no del Nivel de Reducción de Sondas. Horas corregidas en 30 minutos según el contraste con los mareógrafos de Caldera y San Antonio del 9 al 14-12-2026; Totoralillo no se ha contrastado. No reemplaza las Tablas de Marea oficiales ni sirve para calcular el agua bajo la quilla.</li>
-      <li><b>Modelos:</b> viento ECMWF IFS 0,25°; olas NOAA GFS-Wave 0,25°; nivel del mar Météo-France/Copernicus, vía <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. La altura de ola es mar afuera, no dentro de la bahía ni en el sitio de atraque.</li>
+      <li><b>Mareas:</b> nivel del mar del modelo respecto del nivel medio, no del Nivel de Reducción de Sondas. Horas corregidas en 30 minutos según el contraste con los mareógrafos de Caldera y San Antonio (9 al 14-12-2026) y de Antofagasta (11 al 15-12-2026), este último para Coloso; Totoralillo no se ha contrastado. No reemplaza las Tablas de Marea oficiales ni sirve para calcular el agua bajo la quilla.</li>
+      <li><b>Modelos:</b> viento ECMWF IFS 0,25°; olas NOAA GFS-Wave 0,25°; nivel del mar Météo-France/Copernicus, vía <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. La altura de ola es mar afuera, no dentro de la bahía ni en el sitio de atraque. En Coloso se lee a unos 29 km de la costa (23,75° S, 70,75° W), porque la celda junto al puerto queda atenuada por la costa.</li>
       <li><b>Estado de puerto:</b> restricciones publicadas por las capitanías de puerto en <a href="https://sitport.directemar.cl/#/informacion" target="_blank" rel="noopener">SITPORT</a>. «Sin restricciones» significa que no hay ninguna publicada, no que el puerto esté confirmado como abierto.</li>
       <li><b>Avisos oficiales:</b> leídos automáticamente de <a href="https://meteoarmada.directemar.cl/" target="_blank" rel="noopener">meteoarmada.directemar.cl</a>. Pueden diferir de la estimación del modelo: prevalece siempre el aviso oficial.</li>
       <li id="puntos"></li>
@@ -113,11 +114,12 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
 <script>
 "use strict";
 const CLIENTE = 'Minera José Ignacio';   // nombre visible de la página
-// Posición aproximada del terminal (pos) y punto mar afuera donde se consulta el modelo (mod). central: litoral central (zonas II y III).
+// Posición aproximada del terminal (pos) y punto mar afuera donde se consulta el modelo (mod). ola: otro punto para el oleaje, si la celda del puerto queda atenuada por la costa. central: litoral central (zonas II y III).
 const PUERTOS = [
-  { id: 'pad', nombre: 'Punta Padrones', zona: 'Caldera', pos: [-27.051, -70.839], mod: [-27.05, -70.95], lado: 'izq', bahia: 81, inst: /PADRONES/i },
-  { id: 'tot', nombre: 'Totoralillo', zona: 'Norte de Caldera', pos: [-26.848, -70.815], mod: [-26.85, -70.95], lado: 'der', bahia: 83 },
-  { id: 'sai', nombre: 'San Antonio', zona: 'Región de Valparaíso', pos: [-33.592, -71.618], mod: [-33.58, -71.70], lado: 'der', central: true, bahia: 93 }
+  { id: 'col', nombre: 'Coloso', zona: 'Antofagasta', pos: [-23.757, -70.464], mod: [-23.76, -70.55], ola: [-23.75, -70.75], lado: 'der', bahia: 78, sim: [23, 2.3, 13, 84] },
+  { id: 'pad', nombre: 'Punta Padrones', zona: 'Caldera', pos: [-27.051, -70.839], mod: [-27.05, -70.95], lado: 'izq', bahia: 81, inst: /PADRONES/i, sim: [24, 2.4, 13, 84] },
+  { id: 'tot', nombre: 'Totoralillo', zona: 'Norte de Caldera', pos: [-26.848, -70.815], mod: [-26.85, -70.95], lado: 'der', bahia: 83, sim: [22, 2.3, 13, 84] },
+  { id: 'sai', nombre: 'San Antonio', zona: 'Región de Valparaíso', pos: [-33.592, -71.618], mod: [-33.58, -71.70], lado: 'der', central: true, bahia: 93, sim: [40, 3.4, 15, 72] }
 ];
 const CAT = { E: [1, 'Aviso especial', 'E'], M: [2, 'Mal tiempo', 'MT'], VF: [3, 'Viento fuerte', 'VF'], T: [4, 'Temporal', 'T'], MJ: [2, 'Marejadas', 'M'], MA: [3, 'Marejadas anormales', 'MA'], L: [1, 'Mar de fondo largo', 'L'] };
 const COLOR = { E: '#5fb0ff', M: '#f2a900', MJ: '#f2a900', VF: '#c93420', MA: '#c93420', T: '#b3149a', L: '#3cc8b4' };
@@ -184,8 +186,8 @@ function extremos(t, z) {   // pleamares y bajamares con ajuste parabólico entr
 
 // ==== Datos ====
 let D = null, REAL = null, SEL = 'pad', DIA = null;
-const pide = async (base, hourly, modelo) => {
-  const q = new URLSearchParams({ latitude: PUERTOS.map(p => p.mod[0]), longitude: PUERTOS.map(p => p.mod[1]), hourly, past_days: 1, forecast_days: 11, timezone: 'GMT', cell_selection: 'sea' });
+const pide = async (base, hourly, modelo, punto = p => p.mod) => {
+  const q = new URLSearchParams({ latitude: PUERTOS.map(p => punto(p)[0]), longitude: PUERTOS.map(p => punto(p)[1]), hourly, past_days: 1, forecast_days: 11, timezone: 'GMT', cell_selection: 'sea' });
   if (modelo) q.set('models', modelo);
   if (base.includes('/forecast')) q.set('wind_speed_unit', 'kn');
   const r = await fetch(base + '?' + q, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -208,16 +210,16 @@ function armar(v, o, n) {   // une las tres consultas por hora UTC
 async function cargar() {
   const [v, o, n] = await Promise.allSettled([
     pide('https://api.open-meteo.com/v1/forecast', 'wind_speed_10m,wind_direction_10m,wind_gusts_10m', 'ecmwf_ifs025'),
-    pide(MAR, 'wave_height,wave_period,wave_direction,swell_wave_height,swell_wave_period,swell_wave_direction,secondary_swell_wave_height,secondary_swell_wave_period,secondary_swell_wave_direction,wind_wave_height,wind_wave_direction', 'ncep_gfswave025'),
+    pide(MAR, 'wave_height,wave_period,wave_direction,swell_wave_height,swell_wave_period,swell_wave_direction,secondary_swell_wave_height,secondary_swell_wave_period,secondary_swell_wave_direction,wind_wave_height,wind_wave_direction', 'ncep_gfswave025', p => p.ola || p.mod),
     pide(MAR, 'sea_level_height_msl')]);
   const falla = [v.status !== 'fulfilled' && 'viento', o.status !== 'fulfilled' && 'olas', n.status !== 'fulfilled' && 'mareas'].filter(Boolean);
   let msg = '';
   if (v.status === 'fulfilled') {
     REAL = { hora: Date.now(), p: armar(v.value, o.value, n.value) };
     if (falla.length) msg = `Sin datos de ${falla.join(' y ')}: la fuente no respondió. Sin datos no significa sin alerta.`;
-    else try { localStorage.setItem('minera_datos2', JSON.stringify(REAL)); } catch (e) {}
+    else try { localStorage.setItem('minera_datos3', JSON.stringify(REAL)); } catch (e) {}
   } else {
-    if (!REAL) try { REAL = JSON.parse(localStorage.getItem('minera_datos2')); } catch (e) {}
+    if (!REAL) try { REAL = JSON.parse(localStorage.getItem('minera_datos3')); } catch (e) {}
     msg = REAL ? `La fuente no respondió. Se muestran los datos guardados el ${ddmm(REAL.hora)} a las ${hUTC(REAL.hora)} UTC.` : 'No fue posible obtener el pronóstico. Revise la conexión y recargue la página.';
   }
   $('banErr').hidden = !msg; $('banErr').textContent = msg;
@@ -225,11 +227,11 @@ async function cargar() {
 }
 function simular(ps) {   // temporal ficticio centrado en el cuarto día
   return ps.map((p, k) => {
-    const q = Object.fromEntries(Object.entries(p).map(([a, b]) => [a, Array.isArray(b) ? [...b] : b])), c = Date.now() + (k === 2 ? 72 : 84) * 36e5;
+    const q = Object.fromEntries(Object.entries(p).map(([a, b]) => [a, Array.isArray(b) ? [...b] : b])), [vs, hs, ts, hora] = PUERTOS[k].sim, c = Date.now() + hora * 36e5;   // sim: viento (kt), ola (m), período (s) y plazo (h)
     q.t.forEach((t, i) => {
       const f = Math.exp(-(((t - c) / 36e5 / 16) ** 2)), g = Math.exp(-(((t - c - 20 * 36e5) / 36e5 / 26) ** 2));
-      if (f > 0.15) { const v = [24, 22, 40][k] * f; if (v > q.vel[i] || f > 0.5) { q.vel[i] = v; q.raf[i] = v * 1.35; q.dir[i] = 340; } }
-      if (g > 0.2) { q.h1[i] = [2.4, 2.3, 3.4][k] * g; q.t1[i] = k === 2 ? 15 : 13; q.d1[i] = 300; q.hs[i] = Math.max(q.hs[i] ?? 0, q.h1[i] * 1.12); q.tp[i] = q.t1[i]; q.dp[i] = 300; }
+      if (f > 0.15) { const v = vs * f; if (v > q.vel[i] || f > 0.5) { q.vel[i] = v; q.raf[i] = v * 1.35; q.dir[i] = 340; } }
+      if (g > 0.2) { q.h1[i] = hs * g; q.t1[i] = ts; q.d1[i] = 300; q.hs[i] = Math.max(q.hs[i] ?? 0, q.h1[i] * 1.12); q.tp[i] = q.t1[i]; q.dp[i] = 300; }
     });
     return q;
   });
@@ -308,9 +310,13 @@ function dentro(la, lo, g) {   // punto en polígono (GeoJSON), descontando los 
   });
 }
 function catAviso(t) { t = t.toUpperCase(); return /TROMBA/.test(t) ? 'E' : /MAREJADA/.test(t) ? (/ANORMAL/.test(t) ? 'MA' : 'MJ') : /TEMPORAL/.test(t) ? 'T' : /MAL TIEMPO/.test(t) ? 'M' : /VIENTO/.test(t) ? 'VF' : 'E'; }
+function claseAviso(a) {   // [categoría, nombre]; si el tipo es genérico («Aviso meteorológico») manda el código, p. ej. 78/VF
+  const t = a.tipo || 'Aviso', m = /^Aviso meteorol/i.test(t) && String(a.codigo || '').match(/\/(VF|E|M|T)$/);
+  return m ? [m[1], CAT[m[1]][1]] : [catAviso(t), t.replace(/^Avisos? (de |por )?/i, '').replace(/^./, c => c.toUpperCase()) || 'Aviso'];
+}
 function avisosDe(p, ahora = Date.now()) {   // vigentes y próximos que cubren el punto mar afuera
   if (!AVI) return null;
-  return AVI.avisos.flatMap(a => (a.zonas || []).filter(z => dentro(p.mod[0], p.mod[1], z.geom) && !(Date.parse(z.hasta) <= ahora)).slice(0, 1).map(z => ({ a, k: catAviso(a.tipo || ''), nombre: String(a.tipo || 'Aviso').replace(/^Avisos? (de |por )?/i, '').replace(/^./, c => c.toUpperCase()) || 'Aviso', desde: Date.parse(z.desde), hasta: Date.parse(z.hasta) })))
+  return AVI.avisos.flatMap(a => (a.zonas || []).filter(z => dentro(p.mod[0], p.mod[1], z.geom) && !(Date.parse(z.hasta) <= ahora)).slice(0, 1).map(z => ({ a, k: claseAviso(a)[0], nombre: claseAviso(a)[1], desde: Date.parse(z.desde), hasta: Date.parse(z.hasta) })))
     .sort((x, y) => CAT[y.k][0] - CAT[x.k][0]);
 }
 const diaHora = ms => isNaN(ms) ? 'sin fecha' : largo(diaCL(ms - 1), { weekday: 'short', day: 'numeric' }).replace('.', '');
@@ -332,7 +338,7 @@ function lineaAviso(p) {
 function oficial(p) {   // detalle plegado del puerto elegido
   const r = restricciones(p) || [], l = avisosDe(p) || [], sinZona = AVI ? AVI.avisos.filter(a => !(a.zonas || []).length) : [];
   const fr = r.map(x => `<li><b>${esc(limpio(x.NombreInstalacion).replace(/^TODAS$/i, 'Todo el puerto') || 'Todo el puerto')}</b>: ${esc(condicion(x))}. ${esc(limpio(x.Observacion))} <small>${esc(limpio(x.NaveRecibe))}. Desde ${esc(String(x.FCinicio || '').slice(0, 17))}, según SITPORT.</small></li>`).join('');
-  const fa = l.map(x => `<li><b>${esc(x.a.tipo)}</b> ${vigencia(x)}. ${esc(x.a.resumen)} ${enlace(x.a.url, 'Ver aviso')}</li>`).join('');
+  const fa = l.map(x => `<li><b>${esc(x.a.tipo)}${/^Aviso meteorol/i.test(x.a.tipo) && x.nombre !== 'Meteorológico' ? ` (${esc(x.nombre.toLowerCase())})` : ''}</b> ${vigencia(x)}. ${esc(x.a.resumen)} ${enlace(x.a.url, 'Ver aviso')}</li>`).join('');
   const fz = sinZona.map(a => `<li>${esc(a.tipo)}, ${esc(a.sector)}: no se pudo leer su zona ni vigencia. ${enlace(a.url, 'Ver aviso')}</li>`).join('');
   if (!fr && !fa && !fz) return '';
   return `<section><details class="of"${OFI_ABIERTO ? ' open' : ''}><summary>Detalle de puerto y avisos</summary><ul>${fr}${fa}${fz}</ul></details></section>`;
@@ -351,7 +357,7 @@ function pintar() {
     const q = D.p[p.id], alertas = [], largos = D.dias.filter(d => q.dias[d].kl);
     for (const c of ['kv', 'km']) { const ds = D.dias.filter(d => q.dias[d][c]); if (ds.length) { const k = ds.map(d => q.dias[d][c]).sort((a, b) => CAT[b][0] - CAT[a][0])[0]; alertas.push(`${pill(k, 1)} desde el ${largo(ds[0], { weekday: 'long', day: 'numeric' })}`); } }
     const i = q.t.findIndex(t => t > Date.now()) - 1, f = faltan(q), fl = D.dias.filter(d => q.dias[d].limV || q.dias[d].limH || q.dias[d].limT).length;
-    return `<button type="button" class="puerto" data-p="${p.id}" aria-pressed="${p.id === SEL}"><b>${p.nombre}</b> <small>${p.zona}</small><dl><dt>Puerto</dt><dd>${lineaPuerto(p)}</dd><dt>Aviso oficial</dt><dd>${lineaAviso(p)}</dd><dt>Modelo a 10 días</dt><dd>${alertas.join('<br>') || `Sin alerta${f.includes('olas') ? ' por viento' : ''}`}${f.includes('olas') ? '. Marejadas sin datos' : ''}</dd>${largos.length ? `<dt>Oleaje largo</dt><dd>${pill('L', 1)}${largos[0] === D.dias[0] ? 'hoy' : 'desde el ' + largo(largos[0], { weekday: 'long', day: 'numeric' })}</dd>` : ''}</dl>${fl ? `<p>◆ Supera el límite operacional en ${fl} de ${D.dias.length} días</p>` : ''}<p><small>Ahora (modelo): viento ${rosa(q.dir[i])} ${nf(q.vel[i])} kt · ola ${nf(q.hs[i], 1)} m, período ${nf(q.tp[i])} s del ${rosa(q.dp[i])}</small></p></button>`;
+    return `<button type="button" class="puerto" data-p="${p.id}" aria-pressed="${p.id === SEL}"><span><b>${p.nombre}</b> <small>${p.zona}</small></span><dl><dt>Puerto</dt><dd>${lineaPuerto(p)}</dd><dt>Aviso oficial</dt><dd>${lineaAviso(p)}</dd><dt>Modelo a 10 días</dt><dd>${alertas.join('<br>') || `Sin alerta${f.includes('olas') ? ' por viento' : ''}`}${f.includes('olas') ? '. Marejadas sin datos' : ''}</dd>${largos.length ? `<dt>Oleaje largo</dt><dd>${pill('L', 1)}${largos[0] === D.dias[0] ? 'hoy' : 'desde el ' + largo(largos[0], { weekday: 'long', day: 'numeric' })}</dd>` : ''}</dl>${fl ? `<p>◆ Supera el límite operacional en ${fl} de ${D.dias.length} días</p>` : ''}<p><small>Ahora (modelo): viento ${rosa(q.dir[i])} ${nf(q.vel[i])} kt · ola ${nf(q.hs[i], 1)} m, período ${nf(q.tp[i])} s del ${rosa(q.dp[i])}</small></p></button>`;
   }).join('');
   let h = '<thead><tr><th></th>' + D.dias.map(d => `<th scope="col">${largo(d, { weekday: 'short' }).replace('.', '')}<br>${+d.slice(8)}</th>`).join('') + '</tr></thead><tbody>';
   for (const p of PUERTOS) { const q = D.p[p.id];
@@ -432,7 +438,7 @@ function linea6(str) { const out = []; let i = 0, la = 0, lo = 0; while (i < str
 for (const c of LAND) for (const poly of c.p) L.polygon(poly.map(linea6), { pane: 'tierra', color: '#8aa4bc', weight: 0.8, fillColor: '#1d3a52', fillOpacity: 1, interactive: false }).addTo(map);   // respaldo sin conexión, bajo la imagen
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Imagen © Esri', maxNativeZoom: 13 }).addTo(map);
 L.control.scale({ imperial: false }).addTo(map);
-const ZONA = { t: [[-34.3, -75], [-26.2, -68.5]], c: [[-27.12, -71.0], [-26.78, -70.65]], s: [[-33.68, -71.75], [-33.5, -71.5]] };
+const ZONA = { t: [[-34.3, -75], [-23.1, -68.5]], a: [[-23.86, -70.65], [-23.58, -70.35]], c: [[-27.12, -71.0], [-26.78, -70.65]], s: [[-33.68, -71.75], [-33.5, -71.5]] };
 function zona(z) { map.fitBounds(ZONA[z]); document.querySelectorAll('[data-z]').forEach(b => b.setAttribute('aria-pressed', b.dataset.z === z)); }
 $('zonas').onclick = e => { const b = e.target.closest('[data-z]'); if (b) zona(b.dataset.z); };
 const capa = L.layerGroup().addTo(map);
@@ -446,6 +452,8 @@ function pines() {
 $('nombre').textContent = CLIENTE; document.title = CLIENTE + ' · Pronósticos portuarios';
 $('bSim').onclick = () => { const on = $('bSim').getAttribute('aria-pressed') !== 'true'; $('bSim').setAttribute('aria-pressed', on); $('banSim').hidden = !on; if (REAL) procesar(); };
 for (const id of ['lV', 'lH', 'lT']) { try { $(id).value = localStorage.getItem('minera_' + id) || ''; } catch (e) {} $(id).oninput = () => { try { localStorage.setItem('minera_' + id, $(id).value); } catch (e) {} if (REAL) procesar(); }; }
+new ResizeObserver(() => { const b = document.querySelector('[data-z][aria-pressed=true]'); map.invalidateSize({ pan: false }); if (b) map.fitBounds(ZONA[b.dataset.z], { animate: false }); }).observe($('map'));
+map.on('dragstart', () => { document.querySelectorAll('[data-z]').forEach(b => b.setAttribute('aria-pressed', false)); });
 zona('t'); cargar(); cargarOficial(); setInterval(cargar, 30 * 60000); setInterval(cargarOficial, 10 * 60000);
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (D) detalle(); }, 150); });
 </script>
