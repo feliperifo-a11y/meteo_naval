@@ -96,13 +96,16 @@ mover esos scripts a archivos `.js` o calcular sus hashes en `construir_index.py
 
 ## 4. Página Desarrollo
 
-`dashboard.html` se publica cifrado con StatiCrypt. El archivo cifrado es público y permite probar contraseñas sin límite
-desde otro equipo, por lo que la protección depende solo de la clave.
+`dashboard.html` y `minera.html` están protegidas con **Cloudflare Zero Trust → Access → Applications** (aplicación
+*Self-hosted* para esas dos rutas de meteoia.cl, ingreso con código por correo y política *Allow* por correo autorizado,
+sesión de 1 mes). Cloudflare no entrega la página a quien no se autentica: responde 302 hacia
+`*.cloudflareaccess.com`. Comprobación rápida: `curl -sI https://meteoia.cl/dashboard.html` debe mostrar ese `location`.
 
-- Mínimo: usar en el secreto `DESARROLLO_CLAVE` una clave aleatoria de 16 caracteres o más.
-- Recomendado: proteger `meteoia.cl/dashboard.html` con **Cloudflare Zero Trust → Access → Applications**
-  (aplicación *Self-hosted*, política por correo autorizado), como ya se hace con asistente.meteoia.cl. Así la página no
-  se entrega a quien no se autentica. StatiCrypt puede mantenerse como segunda capa.
+- Si se agrega otra página interna, hay que sumar su ruta a la aplicación de Access.
+- La portada, `data/` y el resto del sitio siguen públicos.
+- StatiCrypt queda como opción de respaldo en el workflow: si se crea el secreto `DESARROLLO_CLAVE`, ambas páginas se
+  publican además cifradas (segunda clave). Desde diciembre de 2026 no se usa, porque sumar las dos capas resultaba
+  engorroso. Si se reactiva, usar una clave aleatoria de 16 caracteres o más.
 
 ## 5. GitHub
 
