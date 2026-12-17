@@ -101,7 +101,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
       <li><b>Duración:</b> la condición debe mantenerse al menos 3 horas seguidas. Es un criterio de MeteoIA para un punto, por validar; la norma no lo define.</li>
       <li><b>Horizonte:</b> el viento se extiende aquí a 10 días. La confianza baja con el plazo: después del día 5 debe leerse como tendencia.</li>
       <li><b>Mareas:</b> nivel del mar del modelo respecto del nivel medio, no del Nivel de Reducción de Sondas. Horas corregidas en 30 minutos según el contraste con los mareógrafos de Caldera y San Antonio (9 al 14-12-2026) y de Antofagasta (11 al 15-12-2026), este último para Coloso; Totoralillo no se ha contrastado. No reemplaza las Tablas de Marea oficiales ni sirve para calcular el agua bajo la quilla.</li>
-      <li><b>Modelos:</b> viento ECMWF IFS 0,25°; olas NOAA GFS-Wave 0,25°; nivel del mar Météo-France/Copernicus, vía <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. La altura de ola es mar afuera, no dentro de la bahía ni en el sitio de atraque. En Coloso se lee a unos 29 km de la costa (23,75° S, 70,75° W), porque la celda junto al puerto queda atenuada por la costa.</li>
+      <li><b>Modelos:</b> viento ECMWF IFS 0,25°; olas NOAA GFS-Wave 0,25°; nivel del mar Météo-France/Copernicus, vía <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. La altura de ola es mar afuera, no dentro de la bahía ni en el sitio de atraque. En Coloso se lee a unos 29 km de la costa (23,75° S, 70,75° W), porque la celda junto al puerto queda atenuada por la costa. Si la red no permite llegar a Open-Meteo, se usa la copia que este sitio renueva periódicamente; la hora de los datos aparece en el encabezado.</li>
       <li><b>Estado de puerto:</b> restricciones publicadas por las capitanías de puerto en <a href="https://sitport.directemar.cl/#/informacion" target="_blank" rel="noopener">SITPORT</a>. «Sin restricciones» significa que no hay ninguna publicada, no que el puerto esté confirmado como abierto.</li>
       <li><b>Avisos oficiales:</b> leídos automáticamente de <a href="https://meteoarmada.directemar.cl/" target="_blank" rel="noopener">meteoarmada.directemar.cl</a>. Pueden diferir de la estimación del modelo: prevalece siempre el aviso oficial.</li>
       <li id="puntos"></li>
@@ -207,20 +207,35 @@ function armar(v, o, n) {   // une las tres consultas por hora UTC
       grilla: [v[k].latitude, v[k].longitude] };
   });
 }
+// Copia que el propio sitio publica periódicamente (scripts/minera.py), para redes que no llegan a Open-Meteo.
+const COPIA_OK = 6 * 36e5;   // hasta 6 h (una corrida de los modelos) se usa sin advertencia en rojo
+async function leerCopia() {
+  const d = await leerLocal('data/minera.json');
+  try { return d && d.puertos.join() === PUERTOS.map(p => p.id).join() ? { hora: Date.parse(d.actualizado), p: armar(d.viento, d.olas, d.nivel), copia: true } : null; } catch (e) { return null; }
+}
 async function cargar() {
-  const [v, o, n] = await Promise.allSettled([
+  const vivo = Promise.allSettled([
     pide('https://api.open-meteo.com/v1/forecast', 'wind_speed_10m,wind_direction_10m,wind_gusts_10m', 'ecmwf_ifs025'),
     pide(MAR, 'wave_height,wave_period,wave_direction,swell_wave_height,swell_wave_period,swell_wave_direction,secondary_swell_wave_height,secondary_swell_wave_period,secondary_swell_wave_direction,wind_wave_height,wind_wave_direction', 'ncep_gfswave025', p => p.ola || p.mod),
     pide(MAR, 'sea_level_height_msl')]);
+  // Si la consulta en vivo demora, se muestra la copia del sitio mientras tanto.
+  if (!REAL && !await Promise.race([vivo, new Promise(r => setTimeout(r, 5000, null))])) { REAL = await leerCopia(); if (REAL) procesar(); }
+  const [v, o, n] = await vivo;
   const falla = [v.status !== 'fulfilled' && 'viento', o.status !== 'fulfilled' && 'olas', n.status !== 'fulfilled' && 'mareas'].filter(Boolean);
   let msg = '';
-  if (v.status === 'fulfilled') {
+  if (!falla.length) {
     REAL = { hora: Date.now(), p: armar(v.value, o.value, n.value) };
-    if (falla.length) msg = `Sin datos de ${falla.join(' y ')}: la fuente no respondió. Sin datos no significa sin alerta.`;
-    else try { localStorage.setItem('minera_datos3', JSON.stringify(REAL)); } catch (e) {}
+    try { localStorage.setItem('minera_datos3', JSON.stringify(REAL)); } catch (e) {}
   } else {
-    if (!REAL) try { REAL = JSON.parse(localStorage.getItem('minera_datos3')); } catch (e) {}
-    msg = REAL ? `La fuente no respondió. Se muestran los datos guardados el ${ddmm(REAL.hora)} a las ${hUTC(REAL.hora)} UTC.` : 'No fue posible obtener el pronóstico. Revise la conexión y recargue la página.';
+    let g = null; try { g = JSON.parse(localStorage.getItem('minera_datos3')); } catch (e) {}
+    const r = [REAL && !REAL.parcial ? REAL : null, await leerCopia(), g].filter(Boolean).sort((a, b) => b.hora - a.hora)[0];   // la más reciente de las completas
+    if (r && (Date.now() - r.hora <= COPIA_OK || v.status !== 'fulfilled')) {
+      REAL = r;
+      if (Date.now() - r.hora > COPIA_OK) msg = `La fuente no respondió. Se muestran los datos guardados el ${ddmm(r.hora)} a las ${hUTC(r.hora)} UTC.`;
+    } else if (v.status === 'fulfilled') {
+      REAL = { hora: Date.now(), p: armar(v.value, o.value, n.value), parcial: true };
+      msg = `Sin datos de ${falla.join(' y ')}: la fuente no respondió. Sin datos no significa sin alerta.`;
+    } else msg = 'No fue posible obtener el pronóstico. Revise la conexión y recargue la página.';
   }
   $('banErr').hidden = !msg; $('banErr').textContent = msg;
   if (REAL) procesar(); else $('act').textContent = 'Sin datos';
@@ -260,7 +275,7 @@ function procesar() {
     D.p[q.id] = { ...q, cv, cm, cl, hl, dias, ext: extremos(q.t, q.z) };
   });
   if (!todos.includes(DIA)) DIA = todos[0];
-  $('act').textContent = `Datos consultados el ${ddmm(REAL.hora)} a las ${hUTC(REAL.hora)} UTC (${hCL(REAL.hora)} hora de Chile) · Viento, marejadas y mareas a 10 días`;
+  $('act').textContent = `Datos consultados el ${ddmm(REAL.hora)} a las ${hUTC(REAL.hora)} UTC (${hCL(REAL.hora)} hora de Chile)${REAL.copia ? ', copia del sitio' : ''} · Viento, marejadas y mareas a 10 días`;
   $('puntos').innerHTML = '<b>Posiciones de prueba:</b> ' + ps.map((q, k) => `${PUERTOS[k].nombre} ${nf(-PUERTOS[k].pos[0], 3)}° S, ${nf(-PUERTOS[k].pos[1], 3)}° W (viento leído en ${nf(-q.grilla[0], 2)}° S, ${nf(-q.grilla[1], 2)}° W)`).join('; ') + '. Por confirmar con la carta náutica.';
   pintar();
 }
