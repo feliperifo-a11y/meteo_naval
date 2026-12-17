@@ -201,8 +201,9 @@ def dentro_dominio(lat, lon):
 
 
 # ------------------------------------------------------------------ procesamiento
-def leer_canal(clave, tam, sigma=0.0):
-    """Valores del barrido remuestreados a cada grilla de salida y metadatos de la descarga."""
+def leer_canal(clave, tam, sigma=0.0, topes=False):
+    """Valores del barrido remuestreados a cada grilla de salida y metadatos de la descarga.
+    Con topes=True calcula además, con los píxeles nativos, el indicador de topes convectivos de las zonas III a VI."""
     from scipy.ndimage import gaussian_filter, map_coordinates
     t0 = time.time()
     h, modo = abrir(clave, tam)
@@ -220,6 +221,12 @@ def leer_canal(clave, tam, sigma=0.0):
     c0, c1 = max(0, int(np.floor(c_all.min())) - 16), min(n_c, int(np.ceil(c_all.max())) + 17)
     V = _escalar(h["CMI"], h["CMI"][r0:r1, c0:c1])
     h.close()
+    ind_topes = None
+    if topes:
+        try:
+            ind_topes = calcular_topes(V, r0, c0, proj, H, x, y)
+        except Exception as e:  # noqa: BLE001  (el indicador no debe impedir la imagen)
+            log("Topes: error", repr(e))
     if sigma > 0:                                    # suavizado con relleno de huecos (bordes del disco)
         nan = ~np.isfinite(V)
         Vf = np.where(nan, 0, V)
@@ -237,7 +244,77 @@ def leer_canal(clave, tam, sigma=0.0):
         salida[nombre] = (val, lat, lon)
     info = {"archivo": clave, "bytes_archivo": tam, "lectura": modo, "recorte": [r0, r1, c0, c1],
             "segundos": round(time.time() - t0, 1)}
+    if topes:
+        info["_topes"] = ind_topes
     return salida, info
+
+
+# ------------------------------------------------------------------ topes convectivos para trombas (zonas III a VI)
+# Criterio del reanálisis de 35 trombas 2017–2026 (calibracion/goes_trombas.py en trombas_marinas): en un círculo de
+# 50 km y en un mismo barrido, temperatura de brillo mínima ≤ −40 °C y desviación estándar ≥ 10 °C. Se cumplió en
+# 26 de 35 trombas y en 24 de 208 controles. Umbral exploratorio, sin validación independiente todavía.
+TOPES_PUNTOS = RAIZ / "data" / "geo" / "puntos_topes_III_VI.json"
+TOPES_RADIO_KM, TOPES_TMIN_C, TOPES_DE_C = 50.0, -40.0, 10.0
+TOPES_HISTORIAL_H = 48
+
+
+def calcular_topes(V, r0, c0, proj, H, x, y):
+    """Fracción de puntos de 0,25° de cada zona que cumplen el criterio, con los píxeles nativos del canal 13 (K)."""
+    from scipy.spatial import cKDTree
+    pts = json.loads(TOPES_PUNTOS.read_text(encoding="utf-8"))["puntos"]
+    la = np.array([p[0] for p in pts]); lo = np.array([p[1] for p in pts]); zz = [p[2] for p in pts]
+    # Recorte de los píxeles que rodean las zonas (con margen para el radio)
+    m = TOPES_RADIO_KM / 111.0 + 0.3
+    bla = np.linspace(la.min() - m, la.max() + m, 12); blo = np.linspace(lo.min() - m * 1.4, lo.max() + m * 1.4, 12)
+    BLO, BLA = np.meshgrid(blo, bla)
+    f, c = a_indices(BLA, BLO, proj, H, x, y)
+    f, c = f - r0, c - c0
+    q0, q1 = max(0, int(np.nanmin(f)) - 2), min(V.shape[0], int(np.ceil(np.nanmax(f))) + 3)
+    k0, k1 = max(0, int(np.nanmin(c)) - 2), min(V.shape[1], int(np.ceil(np.nanmax(c))) + 3)
+    T = V[q0:q1, k0:k1] - 273.15
+    XX, YY = np.meshgrid(x[c0 + k0:c0 + k1] * H, y[r0 + q0:r0 + q1] * H)
+    plo, pla = proj(XX, YY, inverse=True)
+    plo, pla = np.asarray(plo), np.asarray(pla)
+    ok = np.isfinite(T) & np.isfinite(pla) & (np.abs(pla) <= 90)
+    R = 6371.0
+    km = lambda lat, lon: np.c_[R * np.radians(lon) * np.cos(np.radians(lat)), R * np.radians(lat)]  # noqa: E731
+    arbol = cKDTree(km(pla[ok], plo[ok]))
+    vals = T[ok]
+    vecinos = arbol.query_ball_point(km(la, lo), TOPES_RADIO_KM)
+    zonas = {}
+    for z, idx in zip(zz, vecinos):
+        d = zonas.setdefault(z, {"puntos": 0, "validos": 0, "cumplen": 0, "tmin": None})
+        d["puntos"] += 1
+        if len(idx) < 10:
+            continue
+        v = vals[idx]
+        d["validos"] += 1
+        tmin = float(v.min())
+        d["tmin"] = tmin if d["tmin"] is None else min(d["tmin"], tmin)
+        if tmin <= TOPES_TMIN_C and float(v.std()) >= TOPES_DE_C:
+            d["cumplen"] += 1
+    for d in zonas.values():
+        d["fraccion"] = round(d["cumplen"] / d["validos"], 3) if d["validos"] else None
+        d["tmin"] = None if d["tmin"] is None else round(d["tmin"], 1)
+    return zonas
+
+
+def guardar_topes(hora, zonas, clave):
+    ruta = SALIDA / "topes_trombas.json"
+    previo = leer_json(ruta, {})
+    corte = (hora - timedelta(hours=TOPES_HISTORIAL_H)).strftime("%Y-%m-%dT%H:%MZ")
+    h = [e for e in previo.get("historial", []) if e.get("hora", "") >= corte and e.get("hora") != hora.strftime("%Y-%m-%dT%H:%MZ")]
+    h.append({"hora": hora.strftime("%Y-%m-%dT%H:%MZ"), **{z: d["fraccion"] for z, d in zonas.items()}})
+    h.sort(key=lambda e: e["hora"])
+    meta = {"version": 1, "actualizado": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "hora": hora.strftime("%Y-%m-%dT%H:%MZ"), "satelite": SATELITE, "canal": 13, "archivo": clave,
+            "criterio": {"radio_km": TOPES_RADIO_KM, "tmin_c": TOPES_TMIN_C, "de_c": TOPES_DE_C,
+                         "descripcion": "En un círculo de 50 km y un mismo barrido: temperatura de brillo mínima ≤ −40 °C "
+                                        "y desviación estándar ≥ 10 °C (topes fríos y heterogéneos, típicos de celdas convectivas).",
+                         "reanalisis": "26 de 35 trombas (2017–2026) y 24 de 208 controles; umbral exploratorio sin validación independiente."},
+            "zonas": zonas, "historial": h}
+    ruta.write_text(json.dumps(meta, ensure_ascii=False, separators=(",", ":")))
+    log("Topes: " + " · ".join(f"{z} {d['cumplen']}/{d['validos']}" for z, d in sorted(zonas.items())))
 
 
 def color_ir(t):
@@ -291,7 +368,10 @@ def procesar_ir():
     clave, tam, hora = ultimo_barrido(CANAL_IR)
     if previo.get("archivo") == clave and previo.get("version") == VERSION and os.environ.get("FORZAR") != "1":
         log("IR: sin cambios", hora); return
-    res, info = leer_canal(clave, tam)
+    res, info = leer_canal(clave, tam, topes=True)
+    zonas_topes = info.pop("_topes", None)
+    if zonas_topes:
+        guardar_topes(hora, zonas_topes, clave)
     nombres = {"mercator": "satelite_ir.png", "polar": "satelite_polar.png", "hielo": "satelite_hielo.png"}
     for k, (val, _, _) in res.items():
         guardar_rgba(pintar_ir(val - 273.15), SALIDA / nombres[k])
