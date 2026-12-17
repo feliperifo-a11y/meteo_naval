@@ -27,7 +27,7 @@ main>*{min-width:0}.todo{grid-column:1/-1}
 #resumen{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
 .puerto{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
 .puerto[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
-.puerto dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:6px 0 4px;font-size:13px}.puerto dt{color:var(--mut)}.puerto dd{margin:0}.pill.ok{background:#1d6b3f;color:#fff}.pill.res{background:#f2a900;color:#221600}.pill.par{background:#c93420;color:#fff}
+.puerto dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:6px 0 4px;font-size:13px}.puerto dt{color:var(--mut);max-width:88px}.puerto dd{margin:0}.pill.ok{background:#1d6b3f;color:#fff}.pill.res{background:#f2a900;color:#221600}.pill.par,.pill.rA{background:#c93420;color:#fff}.pill.rM{background:#f2a900;color:#221600}.pill.rB{background:#17334f;color:#cfe0f0}
 .puerto b{font-size:16px}.puerto p{margin:3px 0 0;font-size:13px}.puerto small{color:var(--mut);font-size:12.5px}
 .pill{display:inline-block;border-radius:5px;padding:0 7px;margin-bottom:3px;font-size:12px;font-weight:700;margin-right:4px}
 .sin{background:#17334f;color:#cfe0f0}.cE{background:#5fb0ff;color:#06182b}.cM,.cMJ{background:#f2a900;color:#221600}.cVF,.cMA{background:#c93420;color:#fff}.cT{background:#b3149a;color:#fff}.cL{background:#3cc8b4;color:#04211d}
@@ -46,7 +46,7 @@ main>*{min-width:0}.todo{grid-column:1/-1}
 #tabla td button.sel{border-color:#fff;box-shadow:0 0 0 1px #fff}
 #tabla td button b{display:block;font-size:13px}
 #tabla td button.cE,#tabla td button.cM,#tabla td button.cMJ{background:#f2a900;color:#221600}#tabla td button.cE{background:#5fb0ff;color:#06182b}#tabla td button.cL{background:#3cc8b4;color:#04211d}
-#tabla td button.cVF,#tabla td button.cMA{background:#c93420;color:#fff}#tabla td button.cT{background:#b3149a;color:#fff}
+#tabla td button.cVF,#tabla td button.cMA{background:#c93420;color:#fff}#tabla td button.rM{background:#f2a900;color:#221600}#tabla td button.rA{background:#c93420;color:#fff}#tabla td button.cT{background:#b3149a;color:#fff}
 .ley{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12.5px;margin-top:10px;color:var(--mut)}
 .lim{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.lim input{width:74px;background:#081a2c;border:1px solid #3a5f86;border-radius:6px;padding:5px 7px}
 .lim label{font-size:13px}
@@ -71,7 +71,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
 [hidden]{display:none!important}
 @media(max-width:1350px){#resumen{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:980px){main,#det{grid-template-columns:minmax(0,1fr)}main{padding:10px}#resumen{grid-template-columns:1fr 1fr}}
-@media(max-width:700px){#resumen{grid-template-columns:1fr}.dia{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}.dia.cab,.tr .lb{display:none}.dia>button{grid-column:1/-1;min-height:40px}.tr{padding:5px;font-size:12.5px}.tr .hh{display:block}}
+@media(max-width:700px){#resumen{grid-template-columns:1fr}.dia{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}.dia.cab,.tr .lb{display:none}.dia>button{grid-column:1/-1;min-height:40px}.tr{padding:5px;font-size:12.5px}.tr .hh{display:block}.tr .pill{padding:0 4px;font-size:10.5px;margin-right:0}}
 </style>
 </head>
 <body>
@@ -90,9 +90,9 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
     <div id="map" role="application" aria-label="Mapa de los puertos"></div>
   </section>
   <section class="card">
-    <h2>Alertas estimadas por el modelo a 10 días</h2>
+    <h2>Alertas y riesgo estimados por el modelo a 10 días</h2>
     <div class="scroll"><table id="tabla"></table></div>
-    <div class="ley"><span><b class="pill cE">E</b>Aviso especial</span><span><b class="pill cM">MT</b>Mal tiempo</span><span><b class="pill cVF">VF</b>Viento fuerte</span><span><b class="pill cT">T</b>Temporal</span><span><b class="pill cMJ">M</b>Marejadas</span><span><b class="pill cMA">MA</b>Marejadas anormales</span><span><b class="pill cL">L</b>Mar de fondo largo (informativo, no es categoría de aviso)</span><span id="leyLim">◆ Supera el límite operacional</span></div>
+    <div class="ley"><span><b class="pill cE">E</b>Aviso especial</span><span><b class="pill cM">MT</b>Mal tiempo</span><span><b class="pill cVF">VF</b>Viento fuerte</span><span><b class="pill cT">T</b>Temporal</span><span><b class="pill cMJ">M</b>Marejadas</span><span><b class="pill cMA">MA</b>Marejadas anormales</span><span><b class="pill cL">L</b>Mar de fondo largo (informativo, no es categoría de aviso)</span><span><b class="pill rM">Medio</b><b class="pill rA">Alto</b>Riesgo de restricción de puerto (experimental)</span><span id="leyLim">◆ Supera el límite operacional</span></div>
     <div class="lim"><div class="fila"><b>Límites operacionales del terminal</b>
       <label>Viento <input id="lV" type="number" min="1" max="100" step="1" placeholder="–"> kt</label>
       <label>Altura de ola <input id="lH" type="number" min="0.1" max="15" step="0.1" placeholder="–"> m</label>
@@ -109,7 +109,10 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
       <li><b>Marejadas:</b> O.P.I. N° 1107 de la Gobernación Marítima de Valparaíso (21-03-2024, ver. 1.6), puntos II.2 y II.3, sobre mar de fondo y mar de viento del modelo.</li>
       <li><b>Tramos de 6 horas:</b> cada tramo muestra el mayor valor horario de viento, ola y período; los tres máximos pueden ocurrir a horas distintas. Desde el sexto día se leen como tendencia, porque los modelos entregan datos más espaciados y la hora de llegada de una marejada puede correrse.</li>
       <li><b>Ventanas para operar:</b> tramos seguidos en que ninguna hora alcanza los límites ingresados. No consideran restricciones de SITPORT, avisos oficiales ni marea.</li>
-      <li><b>Antofagasta:</b> se incluye como referencia logística. A esta resolución el modelo entrega los mismos valores que para Coloso; cambian el estado de puerto y los avisos oficiales.</li>
+      <li><b>Riesgo de restricción (experimental):</b> estima la probabilidad de que la Capitanía de Puerto publique en SITPORT una restricción por oleaje o viento para naves mayores. No es un cierre ni un aviso: la decisión es siempre de la Autoridad Marítima. Se calibró con las restricciones publicadas del 03-11 al 17-12-2026 y la ola y el viento del modelo, porque los límites de las resoluciones valen en el muelle o en el instrumento del puerto y no mar afuera.</li>
+      <li><b>Cómo leer el riesgo:</b> bajo, menos de 30 %; medio, de 30 a 59 %; alto, 60 % o más. Al probarlo en fechas no usadas para el ajuste, en Antofagasta, Coloso y Totoralillo hubo restricción en cerca de 1 de cada 12 tramos con riesgo bajo, 6 de cada 10 con riesgo medio y 7 de cada 10 con riesgo alto. El acierto se mantiene con hasta 5 días de anticipación y baja a los 7, cuando un valor alto acertó lo mismo que uno medio. Por eso desde el sexto día se indica solo el nivel y desde el séptimo el máximo es «medio». Con más de 7 días no se ha comprobado.</li>
+      <li><b>Límites del riesgo:</b> son 44 días y pocos episodios, todos de primavera. En San Antonio la confianza es baja, porque las restricciones dependen del sitio y del tipo de nave. Punta Padrones usa el ajuste de Totoralillo, de la misma Capitanía, porque estuvo en mantención gran parte del período. El historial no incluye temporales: por criterio propio, basado en las resoluciones, el riesgo es al menos «medio» con viento sobre 20 kt y «alto» sobre 25 kt (30 kt en San Antonio). Anticipa mejor las restricciones por oleaje; las breves por viento local pueden ocurrir con riesgo bajo, como en Antofagasta el 17-12-2026. No considera neblina, corriente ni mantenciones.</li>
+      <li><b>Antofagasta:</b> se incluye como referencia logística. A esta resolución el modelo entrega los mismos valores que para Coloso; cambian el estado de puerto, los avisos oficiales y el riesgo de restricción.</li>
       <li><b>Mar de fondo largo:</b> mar de fondo del NW/W con período de 14 s o más y 0,7 m o más. Es un dato informativo de MeteoIA, no una categoría de aviso, y no modifica los parámetros de viento ni de marejadas anteriores: señala oleaje bajo y de período largo, que no alcanza las alturas de la O.P.I. Los 14 s provienen de la O.P.I.; los 0,7 m se ajustaron solo con los avisos de marejadas anormales 48/2026 y 52/2026, y están por validar.</li>
       <li><b>Período:</b> la tabla muestra el mayor período dominante del día y su procedencia, aunque ese oleaje sea bajo.</li>
       <li><b>Duración:</b> la condición debe mantenerse al menos 3 horas seguidas. Es un criterio de MeteoIA para un punto, por validar; la norma no lo define.</li>
@@ -136,6 +139,18 @@ const PUERTOS = [
   { id: 'tot', nombre: 'Totoralillo', zona: 'Norte de Caldera', pos: [-26.848, -70.815], mod: [-26.85, -70.95], lado: 'der', bahia: 83, sim: [22, 2.3, 13, 84] },
   { id: 'sai', nombre: 'San Antonio', zona: 'Región de Valparaíso', pos: [-33.592, -71.618], mod: [-33.58, -71.70], lado: 'der', central: true, bahia: 93, sim: [40, 3.4, 15, 72] }
 ];
+// Riesgo de restricción a naves mayores por oleaje o viento: regresión logística [constante, altura²·período/10, viento en kt] con los máximos de cada tramo de 6 h.
+// Ajustada con las restricciones de SITPORT del 03-11 al 17-12-2026 (175 tramos). Punta Padrones usa la de Totoralillo.
+const RIESGO = { ant: [-7.82, 0.705, 0.207], col: [-8.08, 0.767, 0.128], pad: [-5.87, 0.801, 0.039], tot: [-5.87, 0.801, 0.039], sai: [-6.37, 0.424, 0.156] };
+const NIVEL = { A: 'Alto', M: 'Medio', B: 'Bajo' }, DIAS_PCT = 5;   // desde el sexto día se muestra solo el nivel
+// Límites publicados en las resoluciones locales (valen en el muelle o en el instrumento del puerto)
+const NORMA = {
+  ant: ['C.P. Antofagasta N° 12.250/49 de 2024', ['Atraque: 10 a 14 kt según sitio, eslora y dirección', 'Desatraque: 20 kt del S-SW, 14 kt con componente norte', 'Permanencia y carga: 20 kt del S-SW', 'Acceso a la dársena: ola de 1,50 a 1,65 m según eslora y maniobra']],
+  col: ['C.P. Antofagasta N° 12.000/112 de 2020', ['Atraque: 14 kt', 'Desatraque, permanencia y carga: 20 kt', 'Ola: 2,0 m, con período de hasta 10 s', 'Mal tiempo: sobre 20 kt y 2,0 m. Temporal: sobre 25 kt y 2,0 m']],
+  pad: ['C.P. Caldera N° 12.530/7 de 2012', ['Atraque: 15 kt', 'Desatraque y corrida: 20 kt', 'Carga: 15 kt de componente norte, 20 kt de componente sur', 'Ola: 1,0 m']],
+  tot: ['C.P. Caldera N° 12.000/1695 de 2020', ['Atraque: 15 kt; 10 kt sin correntómetro', 'Desatraque y corrida: 15 o 18 kt según tonelaje', 'Carga: 20 kt', 'Ola: 1,0 m']],
+  sai: ['C.P. San Antonio N° 12.000/697 de 2024 y N° 12.000/565 de 2023', ['Maniobras: 10 a 20 kt según nave, eslora y dirección', 'Ola: 1,8 a 2,0 m, con período de hasta 12 s', 'Carga: 25 kt. Permanencia: 30 kt', 'Naves menores: tiempo variable 15–20 kt, mal tiempo 21–30 kt, temporal sobre 30 kt']]
+};
 const CAT = { E: [1, 'Aviso especial', 'E'], M: [2, 'Mal tiempo', 'MT'], VF: [3, 'Viento fuerte', 'VF'], T: [4, 'Temporal', 'T'], MJ: [2, 'Marejadas', 'M'], MA: [3, 'Marejadas anormales', 'MA'], L: [1, 'Mar de fondo largo', 'L'] };
 const COLOR = { E: '#5fb0ff', M: '#f2a900', MJ: '#f2a900', VF: '#c93420', MA: '#c93420', T: '#b3149a', L: '#3cc8b4' };
 const HORAS_MIN = 3, DIAS = 10, TZ = 'America/Santiago';
@@ -266,6 +281,14 @@ function simular(ps) {   // temporal ficticio centrado en el cuarto día
     return q;
   });
 }
+function riesgo(id, q, jj) {   // probabilidad del tramo, o null si faltan datos
+  const m = a => jj.length && jj.every(i => a[i] != null) ? Math.max(...jj.map(i => a[i])) : null, h = m(q.hs), t = m(q.tp), v = m(q.vel);
+  if (h == null || t == null || v == null) return null;
+  const [a, b, c] = RIESGO[id], kt = Math.round(v), piso = kt > (id === 'sai' ? 30 : 25) ? 0.7 : kt > 20 ? 0.5 : 0;   // sobre 20 kt las resoluciones suspenden o limitan faenas; sobre 25 kt (30 en San Antonio), temporal
+  return Math.max(piso, 1 / (1 + Math.exp(-(a + b * h * h * t / 10 + c * v))));
+}
+const nivel = (r, n) => r == null ? null : r >= 0.6 && n <= DIAS_PCT ? 'A' : r >= 0.3 ? 'M' : 'B';   // n: día (0 = hoy); desde el séptimo, un valor alto acertó lo mismo que uno medio
+const pct = r => r >= 0.75 ? 'sobre 70 %' : `cerca de ${Math.floor(r * 10 + 1e-9) * 10} %`;
 const TRAMOS = [0, 6, 12, 18];   // hora de Chile en que parte cada tramo
 const horaCL = ms => +hCL(ms).slice(0, 2) % 24;
 const alcanza = (v, m, n) => v != null && +v.toFixed(n) >= m;   // se compara el valor tal como se muestra
@@ -297,7 +320,7 @@ function procesar() {
     for (const d of todos) {
       const ii = dd.flatMap((x, i) => x === d ? [i] : []);
       dias[d] = resumir(ii);
-      tramos[d] = TRAMOS.map(h => { const jj = ii.filter(i => hh[i] >= h && hh[i] < h + 6); return { ...resumir(jj), h, fin: jj.length ? q.t[jj[jj.length - 1]] + 36e5 : 0, ini: jj.length ? q.t[jj[0]] : 0, ok: dentroLimites(q, jj, lv, lh, lt) }; });
+      tramos[d] = TRAMOS.map(h => { const jj = ii.filter(i => hh[i] >= h && hh[i] < h + 6); return { ...resumir(jj), h, rg: riesgo(q.id, q, jj), fin: jj.length ? q.t[jj[jj.length - 1]] + 36e5 : 0, ini: jj.length ? q.t[jj[0]] : 0, ok: dentroLimites(q, jj, lv, lh, lt) }; });
     }
     D.p[q.id] = { ...q, cv, cm, cl, hl, dias, tramos, ext: extremos(q.t, q.z) };
   });
@@ -386,7 +409,7 @@ function oficial(p) {   // detalle plegado del puerto elegido
   return `<section><details class="of"${OFI_ABIERTO ? ' open' : ''}><summary>Detalle de puerto y avisos</summary><ul>${fr}${fa}${fz}</ul></details></section>`;
 }
 let OFI_ABIERTO = false;
-document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('of')) OFI_ABIERTO = e.target.open; }, true);
+document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('of') && e.target.querySelector('li b')) OFI_ABIERTO = e.target.open; }, true);
 
 // ==== Vista ====
 const pill = (k, completo) => `<span class="pill c${k}">${CAT[k][completo ? 1 : 2]}</span>`;
@@ -395,11 +418,18 @@ const faltan = q => [q.hs.every(x => x == null) && 'olas', q.z.every(x => x == n
 function pintar() {
   if (!D) return;
   $('leyLim').hidden = ['lV', 'lH', 'lT'].every(x => limite(x) == null);
+  const lineaRiesgo = id => {   // mayor nivel de los próximos 10 días y cuándo empieza
+    const x = D.dias.flatMap((d, n) => D.p[id].tramos[d].map(y => ({ ...y, n }))).filter(y => y.fin > Date.now() && y.rg != null);
+    if (!x.length) return 'Sin datos';
+    const k = ['A', 'M', 'B'].find(z => x.some(y => nivel(y.rg, y.n) === z)); if (k === 'B') return '<span class="pill rB">Bajo</span>en los 10 días';
+    const y = x.find(z => nivel(z.rg, z.n) === k);
+    return `<span class="pill r${k}">${NIVEL[k]}</span>${y.ini <= Date.now() ? 'ahora' : `desde el ${largo(diaCL(y.ini), { weekday: 'short', day: 'numeric' }).replace('.', '')}, ${h2(y.h)} h`}${y.n >= DIAS_PCT ? ' (tendencia)' : ''}`;
+  };
   $('resumen').innerHTML = PUERTOS.map(p => {
     const q = D.p[p.id], alertas = [], largos = D.dias.filter(d => q.dias[d].kl);
     for (const c of ['kv', 'km']) { const ds = D.dias.filter(d => q.dias[d][c]); if (ds.length) { const k = ds.map(d => q.dias[d][c]).sort((a, b) => CAT[b][0] - CAT[a][0])[0]; alertas.push(`${pill(k, 1)} desde el ${largo(ds[0], { weekday: 'long', day: 'numeric' })}`); } }
     const i = q.t.findIndex(t => t > Date.now()) - 1, f = faltan(q), fl = D.dias.filter(d => q.dias[d].limV || q.dias[d].limH || q.dias[d].limT).length;
-    return `<button type="button" class="puerto" data-p="${p.id}" aria-pressed="${p.id === SEL}"><span><b>${p.nombre}</b> <small>${p.zona}</small></span><dl><dt>Puerto</dt><dd>${lineaPuerto(p)}</dd><dt>Aviso oficial</dt><dd>${lineaAviso(p)}</dd><dt>Modelo a 10 días</dt><dd>${alertas.join('<br>') || `Sin alerta${f.includes('olas') ? ' por viento' : ''}`}${f.includes('olas') ? '. Marejadas sin datos' : ''}</dd>${largos.length ? `<dt>Oleaje largo</dt><dd>${pill('L', 1)}${largos[0] === D.dias[0] ? 'hoy' : 'desde el ' + largo(largos[0], { weekday: 'long', day: 'numeric' })}</dd>` : ''}</dl>${fl ? `<p>◆ Supera el límite operacional en ${fl} de ${D.dias.length} días</p>` : ''}<p><small>Ahora (modelo): viento ${rosa(q.dir[i])} ${nf(q.vel[i])} kt · ola ${nf(q.hs[i], 1)} m, período ${nf(q.tp[i])} s del ${rosa(q.dp[i])}</small></p></button>`;
+    return `<button type="button" class="puerto" data-p="${p.id}" aria-pressed="${p.id === SEL}"><span><b>${p.nombre}</b> <small>${p.zona}</small></span><dl><dt>Puerto</dt><dd>${lineaPuerto(p)}</dd><dt>Aviso oficial</dt><dd>${lineaAviso(p)}</dd><dt>Riesgo de restricción</dt><dd>${lineaRiesgo(p.id)}</dd><dt>Modelo a 10 días</dt><dd>${alertas.join('<br>') || `Sin alerta${f.includes('olas') ? ' por viento' : ''}`}${f.includes('olas') ? '. Marejadas sin datos' : ''}</dd>${largos.length ? `<dt>Oleaje largo</dt><dd>${pill('L', 1)}${largos[0] === D.dias[0] ? 'hoy' : 'desde el ' + largo(largos[0], { weekday: 'long', day: 'numeric' })}</dd>` : ''}</dl>${fl ? `<p>◆ Supera el límite operacional en ${fl} de ${D.dias.length} días</p>` : ''}<p><small>Ahora (modelo): viento ${rosa(q.dir[i])} ${nf(q.vel[i])} kt · ola ${nf(q.hs[i], 1)} m, período ${nf(q.tp[i])} s del ${rosa(q.dp[i])}</small></p></button>`;
   }).join('');
   let h = '<thead><tr><th></th>' + D.dias.map(d => `<th scope="col">${largo(d, { weekday: 'short' }).replace('.', '')}<br>${+d.slice(8)}</th>`).join('') + '</tr></thead><tbody>';
   for (const p of PUERTOS.filter(p => !p.mismo)) { const q = D.p[p.id];
@@ -408,6 +438,10 @@ function pintar() {
       const x = q.dias[d], k = { v: x.kv, m: x.km, p: x.kl }[c], i = { v: x.iv, m: x.im, p: x.per ? 0 : -1 }[c], lim = { v: x.limV, m: x.limH, p: x.limT }[c];
       const val = i < 0 ? 'Sin dato' : c === 'v' ? `${nf(q.vel[i])} ${rosa(q.dir[i])}` : c === 'm' ? nf(q.hs[i], 1) : `${nf(x.per.t)} ${rosa(x.per.d)}`;
       return `<td><button type="button" data-p="${p.id}" data-d="${d}" class="${k ? 'c' + k : ''}${p.id === (PUERTOS.find(x => x.id === SEL).mismo || SEL) && d === DIA ? ' sel' : ''}" aria-label="${p.nombre}, ${largo(d)}, ${nom}: ${val}. ${k ? CAT[k][1] : 'Sin alerta'}${lim ? '. Supera el límite operacional' : ''}">${k || lim ? `<b>${k ? CAT[k][2] : ''}${lim ? ' ◆' : ''}</b>` : ''}${val}</button></td>`; }).join('') + '</tr>';
+    const juntos = [p, ...PUERTOS.filter(x => x.mismo === p.id)];
+    for (const z of juntos) h += `<tr><th class="r" scope="row">Riesgo${juntos.length > 1 ? ' ' + z.nombre : ''}</th>` + D.dias.map((d, n) => {
+      const v = D.p[z.id].tramos[d].filter(x => x.rg != null && x.fin > Date.now()).map(x => x.rg), k = v.length ? nivel(Math.max(...v), n) : null;
+      return `<td><button type="button" data-p="${z.id}" data-d="${d}" class="r${k || 'B'}${z.id === SEL && d === DIA ? ' sel' : ''}" aria-label="${z.nombre}, ${largo(d)}, riesgo de restricción: ${k ? NIVEL[k] : 'sin dato'}">${k ? NIVEL[k] : '–'}</button></td>`; }).join('') + '</tr>';
   }
   $('tabla').innerHTML = h + '</tbody>';
   pines(); planificar(); detalle();
@@ -438,10 +472,11 @@ function planificar() {   // tramos de 6 horas del puerto elegido
       const al = [x.kv, x.km, x.kl].filter(Boolean), pas = x.fin <= ya, f = (nom, val, m) => `<div><span class="lb">${nom} </span>${m ? `<b>${val} ◆</b>` : val}</div>`;
       return `<div class="tr${pas ? ' pas' : x.ok === true ? ' si' : x.ok === false ? ' no' : ''}"><span class="hh">${h2(x.h)}–${h2(x.h + 6)} h</span>`
         + (al.length ? `<div>${al.map(k => `<span class="pill c${k}" title="${CAT[k][1]}">${CAT[k][2]}</span>`).join('')}</div>` : '')
+        + (pas || x.rg == null ? '' : `<div><span class="pill r${nivel(x.rg, n)}">Riesgo ${NIVEL[nivel(x.rg, n)].toLowerCase()}</span>${n < DIAS_PCT && nivel(x.rg, n) !== 'B' ? `<span class="lb">${pct(x.rg)}</span>` : ''}</div>`)
         + f('Viento', x.vmax < 0 ? 'Sin dato' : `${nf(q.vel[x.vmax])} kt ${rosa(q.dir[x.vmax])}`, x.limV) + f('Ola', x.im < 0 ? 'Sin dato' : `${nf(q.hs[x.im], 1)} m`, x.limH) + f('Período', x.per ? `${nf(x.per.t)} s ${rosa(x.per.d)}` : 'Sin dato', x.limT)
         + (pas ? '<div class="es">Pasado</div>' : x.ok === null ? '' : `<div class="es">${x.ok ? '✓ Dentro' : '✕ Fuera'}</div>`) + '</div>'; }).join('') + '</div>';
   }).join('');
-  $('planNota').textContent = `Horas de Chile (UTC${off < 0 ? '−' : '+'}${Math.abs(off)}). Cada tramo muestra el valor máximo.${p.mismo ? ` El pronóstico es el mismo de ${PUERTOS.find(x => x.id === p.mismo).nombre}: el modelo no los distingue.` : ''}${hay ? ' Las ventanas no consideran restricciones de puerto ni avisos oficiales.' : ''}`;
+  $('planNota').textContent = `Horas de Chile (UTC${off < 0 ? '−' : '+'}${Math.abs(off)}). Cada tramo muestra el valor máximo.${p.mismo ? ` El pronóstico es el mismo de ${PUERTOS.find(x => x.id === p.mismo).nombre}: el modelo no los distingue.` : ''} Riesgo: probabilidad estimada de una restricción de puerto a naves mayores por oleaje o viento; experimental, no es un aviso oficial. Puede no anticipar restricciones breves por viento local.${p.id === 'sai' ? ' En San Antonio la confianza es baja.' : ''}${hay ? ' Las ventanas no consideran restricciones de puerto ni avisos oficiales.' : ''}`;
   if (!hay) $('irLim').onclick = () => { $('lV').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('lV').focus({ preventScroll: true }); };
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; const t = b.closest('#tabla'); elegir(b.dataset.p, b.dataset.d); if (t) $('planCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
@@ -467,7 +502,7 @@ function detalle() {
     + `<p>${x.kv ? pill(x.kv, 1) + `${rosa(q.dir[x.iv])} ${nf(q.vel[x.iv])} kt, ráfagas de ${nf(q.raf[x.iv])} kt; ${rango(x.hv)}` : `Viento máximo ${rosa(q.dir[x.iv])} ${nf(q.vel[x.iv])} kt, sin alerta.`}</p>`
     + `<p>${x.im < 0 ? 'Oleaje sin datos.' : (x.km ? pill(x.km, 1) : '') + `Ola máxima ${nf(q.hs[x.im], 1)} m${x.km ? `; ${rango(x.hm)}` : ', bajo los umbrales de marejadas'}. ${fondo(q, x.im)}`}</p>`
     + (x.kl ? `<p>${pill(x.kl, 1)}${rosa(x.lar.d)} de hasta ${nf(x.lar.h, 1)} m, con ${nf(x.lar.t)} s; ${rango(x.hl)}</p>` : '') + `</section>`
-    + oficial(p) + `<section><h3>Pleamares y bajamares</h3>${ext.length ? `<table><thead><tr><th>Marea</th><th>UTC</th><th>Chile</th><th>Nivel</th></tr></thead><tbody>${ext.map(e => `<tr><td>${e.alta ? '▲ Pleamar' : '▼ Bajamar'}</td><td>${hUTC(e.t)}</td><td>${hCL(e.t)}</td><td>${e.z >= 0 ? '+' : '−'}${nf(Math.abs(e.z), 2)} m</td></tr>`).join('')}</tbody></table>` : '<p>Sin datos de marea para este día.</p>'}<p class="nota">Nivel respecto del nivel medio del modelo. No usar para navegación.</p></section>`;
+    + oficial(p) + `<section><details class="of"><summary>Límites publicados del puerto</summary><ul>${NORMA[p.id][1].map(x => `<li>${x}</li>`).join('')}</ul><small>${NORMA[p.id][0]}. Resumen; cada maniobra depende de la nave y de la evaluación de la Capitanía. La ola se mide en el puerto: no se compara con la del modelo, que es mar afuera.</small></details></section><section><h3>Pleamares y bajamares</h3>${ext.length ? `<table><thead><tr><th>Marea</th><th>UTC</th><th>Chile</th><th>Nivel</th></tr></thead><tbody>${ext.map(e => `<tr><td>${e.alta ? '▲ Pleamar' : '▼ Bajamar'}</td><td>${hUTC(e.t)}</td><td>${hCL(e.t)}</td><td>${e.z >= 0 ? '+' : '−'}${nf(Math.abs(e.z), 2)} m</td></tr>`).join('')}</tbody></table>` : '<p>Sin datos de marea para este día.</p>'}<p class="nota">Nivel respecto del nivel medio del modelo. No usar para navegación.</p></section>`;
   cruz(q, a, b, G);
 }
 const ML = 34, MR = 8;
