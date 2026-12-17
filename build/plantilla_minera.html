@@ -24,7 +24,7 @@ main>*{min-width:0}.todo{grid-column:1/-1}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .card h2{margin:0 0 8px;font-size:15px}.fila{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .nota{font-size:12.5px;color:var(--mut);margin:6px 0 0}
-#resumen{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#resumen{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
 .puerto{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
 .puerto[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .puerto dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:6px 0 4px;font-size:13px}.puerto dt{color:var(--mut)}.puerto dd{margin:0}.pill.ok{background:#1d6b3f;color:#fff}.pill.res{background:#f2a900;color:#221600}.pill.par{background:#c93420;color:#fff}
@@ -60,9 +60,18 @@ svg{display:block;width:100%}svg text{fill:var(--mut);font:11px system-ui}
 .banda{padding:9px 16px;font-weight:600;font-size:13.5px}.sim{background:#f2a900;color:#221600}.err{background:#8f2416;color:#fff}
 details summary{cursor:pointer;font-weight:600}.of ul{margin:6px 0 0;padding-left:18px;font-size:13px}.of small{color:var(--mut)}details li{margin:3px 0}
 footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
+.dia{display:grid;grid-template-columns:230px repeat(4,minmax(0,1fr));gap:4px;margin-bottom:4px;cursor:pointer;border-radius:8px}
+.dia.cab{cursor:default;color:var(--mut);font-size:12.5px;font-weight:600;text-align:center;margin-bottom:2px}
+.dia>button{text-align:left;background:#12304c;border:1px solid transparent;border-radius:6px;padding:6px 10px;cursor:pointer}.dia>button b{display:block;font-size:14px}.dia>button span{font-size:12.5px;color:#cfe0f0}
+.dia.sel>button{border-color:#fff}
+.tr{background:#12304c;border-radius:6px;padding:6px 9px;font-size:13px;line-height:1.45;border-left:4px solid transparent;font-variant-numeric:tabular-nums;min-width:0}
+.tr.si{border-left-color:#2fae68}.tr.no{border-left-color:#ff6a55}.tr.pas{background:#0e2438;color:var(--mut)}.tr .lb{color:var(--mut)}.tr .hh{display:none;color:var(--mut);font-size:11.5px}.tr .es{font-weight:700;font-size:12px}
+.sep{font-size:12.5px;color:var(--mut);border-top:1px dashed #4d7196;margin:9px 0 6px;padding-top:5px}
+#ventanas{margin:0 0 10px;font-size:13.5px}#ventanas b{color:#7fe0a8}
 [hidden]{display:none!important}
-@media(max-width:1250px){#resumen{grid-template-columns:1fr 1fr}}
-@media(max-width:980px){main,#det{grid-template-columns:minmax(0,1fr)}main{padding:10px}#resumen{grid-template-columns:1fr}}
+@media(max-width:1350px){#resumen{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:980px){main,#det{grid-template-columns:minmax(0,1fr)}main{padding:10px}#resumen{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){#resumen{grid-template-columns:1fr}.dia{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}.dia.cab,.tr .lb{display:none}.dia>button{grid-column:1/-1;min-height:40px}.tr{padding:5px;font-size:12.5px}.tr .hh{display:block}}
 </style>
 </head>
 <body>
@@ -77,7 +86,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
 <main>
   <section id="resumen" class="todo" aria-label="Estado por puerto"></section>
   <section class="card" id="mapCard">
-    <div class="fila" id="zonas"><button type="button" class="btn" data-z="t">Los 4 puertos</button><button type="button" class="btn" data-z="a">Antofagasta</button><button type="button" class="btn" data-z="c">Caldera</button><button type="button" class="btn" data-z="s">San Antonio</button></div>
+    <div class="fila" id="zonas"><button type="button" class="btn" data-z="t">Los 5 puertos</button><button type="button" class="btn" data-z="a">Antofagasta</button><button type="button" class="btn" data-z="c">Caldera</button><button type="button" class="btn" data-z="s">San Antonio</button></div>
     <div id="map" role="application" aria-label="Mapa de los puertos"></div>
   </section>
   <section class="card">
@@ -90,12 +99,17 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
       <label>Período <input id="lT" type="number" min="1" max="30" step="1" placeholder="–"> s</label></div>
       <p class="nota">Por definir con la minera. Se comparan con cualquier dirección del viento y del oleaje, y se guardan solo en este navegador.</p></div>
   </section>
+  <section class="card todo" id="planCard"><h2 id="planTit"></h2><div id="ventanas"></div><div id="plan"></div>
+    <p class="nota" id="planNota"></p></section>
   <section class="card todo"><h2 id="detTit"></h2><div id="det">
     <div id="graf"></div><div class="lat" id="lat"></div></div></section>
   <section class="card todo"><details><summary>Criterios, fuentes y limitaciones</summary>
     <ul>
       <li><b>Viento:</b> PD OPE-07 «Elaboración y emisión de avisos meteorológicos» (05-08-2025), cap. VII, áreas de Arica a 26° S (Coloso) y de 26° S a 34,6° S (los demás puertos), con los mismos umbrales: especial N 15–19 kt; mal tiempo N 20–33 kt; temporal N 34 kt o más; viento fuerte S 34 kt o más. Norte y sur son componentes: procedencia de 270° a 90° pasando por el norte, y el resto.</li>
       <li><b>Marejadas:</b> O.P.I. N° 1107 de la Gobernación Marítima de Valparaíso (21-03-2024, ver. 1.6), puntos II.2 y II.3, sobre mar de fondo y mar de viento del modelo.</li>
+      <li><b>Tramos de 6 horas:</b> cada tramo muestra el mayor valor horario de viento, ola y período; los tres máximos pueden ocurrir a horas distintas. Desde el sexto día se leen como tendencia, porque los modelos entregan datos más espaciados y la hora de llegada de una marejada puede correrse.</li>
+      <li><b>Ventanas para operar:</b> tramos seguidos en que ninguna hora alcanza los límites ingresados. No consideran restricciones de SITPORT, avisos oficiales ni marea.</li>
+      <li><b>Antofagasta:</b> se incluye como referencia logística. A esta resolución el modelo entrega los mismos valores que para Coloso; cambian el estado de puerto y los avisos oficiales.</li>
       <li><b>Mar de fondo largo:</b> mar de fondo del NW/W con período de 14 s o más y 0,7 m o más. Es un dato informativo de MeteoIA, no una categoría de aviso, y no modifica los parámetros de viento ni de marejadas anteriores: señala oleaje bajo y de período largo, que no alcanza las alturas de la O.P.I. Los 14 s provienen de la O.P.I.; los 0,7 m se ajustaron solo con los avisos de marejadas anormales 48/2026 y 52/2026, y están por validar.</li>
       <li><b>Período:</b> la tabla muestra el mayor período dominante del día y su procedencia, aunque ese oleaje sea bajo.</li>
       <li><b>Duración:</b> la condición debe mantenerse al menos 3 horas seguidas. Es un criterio de MeteoIA para un punto, por validar; la norma no lo define.</li>
@@ -114,8 +128,9 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
 <script>
 "use strict";
 const CLIENTE = 'Minera José Ignacio';   // nombre visible de la página
-// Posición aproximada del terminal (pos) y punto mar afuera donde se consulta el modelo (mod). ola: otro punto para el oleaje, si la celda del puerto queda atenuada por la costa. central: litoral central (zonas II y III).
+// Posición aproximada del terminal (pos) y punto mar afuera donde se consulta el modelo (mod). ola: otro punto para el oleaje, si la celda del puerto queda atenuada por la costa. central: litoral central (zonas II y III). mismo: puerto con el que comparte punto del modelo; no se repite en la tabla por día.
 const PUERTOS = [
+  { id: 'ant', nombre: 'Antofagasta', zona: 'Referencia logística', pos: [-23.645, -70.405], mod: [-23.76, -70.55], ola: [-23.75, -70.75], mismo: 'col', lado: 'izq', bahia: 77, sim: [23, 2.3, 13, 84] },
   { id: 'col', nombre: 'Coloso', zona: 'Antofagasta', pos: [-23.757, -70.464], mod: [-23.76, -70.55], ola: [-23.75, -70.75], lado: 'der', bahia: 78, sim: [23, 2.3, 13, 84] },
   { id: 'pad', nombre: 'Punta Padrones', zona: 'Caldera', pos: [-27.051, -70.839], mod: [-27.05, -70.95], lado: 'izq', bahia: 81, inst: /PADRONES/i, sim: [24, 2.4, 13, 84] },
   { id: 'tot', nombre: 'Totoralillo', zona: 'Norte de Caldera', pos: [-26.848, -70.815], mod: [-26.85, -70.95], lado: 'der', bahia: 83, sim: [22, 2.3, 13, 84] },
@@ -251,6 +266,14 @@ function simular(ps) {   // temporal ficticio centrado en el cuarto día
     return q;
   });
 }
+const TRAMOS = [0, 6, 12, 18];   // hora de Chile en que parte cada tramo
+const horaCL = ms => +hCL(ms).slice(0, 2) % 24;
+const alcanza = (v, m, n) => v != null && +v.toFixed(n) >= m;   // se compara el valor tal como se muestra
+function dentroLimites(q, jj, lv, lh, lt) {   // true, false o null (sin límites o sin datos)
+  const L = [[lv, q.vel, 0], [lh, q.hs, 1], [lt, q.tp, 0]].filter(x => x[0] != null); if (!L.length || !jj.length) return null;
+  if (L.some(([m, a, n]) => jj.some(i => alcanza(a[i], m, n)))) return false;
+  return L.some(([, a]) => jj.some(i => a[i] == null)) ? null : true;
+}
 const limite = id => { const v = parseFloat($(id).value); return v > 0 ? v : null; };
 function procesar() {
   const sim = $('bSim').getAttribute('aria-pressed') === 'true', ps = sim ? simular(REAL.p) : REAL.p;
@@ -262,17 +285,21 @@ function procesar() {
     const cm = sostener(q.t.map((_, i) => catMar({ h1: q.h1[i], t1: q.t1[i], d1: q.d1[i], h2: q.h2[i], t2: q.t2[i], d2: q.d2[i], hw: q.hw[i], dw: q.dw[i] }, PUERTOS[k].central)), ['MA', 'MJ']);
     const tr = q.t.map((_, i) => trenLargo({ h1: q.h1[i], t1: q.t1[i], d1: q.d1[i], h2: q.h2[i], t2: q.t2[i], d2: q.d2[i] }));
     const cl = sostener(tr.map(x => x && x.h >= LARGO_H ? ['L'] : []), ['L']), hl = tr.map(x => x && x.h);
-    const dd = q.t.map(diaCL), dias = {};
-    for (const d of todos) {
-      const ii = dd.flatMap((x, i) => x === d ? [i] : []);
+    const dd = q.t.map(diaCL), hh = q.t.map(horaCL), dias = {}, tramos = {};
+    const resumir = ii => {   // mismo resumen para el día completo y para cada tramo
       const maxi = (a, idx) => idx.reduce((m, i) => a[i] != null && (m < 0 || a[i] > a[m]) ? i : m, -1);
       const peor = c => ii.map(i => c[i]).filter(Boolean).sort((a, b) => CAT[b][0] - CAT[a][0])[0] || null;
       const kv = peor(cv), km = peor(cm), iv = maxi(q.vel, kv ? ii.filter(i => cv[i] === kv) : ii), im = maxi(q.hs, ii);
       const horas = (c, kk) => { const x = ii.filter(i => c[i] === kk); return x.length ? [q.t[x[0]], q.t[x[x.length - 1]]] : null; };
       const vmax = maxi(q.vel, ii), kl = peor(cl), lar = kl ? tr[maxi(hl, ii.filter(i => cl[i]))] : null, ipm = maxi(q.tp, ii);
-      dias[d] = { kv, km, kl, lar, per: ipm < 0 ? null : lar && lar.t > q.tp[ipm] ? lar : { t: q.tp[ipm], d: q.dp[ipm] }, hl: kl && horas(cl, kl), limT: lt != null && ipm >= 0 && q.tp[ipm] >= lt, iv, im, hv: kv && horas(cv, kv), hm: km && horas(cm, km), limV: lv != null && vmax >= 0 && q.vel[vmax] >= lv, limH: lh != null && im >= 0 && q.hs[im] >= lh };
+      return { vmax, kv, km, kl, lar, per: ipm < 0 ? null : lar && lar.t > q.tp[ipm] ? lar : { t: q.tp[ipm], d: q.dp[ipm] }, hl: kl && horas(cl, kl), limT: lt != null && ipm >= 0 && alcanza(q.tp[ipm], lt, 0), iv, im, hv: kv && horas(cv, kv), hm: km && horas(cm, km), limV: lv != null && vmax >= 0 && alcanza(q.vel[vmax], lv, 0), limH: lh != null && im >= 0 && alcanza(q.hs[im], lh, 1) };
+    };
+    for (const d of todos) {
+      const ii = dd.flatMap((x, i) => x === d ? [i] : []);
+      dias[d] = resumir(ii);
+      tramos[d] = TRAMOS.map(h => { const jj = ii.filter(i => hh[i] >= h && hh[i] < h + 6); return { ...resumir(jj), h, fin: jj.length ? q.t[jj[jj.length - 1]] + 36e5 : 0, ini: jj.length ? q.t[jj[0]] : 0, ok: dentroLimites(q, jj, lv, lh, lt) }; });
     }
-    D.p[q.id] = { ...q, cv, cm, cl, hl, dias, ext: extremos(q.t, q.z) };
+    D.p[q.id] = { ...q, cv, cm, cl, hl, dias, tramos, ext: extremos(q.t, q.z) };
   });
   if (!todos.includes(DIA)) DIA = todos[0];
   $('act').textContent = `Datos consultados el ${ddmm(REAL.hora)} a las ${hUTC(REAL.hora)} UTC (${hCL(REAL.hora)} hora de Chile)${REAL.copia ? ', copia del sitio' : ''} · Viento, marejadas y mareas a 10 días`;
@@ -375,21 +402,53 @@ function pintar() {
     return `<button type="button" class="puerto" data-p="${p.id}" aria-pressed="${p.id === SEL}"><span><b>${p.nombre}</b> <small>${p.zona}</small></span><dl><dt>Puerto</dt><dd>${lineaPuerto(p)}</dd><dt>Aviso oficial</dt><dd>${lineaAviso(p)}</dd><dt>Modelo a 10 días</dt><dd>${alertas.join('<br>') || `Sin alerta${f.includes('olas') ? ' por viento' : ''}`}${f.includes('olas') ? '. Marejadas sin datos' : ''}</dd>${largos.length ? `<dt>Oleaje largo</dt><dd>${pill('L', 1)}${largos[0] === D.dias[0] ? 'hoy' : 'desde el ' + largo(largos[0], { weekday: 'long', day: 'numeric' })}</dd>` : ''}</dl>${fl ? `<p>◆ Supera el límite operacional en ${fl} de ${D.dias.length} días</p>` : ''}<p><small>Ahora (modelo): viento ${rosa(q.dir[i])} ${nf(q.vel[i])} kt · ola ${nf(q.hs[i], 1)} m, período ${nf(q.tp[i])} s del ${rosa(q.dp[i])}</small></p></button>`;
   }).join('');
   let h = '<thead><tr><th></th>' + D.dias.map(d => `<th scope="col">${largo(d, { weekday: 'short' }).replace('.', '')}<br>${+d.slice(8)}</th>`).join('') + '</tr></thead><tbody>';
-  for (const p of PUERTOS) { const q = D.p[p.id];
-    h += `<tr><th class="g" colspan="${D.dias.length + 1}">${p.nombre}</th></tr>`;
+  for (const p of PUERTOS.filter(p => !p.mismo)) { const q = D.p[p.id];
+    h += `<tr><th class="g" colspan="${D.dias.length + 1}">${[p, ...PUERTOS.filter(x => x.mismo === p.id)].map(x => x.nombre).join(' y ')}</th></tr>`;
     for (const [c, nom] of [['v', 'Viento, kt'], ['m', 'Ola, m'], ['p', 'Período, s']]) h += `<tr><th class="r" scope="row">${nom}</th>` + D.dias.map(d => {
       const x = q.dias[d], k = { v: x.kv, m: x.km, p: x.kl }[c], i = { v: x.iv, m: x.im, p: x.per ? 0 : -1 }[c], lim = { v: x.limV, m: x.limH, p: x.limT }[c];
       const val = i < 0 ? 'Sin dato' : c === 'v' ? `${nf(q.vel[i])} ${rosa(q.dir[i])}` : c === 'm' ? nf(q.hs[i], 1) : `${nf(x.per.t)} ${rosa(x.per.d)}`;
-      return `<td><button type="button" data-p="${p.id}" data-d="${d}" class="${k ? 'c' + k : ''}${p.id === SEL && d === DIA ? ' sel' : ''}" aria-label="${p.nombre}, ${largo(d)}, ${nom}: ${val}. ${k ? CAT[k][1] : 'Sin alerta'}${lim ? '. Supera el límite operacional' : ''}">${k || lim ? `<b>${k ? CAT[k][2] : ''}${lim ? ' ◆' : ''}</b>` : ''}${val}</button></td>`; }).join('') + '</tr>';
+      return `<td><button type="button" data-p="${p.id}" data-d="${d}" class="${k ? 'c' + k : ''}${p.id === (PUERTOS.find(x => x.id === SEL).mismo || SEL) && d === DIA ? ' sel' : ''}" aria-label="${p.nombre}, ${largo(d)}, ${nom}: ${val}. ${k ? CAT[k][1] : 'Sin alerta'}${lim ? '. Supera el límite operacional' : ''}">${k || lim ? `<b>${k ? CAT[k][2] : ''}${lim ? ' ◆' : ''}</b>` : ''}${val}</button></td>`; }).join('') + '</tr>';
   }
   $('tabla').innerHTML = h + '</tbody>';
-  pines(); detalle();
+  pines(); planificar(); detalle();
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) elegir(b.dataset.p, b.dataset.d); });
+const h2 = h => String(h).padStart(2, '0');
+function unir(lista) {   // tramos seguidos dentro de límites: [[inicio, fin], …]
+  const r = []; for (const x of lista) { if (x.ok !== true) continue; const u = r[r.length - 1]; if (u && u[1] === x.ini) u[1] = x.fin; else r.push([x.ini, x.fin]); } return r;
+}
+function textoDia(tt) {   // frase corta con las ventanas del día
+  if (tt.every(x => x.ok === null)) return 'Sin datos suficientes';
+  if (tt.every(x => x.ok)) return 'Dentro de los límites todo el día';
+  const v = []; tt.forEach(x => { if (!x.ok) return; const u = v[v.length - 1]; if (u && u[1] === x.h) u[1] = x.h + 6; else v.push([x.h, x.h + 6]); });
+  if (!v.length) return tt.some(x => x.ok === null) ? 'Sin ventana confirmada' : 'Fuera de los límites todo el día';
+  return 'Dentro de los límites ' + v.map(([a, b]) => a === 0 ? `hasta las ${h2(b)}:00` : b === 24 ? `desde las ${h2(a)}:00` : `de ${h2(a)}:00 a ${h2(b)}:00`).join(' y ');
+}
+function planificar() {   // tramos de 6 horas del puerto elegido
+  const p = PUERTOS.find(x => x.id === SEL), q = D.p[SEL], lv = limite('lV'), lh = limite('lH'), lt = limite('lT'), hay = [lv, lh, lt].some(x => x != null), ya = Date.now();
+  const off = Math.round((Date.parse(new Date(ya).toLocaleString('sv-SE', { timeZone: TZ }).replace(' ', 'T') + 'Z') - ya) / 36e5);
+  $('planTit').textContent = `${p.nombre}: planificación cada 6 horas`;
+  const txt = [lv != null && `viento de ${nf(lv)} kt`, lh != null && `ola de ${nf(lh, 1)} m`, lt != null && `período de ${nf(lt)} s`].filter(Boolean).join(', ');
+  const fut = D.dias.flatMap(d => q.tramos[d]).filter(x => x.fin > ya), v = unir(fut), fh = ms => `${largo(diaCL(ms), { weekday: 'short', day: 'numeric' }).replace('.', '')} ${hCL(ms)}`;
+  const finDe = ms => horaCL(ms) === 0 ? `${largo(diaCL(ms - 1), { weekday: 'short', day: 'numeric' }).replace('.', '')} 24:00` : fh(ms);
+  $('ventanas').innerHTML = !hay ? '<button type="button" class="btn" id="irLim">Ingresar límites para ver las ventanas de operación</button>'
+    : `Bajo ${txt}. ` + (v.length ? `${v.length > 1 ? 'Próximas ventanas' : 'Próxima ventana'}: ` + v.slice(0, 3).map(([a, b]) => `<b>${a <= ya ? 'ahora' : fh(a)} a ${finDe(b)}</b> (${Math.round((b - Math.max(a, ya)) / 36e5)} h)`).join('; ') + '.' : 'No hay ventanas en los 10 días.');
+  $('plan').innerHTML = `<div class="dia cab"><span></span>${TRAMOS.map(h => `<span>${h2(h)} a ${h2(h + 6)} h</span>`).join('')}</div>` + D.dias.map((d, n) => {
+    const tt = q.tramos[d];
+    return (n === 5 ? '<div class="sep">Desde aquí, tendencia: la hora puede variar</div>' : '') + `<div class="dia${d === DIA ? ' sel' : ''}" data-p="${p.id}" data-d="${d}"><button type="button" data-p="${p.id}" data-d="${d}"><b>${largo(d, { weekday: 'long', day: 'numeric' }).replace(/^./, c => c.toUpperCase())}</b>${hay ? `<span>${textoDia(tt)}</span>` : ''}</button>` + tt.map(x => {
+      const al = [x.kv, x.km, x.kl].filter(Boolean), pas = x.fin <= ya, f = (nom, val, m) => `<div><span class="lb">${nom} </span>${m ? `<b>${val} ◆</b>` : val}</div>`;
+      return `<div class="tr${pas ? ' pas' : x.ok === true ? ' si' : x.ok === false ? ' no' : ''}"><span class="hh">${h2(x.h)}–${h2(x.h + 6)} h</span>`
+        + (al.length ? `<div>${al.map(k => `<span class="pill c${k}" title="${CAT[k][1]}">${CAT[k][2]}</span>`).join('')}</div>` : '')
+        + f('Viento', x.vmax < 0 ? 'Sin dato' : `${nf(q.vel[x.vmax])} kt ${rosa(q.dir[x.vmax])}`, x.limV) + f('Ola', x.im < 0 ? 'Sin dato' : `${nf(q.hs[x.im], 1)} m`, x.limH) + f('Período', x.per ? `${nf(x.per.t)} s ${rosa(x.per.d)}` : 'Sin dato', x.limT)
+        + (pas ? '<div class="es">Pasado</div>' : x.ok === null ? '' : `<div class="es">${x.ok ? '✓ Dentro' : '✕ Fuera'}</div>`) + '</div>'; }).join('') + '</div>';
+  }).join('');
+  $('planNota').textContent = `Horas de Chile (UTC${off < 0 ? '−' : '+'}${Math.abs(off)}). Cada tramo muestra el valor máximo.${p.mismo ? ` El pronóstico es el mismo de ${PUERTOS.find(x => x.id === p.mismo).nombre}: el modelo no los distingue.` : ''}${hay ? ' Las ventanas no consideran restricciones de puerto ni avisos oficiales.' : ''}`;
+  if (!hay) $('irLim').onclick = () => { $('lV').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('lV').focus({ preventScroll: true }); };
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; const t = b.closest('#tabla'); elegir(b.dataset.p, b.dataset.d); if (t) $('planCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 function elegir(p, d) {
-  const a = document.activeElement, foco = a && a.dataset && a.dataset.p ? [a.dataset.p, a.dataset.d, a.closest('tr') && a.closest('tr').rowIndex] : null;
+  const a = document.activeElement, foco = a && a.dataset && a.dataset.p ? [a.dataset.p, a.dataset.d, a.closest('tr') && a.closest('tr').rowIndex, !!a.closest('.dia')] : null;
   SEL = p; if (d) DIA = d; pintar();
-  if (foco) { const n = [...document.querySelectorAll('[data-p]')].find(x => x.dataset.p === foco[0] && x.dataset.d === foco[1] && (!foco[2] || x.closest('tr').rowIndex === foco[2])); if (n) n.focus({ preventScroll: true }); }
+  if (foco) { const n = [...document.querySelectorAll('[data-p]')].find(x => x.dataset.p === foco[0] && x.dataset.d === foco[1] && x.tagName === 'BUTTON' && !!x.closest('.dia') === foco[3] && (!foco[2] || x.closest('tr').rowIndex === foco[2])); if (n) n.focus({ preventScroll: true }); }
 }
 
 const fondo = (q, i) => { const x = [[q.h1[i], q.t1[i], q.d1[i]], [q.h2[i], q.t2[i], q.d2[i]]].filter(a => a[0] > 0).map(a => `${rosa(a[2])} ${nf(a[0], 1)} m y ${nf(a[1])} s`); return x.length ? `Mar de fondo a esa hora: ${x.join('; ')}.` : ''; };
