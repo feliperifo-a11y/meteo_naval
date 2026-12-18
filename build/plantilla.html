@@ -1365,11 +1365,15 @@ async function capasPolar() {
   } catch (e) {}
   const pr = CARTA_INFO.proyeccion, lim = [[-pr.alto, 0], [0, pr.ancho]];
   L.imageOverlay('data/carta_frentes_polar.png?v=' + encodeURIComponent(CARTA_INFO.last_modified || ''), lim, { interactive: false, className: 'pvFrentes' }).addTo(C.frentes);
-  // Frentes IA (FrontFinder sobre ECMWF IFS, prueba): el paso de pronóstico con la misma hora de validez que la carta
+  // Frentes IA: primero el modelo reentrenado con las cartas chilenas (data/frentes_chile.json, lo sube el Mac del
+  // equipo local); si no tiene la hora de la carta, FrontFinder original sobre ECMWF IFS (data/frentes_ff.json)
   C.ffia = null;
   try {
-    const ff = await leerJSON('data/frentes_ff.json'), hora = iso => Date.parse(String(iso).replace(/T(\d{2})Z$/, 'T$1:00Z'));
-    const vc = hora(CARTA_INFO.valida), pf = (ff.pasos || []).find(q => Math.abs(hora(q.valida) - vc) < 90 * 60000);
+    const hora = iso => Date.parse(String(iso).replace(/T(\d{2})Z$/, 'T$1:00Z')), vc = hora(CARTA_INFO.valida);
+    const buscar = d => (d && d.pasos || []).find(q => Math.abs(hora(q.valida) - vc) < 90 * 60000);
+    let ff = null, pf = null, chile = false;
+    try { ff = await leerJSON('data/frentes_chile.json'); pf = buscar(ff); chile = !!pf; } catch (e) {}
+    if (!pf) { ff = await leerJSON('data/frentes_ff.json'); pf = buscar(ff); }
     if (pf) {
       // Solo los tramos dentro del marco de la carta (se cortan donde salen de él)
       const dentro = c => { const q = aPolar(c[0], c[1]); return q.lng >= 0 && q.lng <= pr.ancho && -q.lat >= 0 && -q.lat <= pr.alto; };
@@ -1380,7 +1384,9 @@ async function capasPolar() {
       const P = c => aPolar(c[0], c[1]), fh = d => { const x = new Date(hora(d)); return String(x.getUTCDate()).padStart(2, '0') + '/' + String(x.getUTCMonth() + 1).padStart(2, '0') + ' ' + String(x.getUTCHours()).padStart(2, '0') + ' UTC'; };
       C.ffia = L.layerGroup(); const sim = L.layerGroup().addTo(C.ffia);
       centrosFrentesFF(L, pf.centros, C.ffia, { P, filtro: c => dentro(c.c) });
-      lineasFrentesFF(L, lineas, C.ffia, { P, pop: (ln, t) => `<b>${escH(t.nombre)}</b> · Frentes IA (FrontFinder)<br>Probabilidad media del tramo: ${Math.round(ln.p * 100)} %<br><small>Válido ${escH(fh(pf.valida))} · IFS ${escH(fh(ff.corrida))} + ${pf.fhr} h · prueba sin validar</small>` });
+      const pie = chile ? `Válido ${escH(fh(pf.valida))} · ${escH(pf.origen || 'GFS')} · modelo reentrenado con cartas chilenas, en evaluación`
+                        : `Válido ${escH(fh(pf.valida))} · IFS ${escH(fh(ff.corrida))} + ${pf.fhr} h · prueba sin validar`;
+      lineasFrentesFF(L, lineas, C.ffia, { P, pop: (ln, t) => `<b>${escH(t.nombre)}</b> · Frentes IA${chile ? '' : ' (FrontFinder)'}<br>Probabilidad media del tramo: ${Math.round(ln.p * 100)} %<br><small>${pie}</small>` });
       const redibujar = () => { sim.clearLayers(); if (mapPolar) simbolosFrentesFF(L, mapPolar, lineas, sim, { P }); };
       C.ffia.on('add', () => { redibujar(); mapPolar.on('zoomend', redibujar); });
       C.ffia.on('remove', () => { mapPolar.off('zoomend', redibujar); sim.clearLayers(); });

@@ -302,6 +302,7 @@ jobs:
           [ -f data/wrf_ia.json ] && cp data/wrf_ia.json _site/data/ || true
           [ -f data/wrf_propio.json ] && cp data/wrf_propio.json _site/data/ || true
           [ -f data/frentes_ff.json ] && cp data/frentes_ff.json _site/data/ || true
+          [ -f data/frentes_chile.json ] && cp data/frentes_chile.json _site/data/ || true
           [ -d data/viento_mia ] && cp -r data/viento_mia _site/data/ || true
           [ -d data/nubes_mia ] && cp -r data/nubes_mia _site/data/ || true
           [ -f data/wrf_ia_ajuste.json ] && cp data/wrf_ia_ajuste.json _site/data/ || true
