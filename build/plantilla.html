@@ -326,6 +326,7 @@ dialog button{border-color:var(--line)}
 @media (max-width:600px){ main{padding:8px} header:not(.pvCab){padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 10px} .kpis{grid-template-columns:repeat(2,1fr)} #layerBox{width:240px} }
 #firmaAutor{position:fixed;right:10px;bottom:6px;z-index:4000;font:500 10.5px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;background:rgba(15,42,68,.72);padding:3px 8px;border-radius:5px;letter-spacing:.2px;pointer-events:none;white-space:nowrap}
 @media print{#firmaAutor{display:none}}
+.cartaPublica .soloDesarrollo { display: none !important; }
 </style>
 <script>try { if (new URLSearchParams(location.search).has('carta')) document.documentElement.classList.add('soloCarta'); } catch (e) {}</script>
 <script>try { if (new URLSearchParams(location.search).has('rutas')) { document.documentElement.classList.add('soloRuta'); document.documentElement.dataset.theme = 'dark'; } } catch (e) {}</script>
@@ -1368,7 +1369,7 @@ async function capasPolar() {
   // Frentes IA: primero el modelo reentrenado con las cartas chilenas (data/frentes_chile.json, lo sube el Mac del
   // equipo local); si no tiene la hora de la carta, FrontFinder original sobre ECMWF IFS (data/frentes_ff.json)
   C.ffia = null;
-  try {
+  if (!window.CARTA_PUBLICA) try {
     const hora = iso => Date.parse(String(iso).replace(/T(\d{2})Z$/, 'T$1:00Z')), vc = hora(CARTA_INFO.valida);
     const buscar = d => (d && d.pasos || []).find(q => Math.abs(hora(q.valida) - vc) < 90 * 60000);
     let ff = null, pf = null, chile = false;
@@ -1452,10 +1453,12 @@ const PV_ICO = {
 };
 const PV_CAPAS = [
   [['carta', 'Carta original', false, 'carta'], ['sat', 'Imagen satelital IR', false, 'sat'], ['vis', 'Imagen satelital visible', false, 'vis']],
-  [['iso', 'Isobaras (GFS)', true, 'iso'], ['frentes', 'Frentes', true, 'fr'], ['ffia', 'Frentes IA (prueba)', false, 'ffia'], ['centros', 'Altas / Bajas (GFS)', true, 'ab']],
+  [['iso', 'Isobaras (GFS)', true, 'iso'], ['frentes', 'Frentes', true, 'fr'], ['ffia', 'Frentes IA (en desarrollo)', false, 'ffia'], ['centros', 'Altas / Bajas (GFS)', true, 'ab']],
   [['est', 'Estaciones', true, 'est'], ['boyas', 'Boyas', true, 'boya']],
   [['grilla', 'Grilla', true, 'grid'], ['lim', 'Límites marítimos', false, 'lim'], ['met', 'METAREA XV', true, 'met'], ['av', 'Avisos', true, 'av'], ['costa', 'Costa', true, 'costa']]
 ];
+// El trazado de frentes por IA queda solo en la página Desarrollo: la carta pública (carta.html) no lo muestra
+if (window.CARTA_PUBLICA) PV_CAPAS.forEach((g, i) => { PV_CAPAS[i] = g.filter(c => c[0] !== 'ffia'); });
 const PV_APILAR = ['carta', 'sat', 'vis', 'grilla', 'lim', 'met', 'av', 'iso', 'frentes', 'ffia', 'centros', 'est', 'boyas'];   // de abajo hacia arriba
 const PV_FONDOS = [['relieve', 'Relieve y batimetría', 'url(data/fondo_polar.jpg)'], ['oscuro', 'Oscuro', 'linear-gradient(135deg,#0d2a45 55%,#1d3a52 55%)'], ['claro', 'Claro (como la carta)', 'linear-gradient(135deg,#dbe8f1 55%,#efeee6 55%)']];
 let PV_EST = null;
@@ -2204,7 +2207,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarSug();
           <span><svg width="44" height="14" viewBox="0 0 44 14"><path d="M1 11h42" stroke="#e3262b" stroke-width="2.4"/><path d="M6 11a4 4 0 0 1 8 0zM20 11a4 4 0 0 1 8 0zM34 11a4 4 0 0 1 8 0z" fill="#e3262b"/></svg>Frente cálido</span>
           <span><svg width="44" height="14" viewBox="0 0 44 14"><path d="M1 11h42" stroke="#9b3fb5" stroke-width="2.4"/><path d="M5 11l4-7 4 7zM16 11a4 4 0 0 1 8 0zM27 11l4-7 4 7zM38 11a3.5 3.5 0 0 1 5 0z" fill="#9b3fb5"/></svg>Frente ocluido</span>
           <span><svg width="44" height="18" viewBox="0 0 44 18"><path d="M1 9h21" stroke="#e3262b" stroke-width="2.4"/><path d="M22 9h21" stroke="#2f6bff" stroke-width="2.4"/><path d="M7 9a4 4 0 0 1 8 0z" fill="#e3262b"/><path d="M29 9l4 7 4-7z" fill="#2f6bff"/></svg>Frente estacionario</span>
-          <span><svg width="44" height="14" viewBox="0 0 44 14"><path d="M1 9h42" stroke="#e08a00" stroke-width="2.4" stroke-dasharray="6 4"/></svg>Vaguada (Frentes IA)</span>
+          <span class="soloDesarrollo"><svg width="44" height="14" viewBox="0 0 44 14"><path d="M1 9h42" stroke="#e08a00" stroke-width="2.4" stroke-dasharray="6 4"/></svg>Vaguada (Frentes IA)</span>
           <span><b class="A">A</b>Alta presión</span><span><b class="B">B</b>Baja presión</span>
           <span><svg width="34" height="12" viewBox="0 0 34 12"><path d="M1 8c8-8 24-8 32 0" fill="none" stroke="#b9c9da" stroke-width="1.6"/></svg>Isobara (hPa)</span>
         </div></div>
