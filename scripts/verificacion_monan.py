@@ -74,6 +74,22 @@ def centros(d):
     return clat, clon
 
 
+def elegir(clat, clon, borde, lat, lon, tierra=None):
+    """Celda más cercana a la estación, descartando el borde de la malla.
+
+    Con `tierra` se restringe a celdas de tierra. La temperatura a 2 m sobre el
+    agua no sirve para juzgar el termómetro de una capitanía: el mar no se
+    calienta de día y la comparación sale fría por construcción.
+    """
+    d = (clat - lat) ** 2 + ((clon - lon) * math.cos(math.radians(lat))) ** 2
+    d = np.where(borde == 1, np.inf, d)
+    if tierra is not None:
+        d = np.where(tierra == 1, d, np.inf)
+    if not np.isfinite(d).any():
+        return None
+    return int(np.argmin(d))
+
+
 def estaciones_actuales():
     d = json.loads((DATA / "estaciones.json").read_text(encoding="utf-8"))
     out = []
@@ -115,7 +131,7 @@ def obs_por_estacion(codigos):
     return out
 
 
-def pronostico_celda(d, celda, dia):
+def pronostico_celda(d, celda, dia, celda_t=None):
     """Viento (kt, de dónde viene) y temperatura de MONAN en la celda, en los plazos del día 08–20 h local y 00 UTC siguiente."""
     U, V, T = d["campos"]["u10"], d["campos"]["v10"], d["campos"]["t2"]
     filas = []
@@ -125,7 +141,8 @@ def pronostico_celda(d, celda, dia):
         dentro = (loc.date().isoformat() == dia and 8 <= loc.hour < 20) or (vt == datetime.fromisoformat(dia).replace(tzinfo=timezone.utc) + timedelta(days=1))
         if not dentro:
             continue
-        u, v, t = U["datos"][i][celda], V["datos"][i][celda], T["datos"][i][celda]
+        u, v = U["datos"][i][celda], V["datos"][i][celda]
+        t = T["datos"][i][celda if celda_t is None else celda_t]
         if u is None or v is None:
             continue
         u, v = u / U["esc"], v / V["esc"]
@@ -183,14 +200,26 @@ def main():
     ult = runs[-1][2]
     clat, clon = centros(ult)
     borde = np.array(ult["borde"])
+    tierra = np.array(ult["tierra"])
     ests = []
     for e in estaciones_actuales():
-        dist = (clat - e["lat"]) ** 2 + ((clon - e["lon"]) * math.cos(math.radians(e["lat"]))) ** 2
-        dist[borde == 1] = np.inf
-        c = int(np.argmin(dist))
+        c = elegir(clat, clon, borde, e["lat"], e["lon"])
+        if c is None:
+            continue
         dk = km(e["lat"], e["lon"], clat[c], clon[c])
-        if dk <= DIST_MAX_KM:
-            ests.append({**e, "celda": c, "dist_km": round(dk, 1)})
+        if dk > DIST_MAX_KM:
+            continue
+        # El viento se mide igual sobre el agua que sobre la costa, así que
+        # conserva la celda más cercana. La temperatura exige tierra, y si la
+        # de tierra queda más lejos que el tope se prefiere no mentir y se cae
+        # a la misma celda del viento, dejándolo anotado.
+        ct = elegir(clat, clon, borde, e["lat"], e["lon"], tierra)
+        dkt = km(e["lat"], e["lon"], clat[ct], clon[ct]) if ct is not None else None
+        if ct is None or dkt > DIST_MAX_KM:
+            ct, dkt = c, dk
+        ests.append({**e, "celda": c, "dist_km": round(dk, 1),
+                     "celda_temp": ct, "dist_temp_km": round(dkt, 1),
+                     "temp_en_tierra": bool(tierra[ct])})
     obs = obs_por_estacion({e["codigo"] for e in ests})
     hoy = datetime.now(TZ).date()
     dias = []
@@ -203,13 +232,18 @@ def main():
             if not cand:
                 continue
             ini, sha, d = cand[-1]
-            if len(d["celdas"]) != len(ult["celdas"]):          # cambió la malla: se busca la celda en esa corrida
+            if len(d["celdas"]) != len(ult["celdas"]):          # cambió la malla: se rebuscan ambas celdas
                 la, lo = centros(d)
-                dd = (la - e["lat"]) ** 2 + ((lo - e["lon"]) * math.cos(math.radians(e["lat"]))) ** 2
-                celda = int(np.argmin(dd))
+                bo, ti = np.array(d["borde"]), np.array(d["tierra"])
+                celda = elegir(la, lo, bo, e["lat"], e["lon"])
+                celda_t = elegir(la, lo, bo, e["lat"], e["lon"], ti)
+                if celda is None:
+                    continue
+                if celda_t is None or km(e["lat"], e["lon"], la[celda_t], lo[celda_t]) > DIST_MAX_KM:
+                    celda_t = celda
             else:
-                celda = e["celda"]
-            fc = pronostico_celda(d, celda, dia)
+                celda, celda_t = e["celda"], e["celda_temp"]
+            fc = pronostico_celda(d, celda, dia, celda_t)
             o = resumen_obs(muestras)
             p = puntuar_monan(fc, o, dia)
             dias.append({"fecha": dia, "est": e["codigo"], "corrida": ini.strftime("%Y-%m-%dT%HZ"),
@@ -227,12 +261,14 @@ def main():
     res = {"generado": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "fuente": ult.get("fuente"), "corrida_actual": ult.get("corrida"),
            "corridas": [r[0].strftime("%Y-%m-%dT%HZ") for r in runs],
-           "estaciones": [{k: e[k] for k in ("codigo", "nombre", "lat", "lon", "dist_km")} for e in ests],
+           "estaciones": [{k: e[k] for k in ("codigo", "nombre", "lat", "lon", "dist_km",
+                                             "dist_temp_km", "temp_en_tierra")} for e in ests],
            "resumen": resumen, "total": agregar(dias),
            "dias": sorted(dias, key=lambda f: (f["fecha"], f["est"]), reverse=True),
            "notas": ["Pauta O.P.I. N° 1104 (dirección, intensidad y temperatura máxima, 08:00–20:00) aplicada al viento y la temperatura de MONAN en la celda más cercana a la estación.",
                      f"Se evalúa la corrida iniciada a lo menos {ANTICIPACION_H} h antes de las 08:00 del día (pronóstico de 24 a 48 h).",
-                     "MONAN entrega datos cada 3 h; la temperatura máxima pronosticada es el mayor valor entre 09:00 y 18:00 y puede quedar bajo el máximo real."]}
+                     "MONAN entrega datos cada 3 h; la temperatura máxima pronosticada es el mayor valor entre 09:00 y 18:00 y puede quedar bajo el máximo real.",
+                     "La temperatura se toma de la celda de tierra más cercana y el viento de la celda más cercana sin más. Hasta el 18-12-2026 ambas salían de la misma celda, y en las estaciones a las que les tocaba una celda de mar eso restaba unos 3 °C a la máxima, porque el agua no se calienta de día."]}
     SALIDA.parent.mkdir(parents=True, exist_ok=True)
     SALIDA.write_text(json.dumps(res, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Verificación MONAN: {len(runs)} corridas · {len(ests)} estaciones en la malla · {sum(1 for f in dias if f['pauta'])} días evaluados")
