@@ -482,7 +482,7 @@ function planificar() {   // tramos de 6 horas del puerto elegido
 document.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; const t = b.closest('#tabla'); elegir(b.dataset.p, b.dataset.d); if (t) $('planCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 function elegir(p, d) {
   const a = document.activeElement, foco = a && a.dataset && a.dataset.p ? [a.dataset.p, a.dataset.d, a.closest('tr') && a.closest('tr').rowIndex, !!a.closest('.dia')] : null;
-  SEL = p; if (d) DIA = d; pintar();
+  SEL = p; if (d) DIA = d; pintar(); acercar(p);
   if (foco) { const n = [...document.querySelectorAll('[data-p]')].find(x => x.dataset.p === foco[0] && x.dataset.d === foco[1] && x.tagName === 'BUTTON' && !!x.closest('.dia') === foco[3] && (!foco[2] || x.closest('tr').rowIndex === foco[2])); if (n) n.focus({ preventScroll: true }); }
 }
 
@@ -548,9 +548,15 @@ for (const c of LAND) for (const poly of c.p) L.polygon(poly.map(linea6), { pane
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Imagen © Esri', maxNativeZoom: 13 }).addTo(map);
 L.control.scale({ imperial: false }).addTo(map);
 const ZONA = { t: [[-34.3, -75], [-23.1, -68.5]], a: [[-23.86, -70.65], [-23.58, -70.35]], c: [[-27.12, -71.0], [-26.78, -70.65]], s: [[-33.68, -71.75], [-33.5, -71.5]] };
-function zona(z) { map.fitBounds(ZONA[z]); document.querySelectorAll('[data-z]').forEach(b => b.setAttribute('aria-pressed', b.dataset.z === z)); }
+function zona(z) { FOCO = null; map.fitBounds(ZONA[z]); document.querySelectorAll('[data-z]').forEach(b => b.setAttribute('aria-pressed', b.dataset.z === z)); }
 $('zonas').onclick = e => { const b = e.target.closest('[data-z]'); if (b) zona(b.dataset.z); };
 const capa = L.layerGroup().addTo(map);
+let FOCO = null;   // puerto al que se acercó el mapa con un clic
+function acercar(id) {
+  const p = PUERTOS.find(x => x.id === id); if (!p) return; FOCO = p.pos;
+  document.querySelectorAll('[data-z]').forEach(b => b.setAttribute('aria-pressed', false));
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) map.setView(p.pos, 13); else map.flyTo(p.pos, 13, { duration: 1.2 });
+}
 function pines() {
   capa.clearLayers();
   for (const p of PUERTOS) { const k = peorDe(p.id);
@@ -561,8 +567,8 @@ function pines() {
 $('nombre').textContent = CLIENTE; document.title = CLIENTE + ' · Pronósticos portuarios';
 $('bSim').onclick = () => { const on = $('bSim').getAttribute('aria-pressed') !== 'true'; $('bSim').setAttribute('aria-pressed', on); $('banSim').hidden = !on; if (REAL) procesar(); };
 for (const id of ['lV', 'lH', 'lT']) { try { $(id).value = localStorage.getItem('minera_' + id) || ''; } catch (e) {} $(id).oninput = () => { try { localStorage.setItem('minera_' + id, $(id).value); } catch (e) {} if (REAL) procesar(); }; }
-new ResizeObserver(() => { const b = document.querySelector('[data-z][aria-pressed=true]'); map.invalidateSize({ pan: false }); if (b) map.fitBounds(ZONA[b.dataset.z], { animate: false }); }).observe($('map'));
-map.on('dragstart', () => { document.querySelectorAll('[data-z]').forEach(b => b.setAttribute('aria-pressed', false)); });
+new ResizeObserver(() => { const b = document.querySelector('[data-z][aria-pressed=true]'); map.invalidateSize({ pan: false }); if (b) map.fitBounds(ZONA[b.dataset.z], { animate: false }); else if (FOCO) map.setView(FOCO, map.getZoom(), { animate: false }); }).observe($('map'));
+map.on('dragstart', () => { FOCO = null; document.querySelectorAll('[data-z]').forEach(b => b.setAttribute('aria-pressed', false)); });
 zona('t'); cargar(); cargarOficial(); setInterval(cargar, 30 * 60000); setInterval(cargarOficial, 10 * 60000);
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (D) detalle(); }, 150); });
 </script>
