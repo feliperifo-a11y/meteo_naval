@@ -86,7 +86,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
 <main>
   <section id="resumen" class="todo" aria-label="Estado por puerto"></section>
   <section class="card" id="mapCard">
-    <div class="fila" id="zonas"><button type="button" class="btn" data-z="t">Los 5 puertos</button><button type="button" class="btn" data-z="a">Antofagasta</button><button type="button" class="btn" data-z="c">Caldera</button><button type="button" class="btn" data-z="s">San Antonio</button></div>
+    <div class="fila" id="zonas"><button type="button" class="btn" data-z="t">Los 5 puertos</button><button type="button" class="btn" data-z="ant">Antofagasta</button><button type="button" class="btn" data-z="col">Coloso</button><button type="button" class="btn" data-z="pad">Punta Padrones</button><button type="button" class="btn" data-z="tot">Totoralillo</button><button type="button" class="btn" data-z="sai">San Antonio</button></div>
     <div id="map" role="application" aria-label="Mapa de los puertos"></div>
   </section>
   <section class="card">
@@ -547,15 +547,15 @@ function linea6(str) { const out = []; let i = 0, la = 0, lo = 0; while (i < str
 for (const c of LAND) for (const poly of c.p) L.polygon(poly.map(linea6), { pane: 'tierra', color: '#8aa4bc', weight: 0.8, fillColor: '#1d3a52', fillOpacity: 1, interactive: false }).addTo(map);   // respaldo sin conexión, bajo la imagen
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Imagen © Esri', maxNativeZoom: 13 }).addTo(map);
 L.control.scale({ imperial: false }).addTo(map);
-const ZONA = { t: [[-34.3, -75], [-23.1, -68.5]], a: [[-23.86, -70.65], [-23.58, -70.35]], c: [[-27.12, -71.0], [-26.78, -70.65]], s: [[-33.68, -71.75], [-33.5, -71.5]] };
-function zona(z) { FOCO = null; map.fitBounds(ZONA[z]); document.querySelectorAll('[data-z]').forEach(b => b.setAttribute('aria-pressed', b.dataset.z === z)); }
+const ZONA = { t: [[-34.3, -75], [-23.1, -68.5]],   // vista general; el resto, la bahía de cada puerto
+  ant: [[-23.70, -70.47], [-23.59, -70.37]], col: [[-23.80, -70.52], [-23.72, -70.43]], pad: [[-27.10, -70.90], [-27.01, -70.78]], tot: [[-26.88, -70.86], [-26.82, -70.78]], sai: [[-33.62, -71.67], [-33.56, -71.58]] };
+function marcar(z) { document.querySelectorAll('[data-z]').forEach(b => b.setAttribute('aria-pressed', b.dataset.z === z)); }
+function zona(z) { if (z !== 't' && REAL) return elegir(z); map.fitBounds(ZONA[z]); marcar(z); }
 $('zonas').onclick = e => { const b = e.target.closest('[data-z]'); if (b) zona(b.dataset.z); };
 const capa = L.layerGroup().addTo(map);
-let FOCO = null;   // puerto al que se acercó el mapa con un clic
-function acercar(id) {
-  const p = PUERTOS.find(x => x.id === id); if (!p) return; FOCO = p.pos;
-  document.querySelectorAll('[data-z]').forEach(b => b.setAttribute('aria-pressed', false));
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) map.setView(p.pos, 13); else map.flyTo(p.pos, 13, { duration: 1.2 });
+function acercar(id) {   // encuadra la bahía del puerto elegido
+  if (!ZONA[id]) return; marcar(id);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) map.fitBounds(ZONA[id], { animate: false }); else map.flyToBounds(ZONA[id], { duration: 1.2 });
 }
 function pines() {
   capa.clearLayers();
@@ -567,8 +567,8 @@ function pines() {
 $('nombre').textContent = CLIENTE; document.title = CLIENTE + ' · Pronósticos portuarios';
 $('bSim').onclick = () => { const on = $('bSim').getAttribute('aria-pressed') !== 'true'; $('bSim').setAttribute('aria-pressed', on); $('banSim').hidden = !on; if (REAL) procesar(); };
 for (const id of ['lV', 'lH', 'lT']) { try { $(id).value = localStorage.getItem('minera_' + id) || ''; } catch (e) {} $(id).oninput = () => { try { localStorage.setItem('minera_' + id, $(id).value); } catch (e) {} if (REAL) procesar(); }; }
-new ResizeObserver(() => { const b = document.querySelector('[data-z][aria-pressed=true]'); map.invalidateSize({ pan: false }); if (b) map.fitBounds(ZONA[b.dataset.z], { animate: false }); else if (FOCO) map.setView(FOCO, map.getZoom(), { animate: false }); }).observe($('map'));
-map.on('dragstart', () => { FOCO = null; document.querySelectorAll('[data-z]').forEach(b => b.setAttribute('aria-pressed', false)); });
+new ResizeObserver(() => { const b = document.querySelector('[data-z][aria-pressed=true]'); map.invalidateSize({ pan: false }); if (b) map.fitBounds(ZONA[b.dataset.z], { animate: false }); }).observe($('map'));
+map.on('dragstart', () => { document.querySelectorAll('[data-z]').forEach(b => b.setAttribute('aria-pressed', false)); });
 zona('t'); cargar(); cargarOficial(); setInterval(cargar, 30 * 60000); setInterval(cargarOficial, 10 * 60000);
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (D) detalle(); }, 150); });
 </script>
