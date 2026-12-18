@@ -141,7 +141,7 @@ print(f"dashboard.html: {len(html) / 1024:.0f} KB")
 MARCA_CARTA = "try { if (new URLSearchParams(location.search).has('carta')) document.documentElement.classList.add('soloCarta'); } catch (e) {}"
 html_dash = (R / "dashboard.html").read_text(encoding="utf-8")
 assert MARCA_CARTA in html_dash, "falta la marca del modo solo carta"
-(R / "carta.html").write_text(html_dash.replace(MARCA_CARTA, "document.documentElement.classList.add('soloCarta');")
+(R / "carta.html").write_text(html_dash.replace(MARCA_CARTA, "document.documentElement.classList.add('soloCarta','cartaPublica'); window.CARTA_PUBLICA = true;")
                               .replace("<title>Desarrollo · MeteoIA</title>", "<title>Carta de superficie · MeteoIA</title>", 1), encoding="utf-8")
 (R / "carta.html").write_text(con_meta((R / "carta.html").read_text(encoding="utf-8"), "carta.html", "Carta de superficie del Pacífico suroriental: isobaras GFS, frentes, centros de alta y baja presión, avisos y estaciones."), encoding="utf-8")
 
