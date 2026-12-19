@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Alerta preventiva de viento a 5 días (página Desarrollo) → data/viento_alerta.json
+"""Alerta preventiva de viento a 10 días (página Desarrollo) → data/viento_alerta.json
 
 Aplica los parámetros de aviso por viento del PD OPE-07 «Elaboración y emisión de avisos meteorológicos» del Servicio
-Meteorológico de la Armada (05-08-2025, cap. VII) al viento a 10 m del ECMWF IFS 0,1° (0–120 h) que ya descarga
-scripts/ecmwf_viento.py en data/ecmwf/. Evalúa cada área de responsabilidad de los Centros Meteorológicos Marítimos (CMM)
+Meteorológico de la Armada (05-08-2025, cap. VII) al viento a 10 m del ECMWF IFS 0,1° que ya descarga
+scripts/ecmwf_viento.py: 0–120 h en data/ecmwf/ y, de la misma corrida, 126–240 h en data/ecmwf_ext/ (desde el sexto día
+es solo tendencia). Si la parte extendida aún no está, se evalúan 5 días y se completa en la ejecución siguiente. Evalúa cada área de responsabilidad de los Centros Meteorológicos Marítimos (CMM)
 desde la costa hasta su límite oceánico, sin aguas interiores, y Juan Fernández e Isla de Pascua (Rapa Nui).
 Rapa Nui queda fuera de la grilla de data/ecmwf; para la isla se usa el ECMWF IFS 0,25° vía Open-Meteo.
 Es una estimación automática: no constituye aviso.
@@ -28,10 +29,11 @@ import requests
 R = Path(__file__).resolve().parent.parent
 DATA = R / "data"
 ECMWF = DATA / "ecmwf"
+ECMWF_EXT = DATA / "ecmwf_ext"
 SALIDA = DATA / "viento_alerta.json"
 TZ = ZoneInfo("America/Santiago")
 VERSION = 1     # criterios (la persistencia solo compara corridas con la misma versión)
-FORMATO = 2     # contenido del archivo; si cambia, se recalcula aunque la corrida sea la misma
+FORMATO = 3     # contenido del archivo; si cambia, se recalcula aunque la corrida sea la misma
 CORRIDAS_HISTORIAL = 3
 FRAC_MIN, PUNTOS_MIN, PLAZOS_MIN = 0.10, 2, 2
 SUBMUESTREO = 2          # 0,2° a partir de la grilla de 0,1°
@@ -74,6 +76,7 @@ CRITERIOS = {
         "Viento general norte: componente norte (procedencia de 270° a 90° pasando por el norte); viento general sur: componente sur.",
         "Criterio de MeteoIA (el PD no define 'viento general'): el umbral se cumple en al menos el 10 % de los puntos del área (mínimo 2) durante al menos dos plazos consecutivos del modelo (6 h hasta 72 h; 12 h después).",
         "No se evalúan las aguas interiores de Puerto Montt y Magallanes ni los avisos locales (Punta Arenas, Puerto Harris, Bahía Fildes), que tienen parámetros propios.",
+        "Desde el sexto día (126–240 h, cada 6 h) el resultado es solo una tendencia: la confianza del modelo determinista cae con el plazo y conviene confirmarlo con las corridas siguientes.",
         "Los avisos se emiten con al menos 24 h de antelación; en las islas, el aviso especial con 48 h (PD OPE-07, IV.d y VII.2).",
         "Sector costero hasta 10 mn de la costa; más afuera, área oceánica (PD OPE-07, IV.g). La distancia se aproxima en grados.",
     ],
@@ -125,7 +128,21 @@ def tierra():
 # ------------------------------------------------------------ datos ECMWF (data/ecmwf)
 
 def leer_ecmwf():
-    idx = leer(ECMWF / "indice.json", {})
+    ec = leer_carpeta(ECMWF)
+    if ec is None:
+        return None
+    ext = leer_carpeta(ECMWF_EXT, minimo=1)
+    i, e = ec["indice"], (ext or {}).get("indice", {})
+    misma = ext is not None and e.get("clave") == i["clave"] and all(e.get(k) == i.get(k) for k in ("lat0", "lon0", "dlat", "dlon", "nlat", "nlon"))
+    if misma:
+        ultimo = ec["pasos"][-1]["paso"]
+        ec["pasos"] += [p for p in ext["pasos"] if p["paso"] > ultimo]
+    ec["extendido"] = misma
+    return ec
+
+
+def leer_carpeta(carpeta, minimo=5):
+    idx = leer(carpeta / "indice.json", {})
     if not idx.get("plazos"):
         return None
     nlat, nlon = idx["nlat"], idx["nlon"]
@@ -137,7 +154,7 @@ def leer_ecmwf():
     pasos = []
     for p in idx["plazos"]:
         try:
-            b = np.frombuffer((ECMWF / p["archivo"]).read_bytes(), dtype=np.uint8)
+            b = np.frombuffer((carpeta / p["archivo"]).read_bytes(), dtype=np.uint8)
         except Exception:
             continue
         if b.size != nlat * nlon * len(claves):
@@ -149,7 +166,7 @@ def leer_ecmwf():
             v[b[k] == sd] = np.nan
             campos[clave] = v / esc[clave]
         pasos.append({"valido": datetime.fromisoformat(p["valido"].replace("Z", "+00:00")), "paso": p["paso"], **campos})
-    if len(pasos) < 5:
+    if len(pasos) < minimo:
         return None
     return {"indice": idx, "lats": lats, "lons": lons, "pasos": pasos}
 
@@ -218,7 +235,7 @@ def serie_openmeteo(a, validos):
     r = requests.get("https://api.open-meteo.com/v1/forecast", headers=CAB, timeout=40, params={
         "latitude": ",".join(map(str, lat)), "longitude": ",".join(map(str, lon)),
         "hourly": "wind_speed_10m,wind_direction_10m,wind_gusts_10m", "models": "ecmwf_ifs025",
-        "wind_speed_unit": "kn", "forecast_days": 7, "timezone": "GMT"})
+        "wind_speed_unit": "kn", "forecast_days": 11, "timezone": "GMT"})
     r.raise_for_status()
     js = r.json()
     js = js if isinstance(js, list) else [js]
@@ -380,7 +397,8 @@ def main():
             marcar_avisos(previo); escribir(previo)
         return
     clave = ec["indice"]["clave"]
-    if previo.get("clave") == clave and previo.get("version") == VERSION and previo.get("formato") == FORMATO and not os.environ.get("FORZAR"):
+    horizonte, n_plazos = ec["pasos"][-1]["paso"], len(ec["pasos"])
+    if previo.get("clave") == clave and previo.get("n_plazos") == n_plazos and previo.get("version") == VERSION and previo.get("formato") == FORMATO and not os.environ.get("FORZAR"):
         marcar_avisos(previo); escribir(previo)
         print("Alerta de viento: sin corrida nueva", clave, "(avisos oficiales revisados)"); return
     validos = [p["valido"] for p in ec["pasos"]]
@@ -408,7 +426,8 @@ def main():
     res = {
         "version": VERSION, "formato": FORMATO, "clave": clave, "corrida": ec["indice"]["corrida"],
         "generado": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "fuente": "ECMWF IFS 0,1° (datos abiertos CC-BY-4.0), viento a 10 m, 0–120 h",
+        "fuente": f"ECMWF IFS 0,1° (datos abiertos CC-BY-4.0), viento a 10 m, 0–{horizonte} h",
+        "horizonte_h": horizonte, "n_plazos": n_plazos, "dias_tendencia": 6,
         "fechas": fechas, "zonas": zonas, "categorias": {k: v[1] for k, v in CATS.items()},
         "criterios": CRITERIOS, "fallas": fallas,
     }
