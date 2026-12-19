@@ -251,7 +251,7 @@ const COPIA_OK = 6 * 36e5;   // hasta 6 h (una corrida de los modelos) se usa si
 // WRF propio de MeteoIA (data/wrf_minera.json): referencial, no entra en alertas ni riesgo.
 const WRF_VIGENCIA = 60 * 36e5;   // se deja de mostrar 60 h después del inicio de la corrida
 async function cargarWRF() {
-  const d = await leerLocal('data/wrf_minera.json');
+  const d = await leerLocal('data/nubes_mia/minera/wrf_minera.json');
   if (d && d.puertos && /^\d{10}$/.test(d.ciclo || '')) { WRF = d; if (D) detalle(); }
 }
 const cicloMs = c => Date.UTC(+c.slice(0, 4), +c.slice(4, 6) - 1, +c.slice(6, 8), +c.slice(8, 10));
@@ -607,7 +607,7 @@ let GR = null, GH = 0, GT0 = 0;
 const gpane = map.createPane('wrf'); gpane.style.zIndex = 350; gpane.style.opacity = 0.55;   // celdas opacas y algo solapadas: sin rendijas ni bordes más oscuros
 const grend = L.canvas({ pane: 'wrf', padding: 0.3 }), gcapa = L.layerGroup().addTo(map), gtip = L.tooltip({ className: 'wt', direction: 'auto', offset: [12, 0] });
 async function cargarGrilla() {
-  const d = await leerLocal('data/wrf_minera_grilla.json');
+  const d = await leerLocal('data/nubes_mia/minera/wrf_minera_grilla.json');
   if (!d || !d.zonas || !/^\d{10}$/.test(d.ciclo || '') || Date.now() - cicloMs(d.ciclo) > WRF_VIGENCIA) { GR = null; gcapa.clearLayers(); $('wrfBar').hidden = true; return; }
   const nueva = !GR || GR.ciclo !== d.ciclo; GR = d; GT0 = Date.parse(d.t0);
   if (nueva) { GH = Math.max(0, Math.min(d.horas - 1, Math.round((Date.now() - GT0) / 36e5))); $('wrfH').max = d.horas - 1; $('wrfH').value = GH; }
