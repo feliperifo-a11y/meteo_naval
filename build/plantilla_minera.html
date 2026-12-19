@@ -91,7 +91,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
   <section class="card" id="mapCard">
     <div class="fila" id="zonas"><button type="button" class="btn" data-z="t">Los 5 puertos</button><button type="button" class="btn" data-z="ant">Antofagasta</button><button type="button" class="btn" data-z="col">Coloso</button><button type="button" class="btn" data-z="pad">Punta Padrones</button><button type="button" class="btn" data-z="tot">Totoralillo</button><button type="button" class="btn" data-z="sai">San Antonio</button></div>
     <div id="map" role="application" aria-label="Mapa de los puertos"></div>
-    <div id="wrfBar" hidden><div class="fila"><label><input type="checkbox" id="wrfOn" checked> <b>Viento WRF 3 km sobre el mar</b></label>
+    <div id="wrfBar" hidden><div class="fila"><b>Viento WRF 3 km</b><label><input type="checkbox" id="wrfOn" checked> Colores</label><label><input type="checkbox" id="wrfFl" checked> Flechas</label>
       <input type="range" id="wrfH" min="0" max="48" step="1" aria-label="Hora del pronóstico WRF"><span id="wrfHora"></span></div>
       <div class="esc" id="wrfEsc"></div>
       <p class="nota" id="wrfNota"></p></div>
@@ -129,7 +129,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
       <li><b>Estado de puerto:</b> restricciones publicadas por las capitanías de puerto en <a href="https://sitport.directemar.cl/#/informacion" target="_blank" rel="noopener">SITPORT</a>. «Sin restricciones» significa que no hay ninguna publicada, no que el puerto esté confirmado como abierto.</li>
       <li><b>Avisos oficiales:</b> leídos automáticamente de <a href="https://meteoarmada.directemar.cl/" target="_blank" rel="noopener">meteoarmada.directemar.cl</a>. Pueden diferir de la estimación del modelo: prevalece siempre el aviso oficial.</li>
       <li><b>WRF MeteoIA 3 km:</b> corrida propia de MeteoIA (WRF 4.8.1 ARW, condiciones iniciales y de borde GFS 0,25°), una vez al día con el ciclo de 00 UTC, hasta 48 h. Antofagasta, Coloso, Punta Padrones y Totoralillo se leen en el dominio fino del norte (d03, 3 km); San Antonio en el dominio de 3 km de la zona central (d02). Ráfaga: viento a 10 m más 7,71 veces la velocidad de fricción, nunca menor que la máxima del modelo. Es referencial y no entra en el cálculo de alertas ni de riesgo, que usan ECMWF.</li>
-      <li><b>Grilla WRF sobre el mar:</b> cada cuadro es una celda del modelo (centro de celda, sin interpolar), de mar y de tierra, en un cuadrado que cubre la bahía de Antofagasta y Coloso, la de Caldera y la de San Antonio. Color: viento a 10 m de la hora elegida; al hacer clic en una celda, viento y ráfaga de esa hora y el rango de las 24 h siguientes.</li>
+      <li><b>Grilla WRF sobre el mar:</b> cada cuadro es una celda del modelo (centro de celda, sin interpolar), de mar y de tierra, en un cuadrado que cubre la bahía de Antofagasta y Coloso, la de Caldera y la de San Antonio. Color: viento a 10 m de la hora elegida; flechas: hacia dónde va el viento, más largas cuanto más fuerte, una cada cierta distancia en pantalla para que no se encimen; al hacer clic en una celda, viento y ráfaga de esa hora y el rango de las 24 h siguientes.</li>
       <li id="puntos"></li>
     </ul><p class="nota">Estimación automática de prueba. No constituye aviso oficial ni reemplaza las disposiciones de la Autoridad Marítima.</p></details></section>
 </main>
@@ -619,11 +619,38 @@ async function cargarGrilla() {
   $('wrfNota').textContent = `WRF MeteoIA, corrida del ${c.slice(6, 8)}/${c.slice(4, 6)} a las ${c.slice(8, 10)} UTC, celdas de ${rs} (mar y tierra). Haga clic o toque una celda para ver su pronóstico. Referencial: las alertas usan ECMWF.`;
   $('wrfBar').hidden = false; pintarGrilla();
 }
+// Flechas de viento (hacia dónde va), dibujadas en píxeles y raleadas para que no se encimen.
+const fpane = map.createPane('wrfFl'); fpane.style.zIndex = 360; fpane.style.pointerEvents = 'none';
+const Flechas = L.Layer.extend({
+  onAdd(m) { this._c = L.DomUtil.create('canvas', 'leaflet-zoom-hide'); fpane.appendChild(this._c); m.on('moveend zoomend resize', this.dibujar, this); this.dibujar(); },
+  onRemove(m) { this._c.remove(); m.off('moveend zoomend resize', this.dibujar, this); },
+  dibujar() {
+    const c = this._c; if (!c) return; const m = map, sz = m.getSize(), r = devicePixelRatio || 1;
+    L.DomUtil.setPosition(c, m.containerPointToLayerPoint([0, 0])); c.width = sz.x * r; c.height = sz.y * r; c.style.width = sz.x + 'px'; c.style.height = sz.y + 'px';
+    const x = c.getContext('2d'); x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, sz.x, sz.y);
+    if (!GR || !$('wrfFl').checked) return;
+    const paso = 30, usado = new Map();
+    for (const z of Object.values(GR.zonas)) z.celdas.forEach((ll, k) => {
+      const v = z.vel[k][GH], d = z.dir[k][GH]; if (v == null || d == null) return;
+      const p = m.latLngToContainerPoint(ll); if (p.x < -10 || p.y < -10 || p.x > sz.x + 10 || p.y > sz.y + 10) return;
+      const gx = Math.floor(p.x / paso), gy = Math.floor(p.y / paso);   // distancia mínima a las ya dibujadas
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of usado.get((gx + i) + ',' + (gy + j)) || []) if (Math.hypot(q.x - p.x, q.y - p.y) < paso * 0.85) return;
+      const key = gx + ',' + gy; usado.set(key, [...(usado.get(key) || []), p]);
+      const L2 = 7 + Math.min(v, 30) / 30 * 7, a = (d * 10 + 180) * Math.PI / 180, ux = Math.sin(a), uy = -Math.cos(a);
+      const tx = p.x + ux * L2, ty = p.y + uy * L2, bx = p.x - ux * L2, by = p.y - uy * L2;
+      for (const [w, col] of [[4, '#06121fcc'], [1.8, '#ffffff']]) {
+        x.strokeStyle = col; x.lineWidth = w; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(bx, by); x.lineTo(tx, ty);
+        x.moveTo(tx - ux * 6 + uy * 4, ty - uy * 6 - ux * 4); x.lineTo(tx, ty); x.lineTo(tx - ux * 6 - uy * 4, ty - uy * 6 + ux * 4); x.stroke(); }
+    });
+  }
+});
+const flechas = new Flechas().addTo(map);
 function pintarGrilla() {
   if (!GR) return; const on = $('wrfOn').checked, t = GT0 + GH * 36e5;
   if (on && !map.hasLayer(gcapa)) gcapa.addTo(map); if (!on) { map.removeLayer(gcapa); map.closePopup(gtip); }
   $('wrfHora').textContent = `${largo(diaCL(t), { weekday: 'short', day: 'numeric' }).replace('.', '')} ${hCL(t)} Chile (${hUTC(t)} UTC)`;
   if (on) for (const z of Object.values(GR.zonas)) z.r.forEach((r, k) => { const v = z.vel[k][GH]; r.setStyle(v == null ? { fillOpacity: 0 } : { fillColor: gcolor(v), fillOpacity: 1 }); });
+  flechas.dibujar();
   if (gtip._g) mostrarCelda(gtip._g);
 }
 function celdaEn(ll) {   // la celda que contiene el punto, o null
@@ -645,7 +672,7 @@ function mostrarCelda(g, ll) {
 map.on('click', e => { const g = celdaEn(e.latlng); if (g) mostrarCelda(g, e.latlng); });
 gtip.on('remove', () => { gtip._g = null; gsel.remove(); });
 $('wrfH').oninput = () => { GH = +$('wrfH').value; pintarGrilla(); };
-$('wrfOn').onchange = pintarGrilla;
+$('wrfOn').onchange = $('wrfFl').onchange = pintarGrilla;
 
 // ==== Inicio ====
 $('nombre').textContent = CLIENTE; document.title = CLIENTE + ' · Pronósticos portuarios';
