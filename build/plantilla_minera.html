@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0f2a44">
 <style>/*LEAFLET_CSS*/</style>
 <style>
-:root{--bg:#0a1a2c;--panel:#0d2136;--card:#0b1d31;--line:#1e3a58;--ink:#e8f1fb;--mut:#9db2c8;--acc:#2f8cff;--chip:#0f2a45;--s1:#3987e5;--s2:#d95926}
+:root{--bg:#0a1a2c;--panel:#0d2136;--card:#0b1d31;--line:#1e3a58;--ink:#e8f1fb;--mut:#9db2c8;--acc:#2f8cff;--chip:#0f2a45;--s1:#3987e5;--s2:#d95926;--s3:#8fd14f}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 a{color:#7fb8ff}button,input{font:inherit;color:inherit}
@@ -121,6 +121,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
       <li><b>Modelos:</b> viento ECMWF IFS 0,25°; olas NOAA GFS-Wave 0,25°; nivel del mar Météo-France/Copernicus, vía <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. La altura de ola es mar afuera, no dentro de la bahía ni en el sitio de atraque. En Coloso se lee a unos 29 km de la costa (23,75° S, 70,75° W), porque la celda junto al puerto queda atenuada por la costa. Si la red no permite llegar a Open-Meteo, se usa la copia que este sitio renueva periódicamente; la hora de los datos aparece en el encabezado.</li>
       <li><b>Estado de puerto:</b> restricciones publicadas por las capitanías de puerto en <a href="https://sitport.directemar.cl/#/informacion" target="_blank" rel="noopener">SITPORT</a>. «Sin restricciones» significa que no hay ninguna publicada, no que el puerto esté confirmado como abierto.</li>
       <li><b>Avisos oficiales:</b> leídos automáticamente de <a href="https://meteoarmada.directemar.cl/" target="_blank" rel="noopener">meteoarmada.directemar.cl</a>. Pueden diferir de la estimación del modelo: prevalece siempre el aviso oficial.</li>
+      <li><b>WRF MeteoIA 3 km:</b> corrida propia de MeteoIA (WRF 4.8.1 ARW, condiciones iniciales y de borde GFS 0,25°), una vez al día con el ciclo de 00 UTC, hasta 48 h. Antofagasta, Coloso, Punta Padrones y Totoralillo se leen en el dominio fino del norte (d03, 3 km); San Antonio en el dominio de 3 km de la zona central (d02). Ráfaga: viento a 10 m más 7,71 veces la velocidad de fricción, nunca menor que la máxima del modelo. Es referencial y no entra en el cálculo de alertas ni de riesgo, que usan ECMWF.</li>
       <li id="puntos"></li>
     </ul><p class="nota">Estimación automática de prueba. No constituye aviso oficial ni reemplaza las disposiciones de la Autoridad Marítima.</p></details></section>
 </main>
@@ -215,7 +216,7 @@ function extremos(t, z) {   // pleamares y bajamares con ajuste parabólico entr
 }
 
 // ==== Datos ====
-let D = null, REAL = null, SEL = 'pad', DIA = null;
+let D = null, REAL = null, SEL = 'pad', DIA = null, WRF = null, WQ = null;
 const pide = async (base, hourly, modelo, punto = p => p.mod) => {
   const q = new URLSearchParams({ latitude: PUERTOS.map(p => punto(p)[0]), longitude: PUERTOS.map(p => punto(p)[1]), hourly, past_days: 1, forecast_days: 11, timezone: 'GMT', cell_selection: 'sea' });
   if (modelo) q.set('models', modelo);
@@ -239,6 +240,32 @@ function armar(v, o, n) {   // une las tres consultas por hora UTC
 }
 // Copia que el propio sitio publica periódicamente (scripts/minera.py), para redes que no llegan a Open-Meteo.
 const COPIA_OK = 6 * 36e5;   // hasta 6 h (una corrida de los modelos) se usa sin advertencia en rojo
+// WRF propio de MeteoIA (data/wrf_minera.json): referencial, no entra en alertas ni riesgo.
+const WRF_VIGENCIA = 60 * 36e5;   // se deja de mostrar 60 h después del inicio de la corrida
+async function cargarWRF() {
+  const d = await leerLocal('data/wrf_minera.json');
+  if (d && d.puertos && /^\d{10}$/.test(d.ciclo || '')) { WRF = d; if (D) detalle(); }
+}
+const cicloMs = c => Date.UTC(+c.slice(0, 4), +c.slice(4, 6) - 1, +c.slice(6, 8), +c.slice(8, 10));
+function wrfDe(id, t) {   // series del WRF alineadas con las horas del pronóstico, o null
+  if ($('bSim').getAttribute('aria-pressed') === 'true') return null;   // en la simulación no se mezcla con datos reales
+  const w = WRF && WRF.puertos[id]; if (!w || !Array.isArray(w.t) || Date.now() - cicloMs(WRF.ciclo) > WRF_VIGENCIA) return null;
+  const m = new Map(w.t.map((x, i) => [Date.parse(x), i])), col = c => t.map(x => { const i = m.get(x); return i == null || w[c] == null ? null : w[c][i] ?? null; });
+  const r = { vel: col('vel'), raf: col('raf'), dir: col('dir'), w };
+  return r.vel.some(v => v != null) ? r : null;
+}
+function lineaWRF(q, wq) {   // resumen del día elegido en rangos
+  if (!wq) return WRF ? '<p class="nota">WRF MeteoIA 3 km: la corrida publicada no cubre este día.</p>' : '';
+  const ii = q.t.map((t, i) => i).filter(i => diaCL(q.t[i]) === DIA && wq.vel[i] != null);
+  const c = WRF.ciclo, corrida = `corrida del ${c.slice(6, 8)}/${c.slice(4, 6)} a las ${c.slice(8, 10)} UTC`, pt = wq.w.punto || {};
+  const pie = `<p class="nota">${corrida}, ${wq.w.dominio} ${wq.w.resolucion}${pt.dist_km != null ? `, punto a ${nf(pt.dist_km, 1)} km del puerto` : ''}. Referencial: las alertas usan ECMWF.</p>`;
+  if (!ii.length) return `<section><h3>WRF MeteoIA 3 km</h3><p>La corrida publicada no cubre este día (llega hasta 48 h).</p>${pie}</section>`;
+  const v = ii.map(i => wq.vel[i]), g = ii.map(i => wq.raf[i]).filter(x => x != null);
+  const lo = Math.floor(Math.min(...v)), hi = Math.ceil(Math.max(...v)), iMax = ii[v.indexOf(Math.max(...v))];
+  const dirs = [...new Set(ii.filter(i => wq.vel[i] >= Math.max(...v) * 0.7).map(i => rosa(wq.dir[i])))].slice(0, 3).join('-');
+  const parcial = ii.length < 24 ? ` (${ii.length} h con datos, ${hUTC(q.t[ii[0]])} a ${hUTC(q.t[ii[ii.length - 1]])} UTC)` : '';
+  return `<section><h3>WRF MeteoIA 3 km</h3><p>Viento de ${lo === hi ? hi : lo + ' a ' + hi} kt; el más fuerte del ${dirs || rosa(wq.dir[iMax])}, hacia las ${hUTC(q.t[iMax])} UTC (${hCL(q.t[iMax])} Chile)${g.length ? `; ráfagas hasta ${Math.ceil(Math.max(...g))} kt` : ''}${parcial}.</p>${pie}</section>`;
+}
 async function leerCopia() {
   const d = await leerLocal('data/minera.json');
   try { return d && d.puertos.join() === PUERTOS.map(p => p.id).join() ? { hora: Date.parse(d.actualizado), p: armar(d.viento, d.olas, d.nivel), copia: true } : null; } catch (e) { return null; }
@@ -491,8 +518,9 @@ function detalle() {
   const p = PUERTOS.find(x => x.id === SEL), q = D.p[SEL], x = q.dias[DIA];
   $('detTit').textContent = `${p.nombre}: pronóstico hora a hora`;
   const a = q.t.findIndex(t => diaCL(t) === D.dias[0]), b = q.t.findLastIndex(t => diaCL(t) === D.dias[D.dias.length - 1]);
+  const wq = WQ = wrfDe(SEL, q.t);
   const G = [
-    { t: 'Viento a 10 m (kt)', s: [['Viento', q.vel, '--s1'], ['Ráfaga', q.raf, '--s2']], c: q.cv, alto: 150, d: 0, lim: limite('lV'), flecha: q.dir },
+    { t: 'Viento a 10 m (kt)', s: [[wq ? 'Viento ECMWF' : 'Viento', q.vel, '--s1'], [wq ? 'Ráfaga ECMWF' : 'Ráfaga', q.raf, '--s2'], ...(wq ? [['WRF MeteoIA 3 km', wq.vel, '--s3']] : [])], c: q.cv, alto: 150, d: 0, lim: limite('lV'), flecha: q.dir },
     { t: 'Oleaje mar afuera (m)', s: [['Altura significativa', q.hs, '--s1'], ['Mar de fondo largo del NW/W (14 s o más)', q.hl, '--s2']], c: q.cm, alto: 130, d: 1, lim: limite('lH') },
     { t: 'Período dominante del oleaje (s)', s: [['Período', q.tp, '--s1']], c: q.cl, alto: 140, d: 0, lim: limite('lT'), flecha: q.dp },
     { t: 'Marea: nivel del mar respecto del nivel medio (m)', s: [['Nivel', q.z, '--s1']], alto: 140, d: 1, signo: true }];
@@ -501,7 +529,7 @@ function detalle() {
   $('lat').innerHTML = `<section><h3>${largo(DIA).replace(/^./, c => c.toUpperCase())}</h3>`
     + `<p>${x.kv ? pill(x.kv, 1) + `${rosa(q.dir[x.iv])} ${nf(q.vel[x.iv])} kt, ráfagas de ${nf(q.raf[x.iv])} kt; ${rango(x.hv)}` : `Viento máximo ${rosa(q.dir[x.iv])} ${nf(q.vel[x.iv])} kt, sin alerta.`}</p>`
     + `<p>${x.im < 0 ? 'Oleaje sin datos.' : (x.km ? pill(x.km, 1) : '') + `Ola máxima ${nf(q.hs[x.im], 1)} m${x.km ? `; ${rango(x.hm)}` : ', bajo los umbrales de marejadas'}. ${fondo(q, x.im)}`}</p>`
-    + (x.kl ? `<p>${pill(x.kl, 1)}${rosa(x.lar.d)} de hasta ${nf(x.lar.h, 1)} m, con ${nf(x.lar.t)} s; ${rango(x.hl)}</p>` : '') + `</section>`
+    + (x.kl ? `<p>${pill(x.kl, 1)}${rosa(x.lar.d)} de hasta ${nf(x.lar.h, 1)} m, con ${nf(x.lar.t)} s; ${rango(x.hl)}</p>` : '') + `</section>` + lineaWRF(q, wq)
     + oficial(p) + `<section><details class="of"><summary>Límites publicados del puerto</summary><ul>${NORMA[p.id][1].map(x => `<li>${x}</li>`).join('')}</ul><small>${NORMA[p.id][0]}. Resumen; cada maniobra depende de la nave y de la evaluación de la Capitanía. La ola se mide en el puerto: no se compara con la del modelo, que es mar afuera.</small></details></section><section><h3>Pleamares y bajamares</h3>${ext.length ? `<table><thead><tr><th>Marea</th><th>UTC</th><th>Chile</th><th>Nivel</th></tr></thead><tbody>${ext.map(e => `<tr><td>${e.alta ? '▲ Pleamar' : '▼ Bajamar'}</td><td>${hUTC(e.t)}</td><td>${hCL(e.t)}</td><td>${e.z >= 0 ? '+' : '−'}${nf(Math.abs(e.z), 2)} m</td></tr>`).join('')}</tbody></table>` : '<p>Sin datos de marea para este día.</p>'}<p class="nota">Nivel respecto del nivel medio del modelo. No usar para navegación.</p></section>`;
   cruz(q, a, b, G);
 }
@@ -532,7 +560,7 @@ function cruz(q, a, b) {
     const i = idx(e); if (i < 0) return;
     cont.querySelectorAll('.cz').forEach(l => { const W = l.ownerSVGElement.viewBox.baseVal.width, x = ML + (i - a) / (b - a) * (W - ML - MR); l.setAttribute('x1', x); l.setAttribute('x2', x); l.setAttribute('visibility', 'visible'); });
     const al = [q.cv[i], q.cm[i], q.cl[i]].filter(Boolean).map(k => pill(k, 1)).join('');
-    tip.innerHTML = `<b>${ddmm(q.t[i])} ${hUTC(q.t[i])} UTC</b> · ${hCL(q.t[i])} Chile<br>${al ? al + '<br>' : ''}Viento <b>${rosa(q.dir[i])} ${nf(q.vel[i])} kt</b>, ráfaga ${nf(q.raf[i])} kt<br>Ola <b>${nf(q.hs[i], 1)} m</b>, período ${nf(q.tp[i])} s del ${rosa(q.dp[i])}<br>${fondo(q, i).replace(' a esa hora', '')}<br>Marea <b>${nf(q.z[i], 2)} m</b>`;
+    tip.innerHTML = `<b>${ddmm(q.t[i])} ${hUTC(q.t[i])} UTC</b> · ${hCL(q.t[i])} Chile<br>${al ? al + '<br>' : ''}Viento <b>${rosa(q.dir[i])} ${nf(q.vel[i])} kt</b>, ráfaga ${nf(q.raf[i])} kt<br>${WQ && WQ.vel[i] != null ? `WRF 3 km <b>${rosa(WQ.dir[i])} ${nf(WQ.vel[i])} kt</b>, ráfaga ${nf(WQ.raf[i])} kt<br>` : ''}Ola <b>${nf(q.hs[i], 1)} m</b>, período ${nf(q.tp[i])} s del ${rosa(q.dp[i])}<br>${fondo(q, i).replace(' a esa hora', '')}<br>Marea <b>${nf(q.z[i], 2)} m</b>`;
     tip.hidden = false; const w = tip.offsetWidth, h = tip.offsetHeight;
     tip.style.left = Math.max(6, e.clientX + 16 + w > innerWidth ? e.clientX - w - 16 : e.clientX + 16) + 'px'; tip.style.top = Math.max(6, Math.min(innerHeight - h - 6, e.clientY - h / 2)) + 'px';
   };
@@ -569,7 +597,7 @@ $('bSim').onclick = () => { const on = $('bSim').getAttribute('aria-pressed') !=
 for (const id of ['lV', 'lH', 'lT']) { try { $(id).value = localStorage.getItem('minera_' + id) || ''; } catch (e) {} $(id).oninput = () => { try { localStorage.setItem('minera_' + id, $(id).value); } catch (e) {} if (REAL) procesar(); }; }
 new ResizeObserver(() => { const b = document.querySelector('[data-z][aria-pressed=true]'); map.invalidateSize({ pan: false }); if (b) map.fitBounds(ZONA[b.dataset.z], { animate: false }); }).observe($('map'));
 map.on('dragstart', () => { document.querySelectorAll('[data-z]').forEach(b => b.setAttribute('aria-pressed', false)); });
-zona('t'); cargar(); cargarOficial(); setInterval(cargar, 30 * 60000); setInterval(cargarOficial, 10 * 60000);
+zona('t'); cargar(); cargarOficial(); cargarWRF(); setInterval(cargar, 30 * 60000); setInterval(cargarWRF, 60 * 60000); setInterval(cargarOficial, 10 * 60000);
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (D) detalle(); }, 150); });
 </script>
 </body>
