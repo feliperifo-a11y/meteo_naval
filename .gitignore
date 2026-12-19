@@ -35,6 +35,7 @@ data/fondo_hielo.jpg
 data/fondo_hielo.json
 data/ww3/
 data/ecmwf/
+data/ecmwf_ext/
 data/marejadas_alerta.json
 data/viento_alerta.json
 data/evaluacion/resumen.json

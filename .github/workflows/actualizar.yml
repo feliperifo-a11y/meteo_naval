@@ -185,6 +185,14 @@ jobs:
           if [ "$REPO" = "$OWNER.github.io" ]; then export PUBLICADO="https://$OWNER.github.io"; else export PUBLICADO="https://$OWNER.github.io/$REPO"; fi
           python scripts/ecmwf_viento.py
 
+      - name: Viento ECMWF 9 km de 126 a 240 h (perspectiva de viento a 10 días, solo con corrida nueva)
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          OWNER="${GITHUB_REPOSITORY%%/*}"; REPO="${GITHUB_REPOSITORY#*/}"
+          if [ "$REPO" = "$OWNER.github.io" ]; then export PUBLICADO="https://$OWNER.github.io"; else export PUBLICADO="https://$OWNER.github.io/$REPO"; fi
+          python scripts/ecmwf_viento.py --extendido
+
       - name: Archivo para MOS (ECMWF y GFS-Wave en estaciones y boyas, mediciones de boyas SHOA)
         # Congela el pronóstico numérico 0–72 h de cada corrida nueva y las mediciones de boyas; no repite lo archivado.
         continue-on-error: true
@@ -236,8 +244,8 @@ jobs:
             for i in 1 2 3; do git pull --rebase --autostash --quiet origin main && git push --quiet origin HEAD:main && break; sleep 5; done
           fi
 
-      - name: Alerta preventiva de viento a 5 días (ECMWF 0–120 h y PD OPE-07)
-        # Usa data/ecmwf del paso anterior; con corrida nueva recalcula, si no, solo revisa los avisos oficiales vigentes.
+      - name: Alerta preventiva de viento a 10 días (ECMWF 0–240 h y PD OPE-07)
+        # Usa data/ecmwf y data/ecmwf_ext de los pasos anteriores; con corrida nueva (o al sumarse 126–240 h) recalcula, si no, solo revisa los avisos oficiales vigentes.
         continue-on-error: true
         timeout-minutes: 3
         run: python scripts/viento_alerta.py
@@ -311,6 +319,8 @@ jobs:
           [ -f data/ww3/indice.json ] && mkdir -p _site/data/ww3 && cp data/ww3/indice.json data/ww3/f*.bin _site/data/ww3/ || true
           [ -f data/ecmwf/indice.json ] && mkdir -p _site/data/ecmwf && cp data/ecmwf/indice.json data/ecmwf/f*.bin _site/data/ecmwf/ || true
           [ -f data/ecmwf/estado.json ] && mkdir -p _site/data/ecmwf && cp data/ecmwf/estado.json _site/data/ecmwf/ || true
+          [ -f data/ecmwf_ext/indice.json ] && mkdir -p _site/data/ecmwf_ext && cp data/ecmwf_ext/indice.json data/ecmwf_ext/f*.bin _site/data/ecmwf_ext/ || true
+          [ -f data/ecmwf_ext/estado.json ] && mkdir -p _site/data/ecmwf_ext && cp data/ecmwf_ext/estado.json _site/data/ecmwf_ext/ || true
           [ -f data/evaluacion/resumen.json ] && mkdir -p _site/data/evaluacion && cp data/evaluacion/resumen.json _site/data/evaluacion/ || true
           [ -f data/evaluacion/entradas_borrador.json ] && mkdir -p _site/data/evaluacion && cp data/evaluacion/entradas_borrador.json _site/data/evaluacion/ || true
           [ -f data/evaluacion/borradores_comparacion.json ] && mkdir -p _site/data/evaluacion && cp data/evaluacion/borradores_comparacion.json _site/data/evaluacion/ || true

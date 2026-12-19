@@ -9,6 +9,10 @@ la rapidez del viento, su dirección y la ráfaga máxima del período, en la gr
 Cada plazo se escribe como un archivo binario de un byte por valor (data/ecmwf/fXXX.bin); data/ecmwf/indice.json
 describe la grilla, la codificación y los plazos. Si la corrida no cambió, no hace nada; si el sitio publicado
 ya la tiene, la copia desde ahí. Nunca hace fallar el flujo de trabajo.
+
+Con --extendido descarga de la misma corrida (la de data/ecmwf/indice.json) los plazos de 126 a 240 h cada 6 horas en
+data/ecmwf_ext/, con la misma grilla y codificación, para la perspectiva de viento a 10 días. Va en un paso aparte para
+no demorar la capa de 0 a 120 h; si el plazo de 240 h aún no está publicado, espera a la próxima ejecución.
 """
 import json
 import os
@@ -27,6 +31,12 @@ CAB = {"User-Agent": "dashboard-meteo-publico/1.0 (viento ECMWF)"}
 BASE = "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"
 NORTE, SUR, OESTE, ESTE = -17.0, -57.0, -82.0, -66.0
 PLAZOS = list(range(0, 73, 3)) + list(range(78, 121, 6))
+BASE_INDICE = INDICE   # en modo extendido, la corrida se toma de aquí
+EXTENDIDO = "--extendido" in sys.argv
+if EXTENDIDO:
+    CARPETA = CARPETA.parent / "ecmwf_ext"
+    INDICE = CARPETA / "indice.json"
+    PLAZOS = list(range(126, 241, 6))
 VERSION = 1
 MS_A_KT = 1.943844
 SIN_DATO = 255
@@ -171,13 +181,13 @@ def copiar_publicado(clave):
     if not base:
         return False
     try:
-        r = requests.get(f"{base}/data/ecmwf/indice.json", headers=CAB, timeout=30)
+        r = requests.get(f"{base}/data/{CARPETA.name}/indice.json", headers=CAB, timeout=30)
         pub = r.json() if r.ok else {}
         if pub.get("clave") != clave or pub.get("version") != VERSION:
             return False
         tam = pub["nlat"] * pub["nlon"] * len(pub["campos"])
         for p in pub["plazos"]:
-            b = requests.get(f"{base}/data/ecmwf/{p['archivo']}", headers=CAB, timeout=60)
+            b = requests.get(f"{base}/data/{CARPETA.name}/{p['archivo']}", headers=CAB, timeout=60)
             b.raise_for_status()
             if len(b.content) != tam:
                 return False
@@ -192,18 +202,34 @@ def copiar_publicado(clave):
 
 def main():
     CARPETA.mkdir(parents=True, exist_ok=True)
-    corrida = corrida_completa(datetime.now(timezone.utc))
+    if EXTENDIDO:
+        base = leer(BASE_INDICE, {})
+        try:
+            corrida = datetime.strptime(base["clave"], "%Y%m%d%H").replace(tzinfo=timezone.utc)
+            if leer(INDICE, {}).get("clave") != base["clave"]:   # con la misma corrida ya se sabe que está publicada
+                pedir(url(corrida, PLAZOS[-1], "index"), timeout=30)
+        except Exception as e:
+            log("Viento ECMWF 126–240 h: sin corrida base o plazo final aún no publicado; se mantiene lo anterior", repr(e)); return
+    else:
+        corrida = corrida_completa(datetime.now(timezone.utc))
     if corrida is None:
         log("Viento ECMWF: ninguna corrida completa disponible; se mantiene lo anterior"); return
     clave = corrida.strftime("%Y%m%d%H")
     previo = leer(INDICE, {})
-    if previo.get("clave") == clave and previo.get("version") == VERSION:
+    if not (previo.get("clave") == clave and previo.get("version") == VERSION) and copiar_publicado(clave):
+        previo = leer(INDICE, {})
+    # Misma corrida: solo se piden los plazos que faltan (el S3 del ECMWF a veces responde 503 y deja huecos).
+    tenia = [p for p in previo.get("plazos", []) if (CARPETA / p["archivo"]).exists()] \
+        if previo.get("clave") == clave and previo.get("version") == VERSION else []
+    faltan = [p for p in PLAZOS if p not in {x["paso"] for x in tenia}]
+    if not faltan:
         log("Viento ECMWF: sin cambios", clave); return
-    if copiar_publicado(clave):
-        return
+    if tenia:
+        log(f"Viento ECMWF: {clave} · completando {len(faltan)} plazos que faltaban")
     with ThreadPoolExecutor(max_workers=3) as ex:
-        futuros = {p: ex.submit(plazo, corrida, p) for p in PLAZOS}
-    mallas, plazos = [], []
+        futuros = {p: ex.submit(plazo, corrida, p) for p in faltan}
+    mallas = [{k: previo[k] for k in ("lat0", "lon0", "dlat", "dlon", "nlat", "nlon")}] if tenia else []
+    plazos = list(tenia)
     for p, fut in futuros.items():
         try:
             mallas.append(fut.result())
@@ -211,7 +237,8 @@ def main():
                            "valido": (corrida + timedelta(hours=p)).strftime("%Y-%m-%dT%H:%MZ")})
         except Exception as e:
             log(f"Viento ECMWF: plazo {p} h no disponible:", repr(e))
-    if len(plazos) < len(PLAZOS) // 2 or any(m != mallas[0] for m in mallas):
+    plazos.sort(key=lambda x: x["paso"])
+    if len(plazos) < len(PLAZOS) // 2 or not mallas or any(m != mallas[0] for m in mallas):
         log("Viento ECMWF: corrida incompleta o grillas distintas; se mantiene lo anterior"); return
     indice = {
         "version": VERSION, "clave": clave, "corrida": corrida.strftime("%Y-%m-%dT%HZ"),
@@ -220,6 +247,7 @@ def main():
         "campos": [{"clave": c, "escala": e} for c, e in CAMPOS],
         "plazos": plazos,
         "fuente": "ECMWF IFS 0,1° · datos abiertos CC-BY-4.0",
+        "extendido": EXTENDIDO,
     }
     INDICE.write_text(json.dumps(indice, separators=(",", ":")), encoding="utf-8")
     vigentes = {p["archivo"] for p in plazos}
