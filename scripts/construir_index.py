@@ -225,13 +225,17 @@ print(f"index.html: {len(html_v2) / 1024:.0f} KB")
 # La dirección de la versión de prueba redirige a la portada.
 (R / "nuevo.html").write_text('<!doctype html><meta charset="utf-8"><title>MeteoIA</title><meta http-equiv="refresh" content="0; url=./"><a href="./">MeteoIA</a>\n', encoding="utf-8")
 
-# Mapa del sitio y robots.txt (la página Desarrollo queda fuera de los buscadores)
+# Mapa del sitio y robots.txt. Las páginas de trabajo interno quedan fuera de los buscadores: ni en el mapa
+# del sitio ni permitidas en robots.txt, aunque sigan siendo alcanzables por su dirección.
+SIN_INDICE = ("dashboard.html", "movil.html")
 from datetime import datetime, timezone
 _hoy = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 (R / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                               + "".join(f"  <url><loc>{u}</loc>" + (f"<lastmod>{_hoy}</lastmod>" if _hoy else "") + "</url>\n" for u in PAGINAS_META.values())
+                               + "".join(f"  <url><loc>{u}</loc>" + (f"<lastmod>{_hoy}</lastmod>" if _hoy else "") + "</url>\n"
+                                           for a, u in PAGINAS_META.items() if a not in SIN_INDICE)
                                + "</urlset>\n", encoding="utf-8")
-(R / "robots.txt").write_text("User-agent: *\nAllow: /\nDisallow: /dashboard.html\nSitemap: " + SITIO + "sitemap.xml\n", encoding="utf-8")
+(R / "robots.txt").write_text("User-agent: *\nAllow: /\n" + "".join("Disallow: /" + a + "\n" for a in SIN_INDICE)
+                              + "Sitemap: " + SITIO + "sitemap.xml\n", encoding="utf-8")
 _d = (R / "dashboard.html").read_text(encoding="utf-8")
 if 'name="robots"' not in _d:
     (R / "dashboard.html").write_text(_d.replace("<title>", '<meta name="robots" content="noindex">\n<title>', 1), encoding="utf-8")
