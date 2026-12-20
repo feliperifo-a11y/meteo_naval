@@ -135,3 +135,6 @@
 .sar-bus .sar-bus-reg{border-color:#00a3bd;background:#00a3bd;color:#fff;font-weight:700}
 .sar-bus-ver{display:flex;align-items:center;gap:7px;font-size:12.5px;margin:2px 0 4px;cursor:pointer}
 .sar-bus-ver input{width:16px;height:16px;cursor:pointer}
+.swan-etq{margin-left:6px;padding:1px 6px;border-radius:8px;background:#f6a623;color:#1d2733;font-size:11px;font-weight:600}
+.swan-viento{margin:4px 0;font-size:12px}.swan-sinwrf{color:#b45309;font-weight:600}
+:root[data-theme=dark] .swan-sinwrf{color:#fbbf24}

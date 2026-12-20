@@ -1706,6 +1706,7 @@ setInterval(() => { if (LAYERS.puertos && LAYERS.puertos.lyr && map.hasLayer(LAY
 // ---- Distritos SAR: capa opcional del dashboard completo
 /*SAR*/
 /*WW3_JS*/
+/*SWAN_JS*/
 /*ECMWF_JS*/
 /*SST_JS*/
 /*HIELO_AMSR2_JS*/
@@ -1843,10 +1844,11 @@ function renderCapas() {
   addLayerRow(box, 'frentes_ff', 'Frentes IA FrontFinder (prueba, IFS)', lineSw('#1f5fd6', null, 3), false, () => crearCapaFrentesFF(L, map, escH));
   addLayerRow(box, 'ecmwf', 'Viento ECMWF 9 km (costa)', '<span class="ecmwfSw"></span>', false, () => crearCapaECMWF(L, map, escH));
   addLayerRow(box, 'ww3', 'Oleaje WW3 (altura de ola, NOAA)', '<span class="ww3Sw"></span>', false, () => crearCapaWW3(L, map, escH));
+  addLayerRow(box, 'swan', 'Oleaje SWAN costa central y bahía de Valparaíso (piloto, en validación)', '<span class="ww3Sw"></span>', false, () => crearCapaSWAN(L, map, escH));
   addLayerRow(box, 'sst', 'Temperatura del mar (MUR 1 km)', '<span class="sstSw"></span>', false, () => crearCapaSST(L, map, escH));
   addLayerRow(box, 'hielo', 'Hielo marino AMSR2 (estimación, Bremen)', '<span class="hieloSw"></span>', false, () => crearCapaHieloAMSR2(L, map, escH));
   // Los campos de color no se superponen: activar uno apaga los otros.
-  const CAMPOS_COLOR = ['ecmwf', 'ww3', 'sst', 'hielo'];
+  const CAMPOS_COLOR = ['ecmwf', 'ww3', 'swan', 'sst', 'hielo'];
   for (const a of CAMPOS_COLOR) document.getElementById('chk_' + a).addEventListener('change', e => {
     if (!e.target.checked) return;
     for (const b of CAMPOS_COLOR) { const otro = document.getElementById('chk_' + b); if (b !== a && otro.checked) { otro.checked = false; LAYERS[b].set(false); } }

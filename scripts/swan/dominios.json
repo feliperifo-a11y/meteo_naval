@@ -1,0 +1,68 @@
+{
+  "_nota": "Mallas SWAN del piloto Valparaíso. Coordenadas esféricas (WGS84, grados). Justificación en scripts/swan/README.md. Los campos que empiezan con _ son comentarios.",
+  "espectro": {
+    "_fuente": "SWAN User Manual 41.51: resolución direccional típica 10° (36 sectores) y Δf/f ≈ 0,1 entre 0,035 y 1,0 Hz",
+    "ndir": 36,
+    "fmin": 0.035,
+    "fmax": 1.0
+  },
+  "regional": {
+    "nombre": "Costa central",
+    "lon_min": -75.0,
+    "lon_max": -71.2,
+    "lat_min": -35.0,
+    "lat_max": -31.0,
+    "dlon": 0.03,
+    "dlat": 0.03,
+    "_dlon_dlat": "0,03° ≈ 2,8 km E-O y 3,3 km N-S a 33° S; elegido por la prueba de costo (README): 3,9 min / 72 h con 4 núcleos, S&L, Δt 10 min.",
+    "batimetria": "gebco",
+    "agregacion": "media"
+  },
+  "valparaiso": {
+    "nombre": "Bahía de Valparaíso",
+    "lon_min": -71.82,
+    "lon_max": -71.5,
+    "lat_min": -33.12,
+    "lat_max": -32.82,
+    "dlon": 0.003,
+    "dlat": 0.003,
+    "_dlon_dlat": "0,003° ≈ 280 m E-O y 333 m N-S. GEBCO tiene 15\" (≈ 390 x 460 m): bajo ~450 m la malla solo interpola GEBCO; la resolución real llega con las cartas SHOA. Corre con PROP BSBT y Δt 5 min (S&L exige Δt ≤ 1 min por CFL).",
+    "batimetria": "gebco",
+    "agregacion": "bilineal"
+  },
+  "batimetria": {
+    "profundidad_minima_m": 0.5,
+    "_profundidad_minima_m": "SUPUESTO: celdas de mar con menos de 0,5 m quedan como tierra (evita celdas secas sin nivel de marea). Revisar con SHOA.",
+    "gebco": {
+      "url": "https://dap.ceda.ac.uk/thredds/dodsC/bodc/gebco/global/gebco_2026/ice_surface_elevation/netcdf/GEBCO_2026.nc",
+      "variable": "elevation",
+      "recorte": [
+        -75.2,
+        -71.0,
+        -35.2,
+        -30.8
+      ],
+      "archivo_local": "batimetria/gebco_2026_costa_central.nc"
+    },
+    "shoa": {
+      "_nota": "Pendiente: formato a definir cuando Felipe entregue las cartas (XYZ en WGS84 referido a NRS esperado). mallas.py ya tiene la entrada leer_shoa().",
+      "archivo_local": "batimetria/shoa_valparaiso.xyz"
+    }
+  },
+  "borde": {
+    "_nota": "Borde espectral desde las particiones de NOAA GFS-Wave (WW3 0,25°). Ver README, etapa 3.",
+    "fuente": "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfswave.pl",
+    "paso_h": 3,
+    "_paso_h": "GFS-Wave sale cada 1 h hasta 120 h; se usa cada 3 h (SWAN interpola en el tiempo) para no cargar NOMADS.",
+    "gamma": {
+      "viento": 3.3,
+      "fondo": 3.3
+    },
+    "_gamma": "3,3 = valor medio de JONSWAP (Hasselmann et al., 1973). Para mar de viento tiene fuente; para mar de fondo es SUPUESTO (GFS-Wave no entrega el ancho espectral de la partición).",
+    "smax": {
+      "viento": 10,
+      "fondo": 75
+    },
+    "_smax": "Dispersión direccional tipo Mitsuyasu cos^(2s)((θ-θm)/2) con s = smax·(f/fp)^5 (f ≤ fp) y smax·(f/fp)^-2,5 (f > fp) (Mitsuyasu et al., 1975). smax según Goda y Suzuki (1975) / Goda (1985): 10 mar de viento, 25 mar de fondo con corta distancia de decaimiento, 75 mar de fondo con larga distancia de decaimiento. Se usa 75 para todos los mares de fondo (aprobado por Felipe 2026-12-19)."
+  }
+}

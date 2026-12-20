@@ -1,0 +1,72 @@
+#!/bin/bash
+# Publica las salidas del piloto SWAN en meteoia.cl (capa "Oleaje SWAN" de la página Desarrollo).
+#
+#   scripts/swan/publicar_swan.sh <AAAAMMDDHH>
+#
+# Copia ~/wrf/swan/salidas/<ciclo>/ a data/nubes_mia/swan/ (el workflow del sitio sirve data/nubes_mia entera y
+# el token de este equipo no puede editar workflows), solo los plazos cada PASO_H horas para no inflar el
+# repositorio (~4 MB por ciclo en vez de 16), y hace commit + push a main con el mismo mecanismo que
+# ~/wrf/scripts/paso5_publicar.sh (token del Llavero vía askpass_meteo; reintenta rebasando sobre origin/main).
+# Usa un clon propio (~/wrf/swan/repo) para no tocar el clon de producción ~/wrf/meteo_naval.
+# Registro: ~/wrf/swan/logs/publicar.log
+set -u
+set -o pipefail
+CICLO="${1:?uso: publicar_swan.sh AAAAMMDDHH}"
+SWAN="$HOME/wrf/swan"
+REPO="$SWAN/repo"
+SAL="$SWAN/salidas/$CICLO"
+DEST="data/nubes_mia/swan"
+PASO_H=3
+URL="https://github.com/feliperifo-a11y/meteo_naval.git"
+LOG="$SWAN/logs/publicar.log"
+msg() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG"; }
+falla() { msg "ERROR: $*"; exit 1; }
+
+[ -f "$SAL/puntos.json" ] || falla "no hay salidas de $CICLO"
+pgrep -f paso5_publicar.sh >/dev/null && falla "paso5_publicar.sh está publicando; se reintenta en la próxima pasada"
+
+chmod +x "$HOME/wrf/scripts/askpass_meteo" 2>/dev/null
+export GIT_ASKPASS="$HOME/wrf/scripts/askpass_meteo" GIT_TERMINAL_PROMPT=0
+
+if [ ! -d "$REPO/.git" ]; then
+  msg "Clonando meteo_naval en $REPO"
+  git clone --quiet --depth 50 "$URL" "$REPO" || falla "no pude clonar"
+  # misma identidad de autor que el clon de producción (paso5_publicar.sh)
+  for k in user.name user.email; do git -C "$REPO" config "$k" "$(git -C "$HOME/wrf/meteo_naval" config "$k")"; done
+fi
+cd "$REPO" || falla "sin clon"
+git fetch --quiet --depth 50 origin main || falla "no pude consultar el remoto"
+git reset --quiet --hard origin/main
+
+# copia: índice filtrado a PASO_H horas + binarios de esos plazos; borra lo que ya no corresponde
+rm -rf "${REPO:?}/${DEST:?}"
+for dom in regional valparaiso; do
+  mkdir -p "$DEST/$dom"
+  "$SWAN/venv/bin/python" - "$SAL/$dom/indice.json" "$DEST/$dom/indice.json" "$PASO_H" <<'EOF' || falla "índice $dom"
+import json, sys
+src, dst, paso = sys.argv[1], sys.argv[2], int(sys.argv[3])
+d = json.load(open(src))
+d["plazos"] = [p for p in d["plazos"] if p["fhr"] % paso == 0]
+d["paso_publicado_h"] = paso
+json.dump(d, open(dst, "w"), ensure_ascii=False, separators=(",", ":"))
+EOF
+  for f in $("$SWAN/venv/bin/python" -c "import json,sys;print(' '.join(p['archivo'] for p in json.load(open(sys.argv[1]))['plazos']))" "$DEST/$dom/indice.json"); do
+    cp "$SAL/$dom/$f" "$DEST/$dom/$f" || falla "falta $dom/$f"
+  done
+done
+cp "$SAL/puntos.json" "$DEST/puntos.json"
+
+git add -A "$DEST"
+if git diff --cached --quiet; then msg "SWAN $CICLO: sin cambios que publicar"; exit 0; fi
+git commit --quiet -m "SWAN piloto $CICLO: oleaje costa central y bahía de Valparaíso (Mac mini M6)" || falla "commit"
+
+for intento in 1 2 3 4; do
+  if err="$(git push --quiet origin HEAD:main 2>&1)"; then
+    msg "SWAN $CICLO publicado ($(du -sh "$DEST" | cut -f1))"; exit 0
+  fi
+  msg "push rechazado (intento $intento): $(echo "$err" | tail -2 | tr '\n' ' ')"
+  git fetch --quiet --depth 50 origin main
+  git rebase --quiet origin/main || { git rebase --abort 2>/dev/null; falla "conflicto al rebasar"; }
+  sleep $(( intento * 10 ))
+done
+falla "el push falló"
