@@ -331,7 +331,13 @@ dialog button{border-color:var(--line)}
 <script>try { if (new URLSearchParams(location.search).has('carta')) document.documentElement.classList.add('soloCarta'); } catch (e) {}</script>
 <script>try { if (new URLSearchParams(location.search).has('rutas')) { document.documentElement.classList.add('soloRuta'); document.documentElement.dataset.theme = 'dark'; } } catch (e) {}</script>
 <script>try { if (new URLSearchParams(location.search).has('sar')) { document.documentElement.classList.add('soloRuta', 'soloSAR'); document.documentElement.dataset.theme = 'dark'; } } catch (e) {}</script>
+<script>{ const c = document.documentElement.classList; if (!c.contains('soloCarta') && !c.contains('soloRuta')) c.add('modoDev'); }</script>
 <style>
+/* Página Desarrollo (dashboard.html): se ocultan las herramientas que ya están publicadas en la portada u otras páginas
+   (avisos y estaciones en la portada; carta, rutas, caso SAR, hielos y WRF + IA en sus páginas; MIA en la portada).
+   Solo se ocultan: carta.html, rutas.html y casosar.html salen de esta misma plantilla y siguen usando ese código. */
+html.modoDev #alertasRT,html.modoDev main>.left,html.modoDev #btnRuta,html.modoDev #btnAsistente,html.modoDev #btnTrombas,html.modoDev #btnCasoSAR,html.modoDev #layers .yaPublicada{display:none!important}
+html.modoDev #layers label:is(:has(#chk_caso_sar),:has(#chk_est),:has(#chk_boyas),:has(#chk_puertos),:has(#chk_ia),:has(#chk_iso),:has(#chk_ecmwf),:has(#chk_ww3),:has(#chk_sst),:has(#chk_hielo),:has(#chk_sat),:has(#chk_vis),:has(#chk_av),:has(#chk_met)){display:none!important}
 /* Página pública Rutas de navegación (rutas.html): solo el mapa y la ficha de ruta, con los colores de la portada */
 .rutaHdr{display:none}
 html.soloRuta{--bg:#06121f;--panel:#0e2136;--ink:#e8f1fa;--muted:#8fa7bf;--line:#1d3a58;--head:#0a1a2c;--headInk:#e8f1fa;--chip:#12294a}
@@ -1835,6 +1841,7 @@ function vistaPronosticoTalc(clave) {
 function renderCapas() {
   const box = document.getElementById('layers');
   const grp = t => { const d = document.createElement('div'); d.className = 'grp'; d.textContent = t; box.appendChild(d); };
+  const DEV = document.documentElement.classList.contains('modoDev');
   grp('Operación');
   addLayerRow(box, 'est', 'Estaciones meteorológicas', dotSw('#2e7d32'), false, buildEst);
   addLayerRow(box, 'boyas', 'Boyas meteoceanográficas', svgBoya('#1f6fb2', 16), false, buildBoyas);
@@ -1855,8 +1862,8 @@ function renderCapas() {
   });
   addLayerRow(box, 'sat', 'Imagen satelital IR (nubosidad)', '<span class="satSw"></span>', false, buildSat);
   addLayerRow(box, 'vis', 'Imagen satelital visible (nubosidad diurna)', '<span class="visSw"></span>', false, buildVis);
-  addLayerRow(box, 'av', 'Avisos meteorológicos', fillSw('#d32f2f', 'rgba(211,47,47,.30)'), true, buildAvisos);
-  addLayerRow(box, 'met', 'METAREA XV (subáreas)', fillSw('#2f6b2f', 'rgba(127,191,127,.45)'), true, buildMet);
+  addLayerRow(box, 'av', 'Avisos meteorológicos', fillSw('#d32f2f', 'rgba(211,47,47,.30)'), !DEV, buildAvisos);
+  addLayerRow(box, 'met', 'METAREA XV (subáreas)', fillSw('#2f6b2f', 'rgba(127,191,127,.45)'), !DEV, buildMet);
   addLayerRow(box, 'sar', 'Distritos SAR', lineSw('#ffad62', null, 2.5), false, () => crearCapaSAR(L, map, SAR, escH));
   const capuertos = document.createElement('details');
   capuertos.id = 'capasCapuertos'; capuertos.className = 'capas-rama capas-capuertos';
@@ -1881,14 +1888,14 @@ function renderCapas() {
   catalogoValpo.controles(valpo);
   grp('Límites marítimos');
   for (const ab of ['ZEE y PC', 'ZC', 'MT']) { const st = LIM_STYLE[ab]; addLayerRow(box, 'lim_' + ab.replace(/\s/g, ''), st.name, lineSw(st.color, st.dashArray, Math.max(2, st.weight)), st.on, () => buildLimits(ab)); }
-  const leg = document.createElement('div'); leg.className = 'grp'; leg.textContent = 'Simbología de estaciones'; box.appendChild(leg);
-  const l2 = document.createElement('div'); l2.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px';
+  const leg = document.createElement('div'); leg.className = 'grp yaPublicada'; leg.textContent = 'Simbología de estaciones'; box.appendChild(leg);
+  const l2 = document.createElement('div'); l2.className = 'yaPublicada'; l2.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px';
   l2.innerHTML = Object.values(ST).filter(s => s !== ST.sd).map(s => `<span style="display:inline-flex;gap:5px;align-items:center">${dotSw(s.hex)}${s.txt}</span>`).join('') + `<span style="display:inline-flex;gap:5px;align-items:center">${svgSt('#5b6673', false, false)}Capitanía de Puerto</span><span style="display:inline-flex;gap:5px;align-items:center">${svgSt('#5b6673', false, true)}EMA Campbell</span><span style="display:inline-flex;gap:5px;align-items:center">${svgSt('#5b6673', false, 'rombo')}Red complementaria</span>` + `<span style="display:inline-flex;gap:5px;align-items:center">${svgSt('#2e7d32', true)}Sensor dudoso</span>`;
   box.appendChild(l2);
-  const l3 = document.createElement('div'); l3.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;margin-top:6px';
+  const l3 = document.createElement('div'); l3.className = 'yaPublicada'; l3.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;margin-top:6px';
   l3.innerHTML = `<span style="display:inline-flex;gap:5px;align-items:center">${fillSw('#d32f2f', 'rgba(211,47,47,.30)')}Aviso vigente</span><span style="display:inline-flex;gap:5px;align-items:center">${fillSw('#1f6fb2', 'rgba(31,111,178,.12)', '4 3')}Aviso próximo</span>`;
   box.appendChild(l3);
-  const n = document.createElement('div'); n.className = 'note'; n.style.cssText = 'padding:6px 0 0;font-size:11px';
+  const n = document.createElement('div'); n.className = 'note yaPublicada'; n.style.cssText = 'padding:6px 0 0;font-size:11px';
   n.innerHTML = 'METAREA XV digitalizada de la carta OMM N° 9, Vol. D (2018); meridianos oceánicos aproximados. <a href="https://web.directemar.cl/met/jturno/documentos/Metarea_15.PDF" target="_blank" rel="noopener">Carta ↗</a>';
   box.appendChild(n);
 }
