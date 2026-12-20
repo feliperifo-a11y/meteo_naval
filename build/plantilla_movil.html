@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07131F">
+<title>MeteoIA móvil</title>
+<style>/*LEAFLET_CSS*/</style>
+<style>
+/* Lenguaje visual: azul marino profundo, un acento azul y los colores de señal para el estado.
+   Las cifras van con cifras tabulares para que las columnas no bailen al actualizarse. */
+:root{
+  --fondo:#07131F; --carta:#0E2132; --carta2:#152C42; --linea:#1E3A52; --linea2:#16293C;
+  --tinta:#EAF2FA; --tinta2:#93AEC6; --tinta3:#6E8CA8;
+  --azul:#2F8CFF; --cian:#5FD4E4; --verde:#39C27B; --ambar:#F5B544; --rojo:#FF5A52;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--fondo);color:var(--tinta);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;
+  display:flex;flex-direction:column;overscroll-behavior-y:none}
+button{font:inherit;color:inherit}
+a{color:var(--cian)}
+.n{font-variant-numeric:tabular-nums;letter-spacing:-0.3px}
+.oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[hidden]{display:none!important}
+
+#app{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:12px}
+.vista{padding:0 20px}
+/* El mapa ocupa todo el alto disponible: #app es un elemento flexible con alto definido, así que el 100 % vale. */
+.vista.lleno{padding:0;height:100%}
+
+.cab{display:flex;align-items:flex-start;gap:12px;padding:18px 0 0}
+.cab .et{font-size:11px;font-weight:600;letter-spacing:1.4px;color:var(--tinta3);text-transform:uppercase}
+.cab h1{margin:2px 0 0;font-size:26px;font-weight:700;letter-spacing:-0.6px;display:flex;align-items:center;gap:7px}
+.ico{width:38px;height:38px;border:1px solid var(--linea);border-radius:12px;background:var(--carta);
+  display:grid;place-items:center;flex:none}
+
+.carta{border:1px solid var(--linea);border-radius:20px;background:var(--carta);padding:15px 16px}
+.heroe{margin-top:16px;border-radius:24px;border:1px solid var(--linea);position:relative;overflow:hidden;
+  background:linear-gradient(165deg,#13304A,#0C2234 62%,#0A1C2C)}
+.pild{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:5px 11px;font-size:12px;font-weight:600}
+.cifra{font-size:58px;font-weight:700;line-height:.9;letter-spacing:-2.4px}
+.rumbo{display:inline-flex;align-items:center;gap:5px;border:1px solid #27506F;border-radius:8px;
+  padding:3px 8px;font-size:13px;font-weight:600;color:#9FC6E8}
+.menu{display:flex;gap:16px;margin-top:14px;font-size:12.5px;color:var(--tinta2);flex-wrap:wrap}
+.menu i{color:#27506F;font-style:normal}
+
+.seg{display:flex;gap:4px;padding:4px;background:var(--carta);border:1px solid var(--linea);border-radius:13px}
+.seg button{flex:1;height:34px;border:0;border-radius:9px;background:transparent;color:var(--tinta2);
+  font-size:13.5px;font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--azul);color:#06131F}
+
+.fila{display:flex;align-items:center;gap:10px;height:37px;border-top:1px solid var(--linea2)}
+.tit{display:flex;align-items:baseline;gap:8px;margin:18px 0 9px}
+.tit h2{margin:0;font-size:15px;font-weight:600}
+.tit .der{margin-left:auto;font-size:12.5px;color:var(--tinta3)}
+
+.tabs{height:64px;display:flex;align-items:center;border-top:1px solid var(--linea2);background:var(--fondo);
+  flex:none;padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;
+  gap:4px;padding:0;color:var(--tinta3);font-size:10.5px;position:relative}
+.tabs button[aria-current="page"]{color:var(--cian);font-weight:600}
+.tabs .punto{position:absolute;top:2px;left:52%;width:7px;height:7px;border-radius:50%;background:var(--ambar)}
+
+#mapa{position:absolute;inset:0}
+.flot{position:absolute;z-index:500;background:rgba(14,33,50,.93);border:1px solid #27506F;border-radius:16px}
+.vacio{padding:26px 0;text-align:center;color:var(--tinta3);font-size:13.5px}
+/* El botón flotante de sugerencias que inyecta el constructor queda sobre la barra de pestañas: se sube. */
+#sugFlot{bottom:calc(env(safe-area-inset-bottom,0px) + 76px)!important}
+.pie{margin:18px 0 8px;font-size:11px;line-height:1.6;color:var(--tinta3)}
+</style>
+</head>
+<body>
+
+<main id="app">
+
+  <section class="vista" id="vInicio">
+    <div class="cab">
+      <div style="flex:1">
+        <div class="et">Bahía</div>
+        <h1><button type="button" id="elegir" style="border:0;background:transparent;padding:0;display:flex;align-items:center;gap:7px;font:inherit;letter-spacing:inherit">
+          <span id="nombreBahia">—</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6E8CA8" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+        </button></h1>
+      </div>
+      <button type="button" class="ico" id="recargar" aria-label="Actualizar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#93AEC6" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"></path><path d="M20 4v5h-5"></path></svg>
+      </button>
+    </div>
+
+    <div class="heroe" id="heroe">
+      <div style="padding:16px 18px 0">
+        <span class="pild" id="veredicto"></span>
+        <div style="display:flex;align-items:flex-end;gap:9px;margin-top:14px">
+          <span class="cifra n" id="hKt">–</span>
+          <span class="n" style="font-size:21px;font-weight:500;color:var(--tinta2);padding-bottom:5px">kt</span>
+          <span class="rumbo" id="hRumbo" hidden></span>
+          <span style="flex:1"></span>
+          <div style="text-align:right;padding-bottom:4px">
+            <div class="n" id="hOla" style="font-size:19px;font-weight:700">–</div>
+            <div id="hOlaPie" style="font-size:12px;color:var(--tinta3);margin-top:1px"></div>
+          </div>
+        </div>
+        <div class="menu" id="hMenu"></div>
+      </div>
+      <svg id="mar" width="100%" height="66" viewBox="0 0 350 66" preserveAspectRatio="none" style="display:block;margin-top:6px" aria-hidden="true">
+        <defs><linearGradient id="gMar" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#5FD4E4" stop-opacity=".30"></stop>
+          <stop offset="1" stop-color="#5FD4E4" stop-opacity="0"></stop></linearGradient></defs>
+        <path id="marRelleno" fill="url(#gMar)"></path>
+        <path id="marLinea" fill="none" stroke="#5FD4E4" stroke-width="2.2" stroke-linecap="round"></path>
+      </svg>
+    </div>
+
+    <div class="carta" style="margin-top:14px">
+      <div style="display:flex;align-items:baseline;gap:8px">
+        <span style="font-size:15px;font-weight:600">Viento por tramo</span>
+        <span style="flex:1"></span>
+        <span class="n" id="vtPie" style="font-size:12.5px;color:var(--tinta2)"></span>
+      </div>
+      <div style="position:relative;height:70px;margin-top:14px" id="vtCaja">
+        <div id="vtUmbral" style="position:absolute;left:0;right:0;border-top:1px dashed #3A5E7E"></div>
+        <span class="n" id="vtUmbralEt" style="position:absolute;left:0;font-size:10px;color:var(--tinta3)">15 kt</span>
+        <div id="vtBarras" style="position:absolute;left:0;right:0;bottom:0;height:70px;display:flex;align-items:flex-end;gap:8px"></div>
+      </div>
+      <div style="display:flex;margin-top:9px" id="vtEjes"></div>
+    </div>
+
+    <div id="avisos"></div>
+
+    <div class="tit"><h2>Bahías cercanas</h2></div>
+    <div id="cercanas"></div>
+
+    <p class="pie" id="pieInicio"></p>
+  </section>
+
+  <section class="vista" id="vBahia" hidden>
+    <div class="cab">
+      <button type="button" class="ico" id="volver" aria-label="Volver">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#93AEC6" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+      </button>
+      <div style="flex:1">
+        <div class="n" id="bNombre" style="font-size:20px;font-weight:700;letter-spacing:-0.4px">—</div>
+        <div class="n" id="bCoord" style="font-size:11.5px;color:var(--tinta3);margin-top:1px"></div>
+      </div>
+    </div>
+
+    <div class="seg" id="bDias" style="margin-top:14px"></div>
+
+    <div class="carta" style="margin-top:14px">
+      <div style="display:flex;align-items:baseline;gap:8px">
+        <span style="font-size:15px;font-weight:600">Modelo contra estación</span>
+        <span style="flex:1"></span>
+        <span id="bEstado" style="font-size:11.5px;font-weight:600"></span>
+      </div>
+      <div style="position:relative;height:30px;margin-top:14px">
+        <div style="position:absolute;left:0;right:0;top:11px;height:8px;border-radius:4px;background:#17304A"></div>
+        <div id="bBanda" style="position:absolute;top:11px;height:8px;border-radius:4px;background:var(--azul)"></div>
+        <div id="bMarca" style="position:absolute;top:0;width:3px;height:30px;border-radius:2px;background:var(--tinta)"></div>
+      </div>
+      <div class="n" style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--tinta3);margin-top:2px"><span>0</span><span>20</span><span>40 kt</span></div>
+      <div id="bJuicio" style="font-size:12.5px;color:var(--tinta2);margin-top:8px"></div>
+      <div id="bTabla" style="margin-top:14px"></div>
+    </div>
+
+    <div class="tit"><h2>Tramos del día</h2><span class="der" id="bCiclo"></span></div>
+    <div id="bTramos"></div>
+
+    <div class="tit"><h2>Oleaje</h2><span class="der">altura máxima diaria</span></div>
+    <div id="bOleaje"></div>
+
+    <p class="pie" id="pieBahia"></p>
+  </section>
+
+  <section class="vista lleno" id="vMapa" hidden>
+    <div style="position:relative;width:100%;height:100%">
+      <div id="mapa"></div>
+      <div class="flot" style="left:14px;top:14px;right:62px;padding:10px 14px">
+        <div style="font-size:12.5px;color:var(--tinta2)">Viento por bahía ·
+          <span style="color:#39C27B">&lt;15</span> <span style="color:#F5B544">15–24</span> <span style="color:#FF5A52">25+ kt</span></div>
+      </div>
+      <a class="flot" id="mSel" style="left:14px;right:14px;bottom:30px;display:flex;align-items:center;gap:12px;padding:12px 15px;text-decoration:none;color:var(--tinta)" href="#bahia">
+        <span id="mPunto" style="width:9px;height:9px;border-radius:50%;background:var(--verde);flex:none"></span>
+        <span style="flex:1"><span id="mNombre" style="display:block;font-size:14.5px;font-weight:600"></span>
+        <span class="n" id="mDatos" style="display:block;font-size:12px;color:var(--tinta2);margin-top:1px"></span></span>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#6E8CA8" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+      </a>
+    </div>
+  </section>
+
+</main>
+
+<nav class="tabs" id="tabs" aria-label="Secciones">
+  <button type="button" data-v="Inicio" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg><span>Inicio</span></button>
+  <button type="button" data-v="Mapa"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 7v13l6-3 6 3 6-3V4l-6 3z"></path><path d="M9 4v13M15 7v13"></path></svg><span>Mapa</span></button>
+  <button type="button" data-v="Bahia"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="5" r="2"></circle><path d="M12 7v14M5 13a7 7 0 0 0 14 0"></path></svg><span>Bahía</span></button>
+  <button type="button" data-v="Avisos"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 4.3L2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z"></path></svg><span id="pAvisos" class="punto" hidden></span><span>Avisos</span></button>
+  <button type="button" data-v="Sitio"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"></path></svg><span>Más</span></button>
+</nav>
+
+<script>/*LEAFLET_JS*/</script>
+<script>/*IA_COMUN*/</script>
+<script>
+(() => {
+"use strict";
+const $ = s => document.querySelector(s);
+const escH = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ZONA = "America/Santiago";
+const POR_DEFECTO = "VALPARAISO_centro_d08";
+const ALCANCE_H = 48;   // horas de pronóstico que entrega cada corrida
+const MAXKT = 40;       // fondo de escala de las barras y de la regla de contraste
+const TRAMOS = ["madrugada", "mañana", "tarde", "noche"], HORAS = ["00–06", "06–12", "12–18", "18–24"];
+
+// ---------------------------------------------------------------- utilidades de tiempo
+const fmt = (o) => new Intl.DateTimeFormat("es-CL", Object.assign({ timeZone: ZONA }, o));
+const diaCL = at => { const p = {}; for (const { type, value } of fmt({ year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(at))) p[type] = value; return p.year + "-" + p.month + "-" + p.day; };
+const horaCL = at => fmt({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(at));
+const tramoDe = at => Math.min(3, Math.floor(+fmt({ hour: "2-digit", hourCycle: "h23" }).format(new Date(at)) / 6));
+// La fuente publica la hora local de Chile sin zona: se convierte con el desfase que rige ese instante.
+const desfase = at => { const p = {}; for (const { type, value } of fmt({ year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(at))) p[type] = +value;
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(at / 60000) * 60000; };
+const epoca = s => { const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(s || "")); if (!m) return NaN;
+  const u = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)); return u - desfase(u); };
+const cifra = (v, d = 0) => v == null || !isFinite(v) ? "–" : new Intl.NumberFormat("es-CL", { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+
+// El redactor del modelo encadena rangos: "SW 6/15 kt en la madrugada y la mañana, aumentando a 10/20 kt en la
+// tarde y la noche". Cada rango vale para los tramos nombrados entre él y el siguiente; la dirección solo se
+// repite cuando cambia, así que se arrastra hacia adelante.
+function tramosDe(txt) {
+  const s = String(txt || ""), out = {}, re = /(\d+)\s*\/\s*(\d+)\s*kt|(\d+)\s*kt/g, hits = [];
+  for (let m; (m = re.exec(s));) hits.push({ i: m.index, fin: re.lastIndex, lo: +(m[1] ?? m[3]), hi: +(m[2] ?? m[3]) });
+  let dir = "";
+  for (let k = 0; k < hits.length; k++) {
+    const h = hits[k];
+    dir = (/\b([NSEW]{1,3}(?:\/[NSEW]{1,3})?)\b/.exec(s.slice(k ? hits[k - 1].fin : 0, h.i)) || [])[1] || dir;
+    const trozo = s.slice(h.fin, k + 1 < hits.length ? hits[k + 1].i : s.length);
+    let puso = false;
+    for (const t of TRAMOS) if (trozo.includes(t)) { out[t] = { lo: h.lo, hi: h.hi, dir }; puso = true; }
+    if (!puso && hits.length === 1) for (const t of TRAMOS) out[t] = { lo: h.lo, hi: h.hi, dir };
+  }
+  return out;
+}
+
+// La misma conversión que el resto del sitio: sin unidad publicada, la fuente entrega nudos.
+const aKt = (v, u) => v == null ? null : /m\/?s/i.test(u || "") ? v * 1.94384 : /km/i.test(u || "") ? v * 0.539957 : v;
+const num = v => { const n = typeof v === "string" ? +v.replace(",", ".") : v; return typeof n === "number" && isFinite(n) ? n : null; };
+// Bandas de viento con las que se colorea todo: bajo 15 kt normal, 15 a 24 precaución, 25 o más mal tiempo.
+const banda = kt => kt == null ? 0 : kt >= 25 ? 2 : kt >= 15 ? 1 : 0;
+const COLOR = ["#39C27B", "#F5B544", "#FF5A52"], PALABRA = ["Condiciones normales", "Precaución", "Mal tiempo"];
+
+// ---------------------------------------------------------------- estado
+const E = { wrf: null, ola: null, est: null, avi: null, bahia: null, dia: 0, vista: "Inicio", mapa: null, capas: null };
+try { E.bahia = localStorage.getItem("mia_bahia") || null; } catch (e) { E.bahia = null; }
+
+const leer = async r => { const x = await fetch(r + "?t=" + Date.now()); if (!x.ok) throw new Error(r + " " + x.status); return x.json(); };
+
+async function cargar() {
+  const [wrf, ola, est, avi] = await Promise.all([
+    leer("data/wrf_propio.json"),
+    leer("data/oleaje.json").catch(() => null),
+    leer("data/estaciones.json").catch(() => null),
+    leer("data/avisos.json").catch(() => null),
+  ]);
+  E.wrf = wrf; E.ola = ola; E.est = est; E.avi = avi;
+  if (!E.bahia || !wrf.bahias.some(b => b.codigo === E.bahia)) {
+    E.bahia = wrf.bahias.some(b => b.codigo === POR_DEFECTO) ? POR_DEFECTO : wrf.bahias[0].codigo;
+  }
+  pintar();
+}
+
+// ---------------------------------------------------------------- lecturas derivadas
+const bahia = () => (E.wrf.bahias || []).find(b => b.codigo === E.bahia) || null;
+const dias = () => ((bahia() || {}).pronostico || {}).dias || [];
+const olaDe = cod => ((E.ola && E.ola.bahias && E.ola.bahias[cod]) || {}).dias || [];
+
+function corrida() {
+  const c = /^(\d{4})(\d{2})(\d{2})(\d{2})$/.exec(String(E.wrf.ciclo || ""));
+  if (!c) return { edad: null, vencida: false, texto: "" };
+  const edad = (Date.now() - Date.UTC(+c[1], +c[2] - 1, +c[3], +c[4])) / 36e5;
+  return { edad, vencida: edad >= ALCANCE_H, texto: "ciclo " + c[4] + " UTC, hace " + Math.floor(edad) + " h" };
+}
+
+// La observación de la estación de la bahía, con los mismos umbrales de frescura del resto del sitio:
+// al día hasta 1 h, con retraso hasta 6 h, y más allá no se presenta como vigente.
+function estacion(cod) {
+  if (!E.est || !E.est.datos) return null;
+  const raiz = String(cod || "").split("_")[0];
+  const s = E.est.datos.find(x => String(x.codigo || "").toUpperCase() === raiz);
+  if (!s) return null;
+  const at = epoca(s.fecha), vejez = isFinite(at) ? (Date.now() - at) / 36e5 : null;
+  const estado = vejez == null ? "no" : vejez <= 1 ? "ok" : vejez <= 6 ? "ret" : "no";
+  return { at, estado, vivo: estado !== "no",
+    kt: aKt(num(s.velocidadDelViento), s._unidad_viento || s.unidadViento),
+    dir: s.direccionViento === "---" ? "" : String(s.direccionViento || ""),
+    temp: num(s.temperatura), pres: num(s.presion), hum: num(s.humedad), nombre: s.nombre };
+}
+
+const avisosVigentes = () => !E.avi || !E.avi.avisos ? [] : E.avi.avisos.filter(a => {
+  const z = (a.zonas || [])[0];
+  return !z || !z.hasta || Date.parse(z.hasta) >= Date.now();
+});
+
+// ---------------------------------------------------------------- dibujo
+function pintar() { pintarInicio(); pintarBahia(); if (E.vista === "Mapa") pintarMapa(); }
+
+function pintarInicio() {
+  const b = bahia(); if (!b) return;
+  const hoy = diaCL(Date.now()), d = dias().find(x => x.fecha === hoy) || dias()[0] || null;
+  const i = tramoDe(Date.now()), tr = d ? tramosDe(d.viento) : {}, ahora = tr[TRAMOS[i]] || null;
+  const e = estacion(b.codigo), c = corrida();
+  const ola = (olaDe(b.codigo).find(x => x.fecha === hoy)) || olaDe(b.codigo)[0] || null;
+
+  $("#nombreBahia").textContent = b.nombre;
+
+  // El número grande es lo que mide la estación cuando está al día; si no, el techo del rango del modelo.
+  const kt = e && e.vivo && e.kt != null ? Math.round(e.kt) : (ahora ? ahora.hi : null);
+  const deEstacion = !!(e && e.vivo && e.kt != null);
+  $("#hKt").textContent = kt == null ? "–" : kt;
+  const rum = deEstacion ? e.dir : (ahora ? ahora.dir : "");
+  $("#hRumbo").hidden = !rum;
+  $("#hRumbo").textContent = rum;
+
+  const nivel = Math.max(banda(kt), ola && /gruesa|arbolada/i.test(ola.estado || "") ? 2 : 0);
+  const v = $("#veredicto");
+  v.style.background = COLOR[nivel] + "26"; v.style.color = COLOR[nivel];
+  v.textContent = PALABRA[nivel] + (ola && ola.estado ? " · " + ola.estado.toLowerCase() : "");
+
+  $("#hOla").textContent = ola ? cifra(ola.hs, 1) + " m" : "–";
+  $("#hOlaPie").textContent = ola ? (ola.periodo ? cifra(ola.periodo, 1) + " s" : "") + (ola.dir_txt ? " del " + ola.dir_txt : "") : "sin dato de oleaje";
+
+  const piezas = [];
+  if (deEstacion) {
+    piezas.push("estación " + horaCL(e.at));
+    if (e.temp != null) piezas.push(cifra(e.temp, 1) + "° aire");
+    if (e.pres != null) piezas.push(cifra(e.pres, 1) + " hPa");
+    if (e.hum != null) piezas.push(cifra(e.hum) + "% hum.");
+  } else {
+    piezas.push("modelo, sin reporte de la estación");
+    if (d && d.temp_max != null) piezas.push(cifra(d.temp_max) + "° / " + cifra(d.temp_min) + "°");
+  }
+  if (d && d.racha_max_kt != null) piezas.push("racha máx. " + cifra(d.racha_max_kt) + " kt");
+  $("#hMenu").innerHTML = piezas.map(escH).join('<i> · </i>');
+
+  dibujarMar(ola);
+  dibujarTramos(tr, i, d);
+
+  // Avisos oficiales vigentes. No se cruzan con la bahía porque eso exige la geometría de las áreas:
+  // se muestran todos los que están en vigor y cada uno dice su sector.
+  const av = avisosVigentes();
+  $("#pAvisos").hidden = av.length === 0;
+  $("#avisos").innerHTML = av.length === 0 ? "" : av.map(a => `
+    <div style="margin-top:14px;border-radius:18px;background:rgba(245,181,68,.11);border:1px solid rgba(245,181,68,.3);padding:13px 15px;display:flex;align-items:center;gap:12px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 4.3L2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z"></path><path d="M12 10v4"></path><path d="M12 18h.01"></path></svg>
+      <div style="flex:1">
+        <div style="font-size:14px;font-weight:600;color:#F7CC7D">${escH(a.tipo || "Aviso")}</div>
+        <div style="font-size:12px;color:var(--tinta2);margin-top:2px">${escH(a.sector || "")}</div>
+      </div>
+    </div>`).join("");
+
+  $("#cercanas").innerHTML = cercanas(b).map(x => `
+    <button type="button" data-cod="${escH(x.codigo)}" style="width:100%;display:flex;align-items:center;gap:11px;padding:9px 0;border:0;border-top:1px solid var(--linea2);background:transparent;text-align:left">
+      <span style="width:7px;height:7px;border-radius:50%;background:${COLOR[x.nivel]};flex:none"></span>
+      <span style="font-size:14.5px;font-weight:500;flex:1">${escH(x.nombre)}</span>
+      <span class="n" style="font-size:12px;color:var(--tinta3)">${escH(x.dist)}</span>
+      <span class="n" style="font-size:14px;font-weight:700;width:70px;text-align:right">${escH(x.viento)}</span>
+    </button>`).join("") || '<div class="vacio">Sin bahías con posición conocida</div>';
+
+  $("#pieInicio").innerHTML = "Viento y temperatura: modelo WRF propio, " + escH(c.texto) + "."
+    + (E.ola ? " Oleaje: " + escH(E.ola.fuente || "") + "." : "")
+    + (c.vencida ? ' <b style="color:var(--rojo)">La corrida venció: su alcance de ' + ALCANCE_H + ' h ya pasó.</b>' : "");
+}
+
+// La curva no es adorno: la amplitud sale de la altura significativa y el largo de onda, del período.
+function dibujarMar(ola) {
+  const hs = ola && isFinite(ola.hs) ? ola.hs : 0, per = ola && isFinite(ola.periodo) ? ola.periodo : 10;
+  const amp = Math.max(3, Math.min(22, hs * 9));
+  const largo = Math.max(60, Math.min(200, per * 13));
+  const base = 40, W = 350;
+  let d = "M0 " + base.toFixed(1), x = 0, arriba = true;
+  while (x < W) {
+    const nx = Math.min(W, x + largo / 2), cy = base + (arriba ? -amp : amp) * 1.35;
+    d += " Q" + (x + (nx - x) / 2).toFixed(1) + " " + cy.toFixed(1) + " " + nx.toFixed(1) + " " + base.toFixed(1);
+    x = nx; arriba = !arriba;
+  }
+  $("#marLinea").setAttribute("d", d);
+  $("#marRelleno").setAttribute("d", d + " L350 66 L0 66 Z");
+}
+
+// Cada tramo como una barra flotante de su rango: se ve de un vistazo cuándo cruza el umbral de 15 kt.
+function dibujarTramos(tr, actual, d) {
+  const caja = 70, y = v => Math.max(0, Math.min(1, v / MAXKT)) * caja;
+  $("#vtUmbral").style.bottom = y(15) + "px";
+  $("#vtUmbralEt").style.bottom = (y(15) + 4) + "px";
+  // Los valores van bajo las barras, no sobre ellas: arriba chocarían con la línea del umbral.
+  const hay = TRAMOS.some(t => tr[t]);
+  $("#vtBarras").innerHTML = !hay ? '<div class="vacio" style="width:100%">El modelo no entrega rangos para este día</div>'
+    : TRAMOS.map((t, j) => {
+      const v = tr[t];
+      if (!v) return '<div style="flex:1"></div>';
+      const alto = Math.max(4, y(v.hi) - y(v.lo));
+      return `<div style="flex:1;position:relative;height:${caja}px">
+        <div style="position:absolute;left:0;right:0;bottom:${y(v.lo)}px;height:${alto}px;border-radius:5px;background:${COLOR[banda(v.hi)]};opacity:${j === actual ? 1 : .5}"></div>
+      </div>`;
+    }).join("");
+  $("#vtEjes").innerHTML = HORAS.map((h, j) => {
+    const v = tr[TRAMOS[j]];
+    return `<span style="flex:1;text-align:center">
+      <span style="display:block;font-size:10.5px;color:${j === actual ? "var(--tinta2)" : "var(--tinta3)"}">${h}</span>
+      <span class="n" style="display:block;margin-top:2px;font-size:13px;font-weight:700;color:${v ? (j === actual ? COLOR[banda(v.hi)] : "var(--tinta2)") : "var(--tinta3)"}">${v ? v.lo + "/" + v.hi : "–"}</span>
+    </span>`;
+  }).join("");
+  const mx = TRAMOS.map(t => tr[t]).filter(Boolean).reduce((a, v) => Math.max(a, v.hi), 0);
+  $("#vtPie").textContent = (d && d.nubosidad ? d.nubosidad + " · " : "") + (mx ? "máx " + mx + " kt" : "");
+}
+
+// Las más cercanas por distancia esférica, con las posiciones que ya usa el resto del sitio (IA_POS).
+function cercanas(b) {
+  const P = (typeof IA_POS === "object" && IA_POS) || {};
+  const aqui = P[b.codigo]; if (!aqui) return [];
+  const R = 6371, rad = g => g * Math.PI / 180;
+  const hoy = diaCL(Date.now()), i = tramoDe(Date.now());
+  return (E.wrf.bahias || []).filter(x => x.codigo !== b.codigo && P[x.codigo]).map(x => {
+    const p = P[x.codigo];
+    const dl = rad(p[0] - aqui[0]), dg = rad(p[1] - aqui[1]);
+    const a = Math.sin(dl / 2) ** 2 + Math.cos(rad(aqui[0])) * Math.cos(rad(p[0])) * Math.sin(dg / 2) ** 2;
+    const km = 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+    const dd = ((x.pronostico || {}).dias || []).find(y => y.fecha === hoy);
+    const t = dd ? tramosDe(dd.viento)[TRAMOS[i]] : null;
+    return { codigo: x.codigo, nombre: x.nombre, km, dist: cifra(Math.round(km)) + " km",
+      viento: t ? t.lo + "/" + t.hi + " kt" : "–", nivel: t ? banda(t.hi) : 0 };
+  }).sort((p, q) => p.km - q.km).slice(0, 4);
+}
+
+function pintarBahia() {
+  const b = bahia(); if (!b) return;
+  const P = (typeof IA_POS === "object" && IA_POS) || {}, p = P[b.codigo];
+  $("#bNombre").textContent = b.nombre;
+  $("#bCoord").textContent = p ? Math.abs(p[0]).toFixed(3) + "° S · " + Math.abs(p[1]).toFixed(3) + "° O" : (b.zona || "");
+
+  const ds = dias();
+  E.dia = Math.min(E.dia, Math.max(0, ds.length - 1));
+  $("#bDias").innerHTML = ds.map((d, j) => `<button type="button" data-dia="${j}" aria-pressed="${j === E.dia}">${j === 0 ? "Hoy" : j === 1 ? "Mañana" : escH(d.fecha.slice(8) + "/" + d.fecha.slice(5, 7))}</button>`).join("");
+
+  const d = ds[E.dia] || null, tr = d ? tramosDe(d.viento) : {};
+  const i = E.dia === 0 ? tramoDe(Date.now()) : -1;
+  const ahora = i >= 0 ? tr[TRAMOS[i]] : (tr[TRAMOS[2]] || null);
+  const e = estacion(b.codigo);
+
+  const vivo = !!(e && e.vivo && e.kt != null), kt = vivo ? Math.round(e.kt) : null;
+  $("#bEstado").textContent = e ? ({ ok: "al día " + horaCL(e.at), ret: "con retraso", no: "sin reporte" })[e.estado] : "sin estación";
+  $("#bEstado").style.color = e ? ({ ok: "var(--verde)", ret: "var(--ambar)", no: "var(--tinta3)" })[e.estado] : "var(--tinta3)";
+
+  const pc = v => Math.max(0, Math.min(1, v / MAXKT)) * 100;
+  if (ahora) { $("#bBanda").style.left = pc(ahora.lo) + "%"; $("#bBanda").style.width = Math.max(2, pc(ahora.hi) - pc(ahora.lo)) + "%"; $("#bBanda").hidden = false; }
+  else $("#bBanda").hidden = true;
+  if (kt != null) { $("#bMarca").style.left = "calc(" + pc(kt) + "% - 1.5px)"; $("#bMarca").hidden = false; } else $("#bMarca").hidden = true;
+
+  const fuera = vivo && ahora ? (kt < ahora.lo ? ahora.lo - kt : kt > ahora.hi ? kt - ahora.hi : 0) : null;
+  $("#bJuicio").textContent = !ahora ? "El modelo no entrega rango para este tramo."
+    : !vivo ? "El modelo da " + ahora.lo + " a " + ahora.hi + " kt; la estación no está reportando."
+    : fuera === 0 ? "La estación mide " + kt + " kt y el modelo da " + ahora.lo + " a " + ahora.hi + " kt: dentro del rango."
+    : "La estación mide " + kt + " kt y el modelo da " + ahora.lo + " a " + ahora.hi + " kt: queda " + fuera + " kt " + (kt > ahora.hi ? "sobre" : "bajo") + " el rango.";
+
+  const fila = (nom, mod, est) => `<div style="display:flex;align-items:center;gap:8px;height:37px;border-bottom:1px solid var(--linea2);font-size:13.5px">
+    <span style="flex:1;min-width:0;color:var(--tinta2)">${escH(nom)}</span>
+    <span class="n" style="width:86px;text-align:right;font-weight:700">${escH(mod)}</span>
+    <span class="n" style="width:98px;text-align:right;font-weight:700;color:${vivo ? "var(--tinta)" : "var(--tinta3)"}">${escH(est)}</span></div>`;
+  $("#bTabla").innerHTML =
+    `<div style="display:flex;gap:8px;height:22px;font-size:10.5px;font-weight:600;color:var(--tinta3);text-transform:uppercase;letter-spacing:.9px">
+       <span style="flex:1"></span><span style="width:86px;text-align:right">Modelo</span><span style="width:98px;text-align:right">Estación</span></div>`
+    + fila("Viento", ahora ? ahora.lo + "/" + ahora.hi + " kt" : "–", vivo ? kt + " kt" : "–")
+    + fila("Racha máx.", d && d.racha_max_kt != null ? cifra(d.racha_max_kt) + " kt" : "–", "–")
+    + fila("Temperatura", d && d.temp_max != null ? cifra(d.temp_max) + "°/" + cifra(d.temp_min) + "°" : "–", vivo && e.temp != null ? cifra(e.temp, 1) + "°" : "–")
+    + fila("Presión", "–", vivo && e.pres != null ? cifra(e.pres, 1) + " hPa" : "–");
+
+  $("#bCiclo").textContent = corrida().texto;
+  $("#bTramos").innerHTML = TRAMOS.map((t, j) => {
+    const v = tr[t];
+    return `<div class="fila">
+      <span class="n" style="width:62px;font-size:13px;color:var(--tinta2)">${HORAS[j]}</span>
+      <span class="n" style="width:74px;font-size:14.5px;font-weight:700;color:${v ? COLOR[banda(v.hi)] : "var(--tinta3)"}">${v ? v.lo + "/" + v.hi + " kt" : "–"}</span>
+      <span style="font-size:13px;color:var(--tinta2)">${v && v.dir ? escH(v.dir) : ""}</span>
+      <span style="flex:1"></span>
+      ${j === i ? '<span style="font-size:11px;font-weight:600;color:var(--cian)">ahora</span>' : ""}
+    </div>`;
+  }).join("");
+
+  const ol = olaDe(b.codigo);
+  // El estado del mar va en su propia línea: los nombres de la escala son largos y en una sola fila se parten.
+  $("#bOleaje").innerHTML = ol.length === 0 ? '<div class="vacio">Sin oleaje para esta bahía</div>' : ol.slice(0, 5).map(o => `
+    <div style="padding:8px 0;border-top:1px solid var(--linea2)">
+      <div style="display:flex;align-items:baseline;gap:10px">
+        <span class="n" style="width:62px;font-size:13px;color:var(--tinta2)">${escH(o.fecha.slice(8) + "/" + o.fecha.slice(5, 7))}</span>
+        <span class="n" style="width:74px;font-size:14.5px;font-weight:700">${cifra(o.hs, 1)} m</span>
+        <span class="n" style="width:56px;font-size:13px;color:var(--tinta2)">${o.periodo ? cifra(o.periodo, 1) + " s" : ""}</span>
+        <span style="font-size:13px;color:var(--tinta2)">${escH(o.dir_txt || "")}</span>
+      </div>
+      <div style="margin-top:2px;margin-left:72px;font-size:12px;color:var(--tinta3)">${escH(o.estado || "")}</div>
+    </div>`).join("");
+
+  $("#pieBahia").innerHTML = "Pronóstico: modelo WRF propio corrido en el Mac mini M6. Observación: red de estaciones costeras."
+    + (E.ola ? " Oleaje: " + escH(E.ola.fuente || "") + "." : "");
+}
+
+function pintarMapa() {
+  if (typeof L === "undefined") return;
+  const P = (typeof IA_POS === "object" && IA_POS) || {};
+  if (!E.mapa) {
+    // El zoom va a la derecha para no quedar bajo la franja de la leyenda.
+    E.mapa = L.map("mapa", { zoomControl: false, attributionControl: true }).setView([-33.04, -71.63], 7);
+    L.control.zoom({ position: "topright" }).addTo(E.mapa);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}",
+      { attribution: "Teselas © Esri — GEBCO, NOAA", maxZoom: 13 }).addTo(E.mapa);
+    E.capas = L.layerGroup().addTo(E.mapa);
+  }
+  E.capas.clearLayers();
+  const hoy = diaCL(Date.now()), i = tramoDe(Date.now());
+  (E.wrf.bahias || []).forEach(b => {
+    const p = P[b.codigo]; if (!p) return;
+    const d = ((b.pronostico || {}).dias || []).find(x => x.fecha === hoy);
+    const t = d ? tramosDe(d.viento)[TRAMOS[i]] : null;
+    const col = COLOR[t ? banda(t.hi) : 0], aqui = b.codigo === E.bahia;
+    L.circleMarker([p[0], p[1]], { radius: aqui ? 9 : 6, color: aqui ? "#EAF2FA" : col, weight: aqui ? 3 : 1.5,
+      fillColor: col, fillOpacity: .9 })
+      .on("click", () => { elegirBahia(b.codigo); ir("Bahia"); })
+      .bindTooltip(b.nombre + (t ? " · " + t.lo + "/" + t.hi + " kt" : ""), { direction: "top" })
+      .addTo(E.capas);
+  });
+  const b = bahia(), p = b && P[b.codigo];
+  if (p) E.mapa.setView([p[0], p[1]], Math.max(E.mapa.getZoom(), 7));
+  if (b) {
+    const d = dias().find(x => x.fecha === hoy), t = d ? tramosDe(d.viento)[TRAMOS[i]] : null;
+    const ola = (olaDe(b.codigo).find(x => x.fecha === hoy)) || null;
+    $("#mNombre").textContent = b.nombre;
+    $("#mDatos").textContent = (t ? t.lo + "/" + t.hi + " kt" + (t.dir ? " " + t.dir : "") : "sin rango")
+      + (ola ? " · " + cifra(ola.hs, 1) + " m" + (ola.periodo ? " · " + cifra(ola.periodo, 1) + " s" : "") : "");
+    $("#mPunto").style.background = COLOR[t ? banda(t.hi) : 0];
+  }
+  setTimeout(() => E.mapa.invalidateSize(), 60);
+}
+
+// ---------------------------------------------------------------- navegación
+function ir(v) {
+  if (v === "Sitio") { location.href = "index.html"; return; }
+  if (v === "Avisos") { document.getElementById("avisos").scrollIntoView({ behavior: "smooth", block: "center" }); v = "Inicio"; }
+  E.vista = v;
+  for (const s of ["Inicio", "Bahia", "Mapa"]) $("#v" + s).hidden = s !== v;
+  for (const t of document.querySelectorAll("#tabs button")) {
+    const suyo = t.dataset.v === v || (v === "Inicio" && t.dataset.v === "Inicio");
+    if (suyo) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current");
+  }
+  if (v === "Mapa") pintarMapa();
+  $("#app").scrollTop = 0;
+}
+
+function elegirBahia(cod) {
+  E.bahia = cod; E.dia = 0;
+  try { localStorage.setItem("mia_bahia", cod); } catch (e) { /* sin almacenamiento, sigue igual */ }
+  pintar();
+}
+
+document.getElementById("tabs").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-v]"); if (b) ir(b.dataset.v);
+});
+$("#volver").addEventListener("click", () => ir("Inicio"));
+$("#recargar").addEventListener("click", () => cargar().catch(fallo));
+$("#cercanas").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-cod]"); if (b) { elegirBahia(b.dataset.cod); ir("Bahia"); }
+});
+$("#bDias").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-dia]"); if (b) { E.dia = +b.dataset.dia; pintarBahia(); }
+});
+$("#elegir").addEventListener("click", () => {
+  const lista = (E.wrf.bahias || []).map((b, j) => (j + 1) + ". " + b.nombre).join("\n");
+  const r = prompt("Número de la bahía:\n\n" + lista);
+  const j = parseInt(r, 10);
+  if (j >= 1 && j <= E.wrf.bahias.length) { elegirBahia(E.wrf.bahias[j - 1].codigo); ir("Inicio"); }
+});
+
+function fallo(err) {
+  $("#vInicio").insertAdjacentHTML("afterbegin",
+    '<div class="carta" style="margin-top:18px;border-color:#5A2A2A;background:#2A1416">No se pudieron cargar los datos. '
+    + escH(String(err && err.message || err)) + "</div>");
+}
+
+cargar().catch(fallo);
+setInterval(() => cargar().catch(() => {}), 10 * 60 * 1000);
+})();
+</script>
+<script>/*INSTALAR*/</script>
+</body>
+</html>

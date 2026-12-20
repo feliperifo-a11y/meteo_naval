@@ -297,7 +297,7 @@ jobs:
           python scripts/sanear_datos.py
           python scripts/construir_index.py
           mkdir -p _site/data/geo
-          cp index.html dashboard.html carta.html rutas.html casosar.html ia.html wrfia.html monan.html minera.html pronosticos.html hielos.html nuevo.html sitemap.xml robots.txt version.txt sw.js sw-app.js favicon.ico apple-touch-icon.png apple-touch-icon-precomposed.png _site/
+          cp index.html movil.html dashboard.html carta.html rutas.html casosar.html ia.html wrfia.html monan.html minera.html pronosticos.html hielos.html nuevo.html sitemap.xml robots.txt version.txt sw.js sw-app.js favicon.ico apple-touch-icon.png apple-touch-icon-precomposed.png _site/
           cp -r app _site/
           mkdir -p _site/media && cp media/meteoia_intro.mp4 media/meteoia_intro.jpg media/mia_intro.mp4 media/mia_intro.jpg _site/media/
           cp data/geo/talcahuano.geojson data/geo/talcahuano.kml _site/data/geo/
