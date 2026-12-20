@@ -282,6 +282,7 @@ body.mia .d3 .n{font-size:14px}
       <label class="cm" id="cmNubes" hidden><input type="checkbox" data-c="nubes" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 18Z"/></svg>Nubosidad</label>
       <select id="nivelNubes" hidden aria-label="Capa de nubosidad"><option value="f">Nubosidad total</option><option value="fb">Nubes bajas (0–2 km)</option><option value="fm">Nubes medias (2–6 km)</option><option value="fa">Nubes altas (sobre 6 km)</option></select>
       <label class="cm"><input type="checkbox" data-c="flechas" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 19 19 5M19 5h-7M19 5v7"/></svg>Flechas de viento</label>
+      <label class="cm"><input type="checkbox" data-c="malla1" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h16v16H4zM9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/></svg>Malla WRF 1 km (Talcahuano)</label>
       <label class="cm"><input type="checkbox" data-c="met" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg>METAREA XV</label>
       <label class="cm"><input type="checkbox" data-c="chips" checked><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="7" width="18" height="10" rx="3"/><circle cx="8" cy="12" r="2"/></svg>Etiquetas</label>
       <div class="t">Mapa base</div>
@@ -296,6 +297,7 @@ body.mia .d3 .n{font-size:14px}
 <script>
 /*DATA*/
 /*IA_COMUN*/
+/*MALLA1KM*/
 const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = (v, d = 1) => (v == null || isNaN(v)) ? '–' : Number(v).toLocaleString('es-CL', { minimumFractionDigits: d, maximumFractionDigits: d });
 const P16 = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
@@ -488,6 +490,9 @@ const Flechas = L.Layer.extend({
   }
 });
 const capaFlechas = new Flechas();
+
+// Malla del WRF propio de 1 km en la bahía de Talcahuano (build/malla1km.js).
+const capaM1 = instalarMalla1km(map, { activa: () => FUENTE !== 'antartica' });
 // El campo propio viaja como PNG: la componente este en el rojo, la norte en el
 // verde y la validez en el alfa. Pesa del orden de veinte veces menos que el
 // mismo dato en JSON, que es lo que permite publicar varios plazos al día.
@@ -638,7 +643,7 @@ const leyendaViento = () => {
 
 // ---- Capas del mapa (menú flotante)
 let capaIA = L.layerGroup();
-const CAPAS_M = { viento: capaViento, nubes: capaNubes, flechas: capaFlechas, met: capaMet, chips: capaIA };
+const CAPAS_M = { viento: capaViento, nubes: capaNubes, flechas: capaFlechas, malla1: capaM1, met: capaMet, chips: capaIA };
 let ESTC = {}; try { ESTC = JSON.parse(localStorage.getItem('ia_capas') || '{}'); } catch (e) {}
 document.querySelectorAll('#capasMapa input').forEach(ch => {
   const k = ch.dataset.c; if (k in ESTC) ch.checked = !!ESTC[k];

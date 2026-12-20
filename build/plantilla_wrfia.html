@@ -92,6 +92,7 @@ main{flex:1;display:flex;min-height:0}
     <div id="map" role="application" aria-label="Mapa de pronósticos WRF + IA"></div>
     <details class="capas" id="capas" open><summary>Capas</summary>
       <label><input type="checkbox" id="cBah" checked>Bahías WRF + IA</label>
+      <label><input type="checkbox" id="cM1" checked>Malla WRF 1 km (Talcahuano)</label>
       <div class="t">Mapa base</div>
       <select id="selBase" aria-label="Mapa base"><option value="sat">Imagen satelital</option><option value="oc">Océano</option><option value="cos">Sin conexión (costa)</option></select>
     </details>
@@ -102,6 +103,7 @@ main{flex:1;display:flex;min-height:0}
 <script>/*LEAFLET_JS*/</script>
 <script>
 /*DATA*/
+/*MALLA1KM*/
 const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = (v, d = 0) => (v == null || isNaN(v)) ? '–' : Number(v).toFixed(d).replace('.', ',');
 const sg = (v, d = 1) => v == null ? '–' : (v > 0 ? '+' : '') + nf(v, d);
@@ -141,7 +143,9 @@ map.fitBounds(movil ? [[-52.5, -77], [-18, -67]] : [[-53.5, -84], [-17.5, -66]])
 
 // Bahías con pronóstico WRF + IA
 const capaBah = L.layerGroup().addTo(map);
-for (const [id, c] of [['cBah', capaBah]]) document.getElementById(id).onchange = e => e.target.checked ? c.addTo(map) : map.removeLayer(c);
+// Malla del WRF propio de 1 km en la bahía de Talcahuano (build/malla1km.js).
+const capaM1 = instalarMalla1km(map, { leyenda: true }).addTo(map);
+for (const [id, c] of [['cBah', capaBah], ['cM1', capaM1]]) document.getElementById(id).onchange = e => e.target.checked ? c.addTo(map) : map.removeLayer(c);
 
 let BOR = null, OFI = {}, VER = null, SEL = null;
 const promedio = cod => { const r = VER && VER.resumen && VER.resumen[(BAHIAS[cod] || {}).id]; return r || {}; };
