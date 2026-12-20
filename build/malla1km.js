@@ -34,14 +34,14 @@ function instalarMalla1km(map, opc = {}) {
   let ley = null;
   if (opc.leyenda) { ley = document.createElement('div'); ley.className = 'leyM1'; ley.hidden = true; map.getContainer().appendChild(ley); }
 
-  let D = null, carga = null, sel = -1;
+  let D = null, carga = null, sel = -1, sinDatos = false;
   const vigente = () => D && Date.now() <= D.t0 + (D.n - 1) * 36e5;
   const hora = () => D ? Math.max(0, Math.min(D.n - 1, Math.round((Date.now() - D.t0) / 36e5))) : 0;
   const cargar = () => {
     if (!carga) carga = fetch(`${URL_M1}?t=${Date.now()}`, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
       const z = d.zonas && d.zonas.tal; if (!z) throw new Error('sin zona');
       D = Object.assign({ ciclo: d.ciclo, t0: Date.parse(d.t0), n: d.horas }, z); capa._dib();
-    }).catch(() => { D = null; });
+    }).catch(() => { D = null; sinDatos = true; capa._dib(); });
     return carga;
   };
   const popup = L.popup({ className: 'mt1', maxWidth: 250, minWidth: 220, autoPanPadding: [14, 14] });
@@ -76,7 +76,7 @@ function instalarMalla1km(map, opc = {}) {
         }
         ctx.setLineDash([6, 4]); ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.strokeRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y); ctx.setLineDash([]);
         if (p1.x - p0.x > 50) { ctx.font = '600 11px system-ui,sans-serif'; ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.85)'; ctx.shadowBlur = 3;
-          ctx.fillText(m.getZoom() >= 9 ? (D && !vigente() ? 'WRF 1 km · corrida vencida' : 'WRF 1 km · clic en una celda') : 'WRF 1 km · acerque para ver la malla', p0.x + 3, p0.y - 5); ctx.shadowBlur = 0; }
+          ctx.fillText(sinDatos ? 'WRF 1 km · sin datos publicados todavía' : D && !vigente() ? 'WRF 1 km · corrida vencida' : !D ? 'WRF 1 km · cargando…' : m.getZoom() >= 9 ? 'WRF 1 km · clic en una celda' : 'WRF 1 km · acerque para ver la malla', p0.x + 3, p0.y - 5); ctx.shadowBlur = 0; }
       }
       if (ley) ley.hidden = !pinta;
     }
