@@ -19,11 +19,11 @@ Parámetros de forma (gamma de JONSWAP y smax de la dispersión) en scripts/swan
 
 Salidas en $SWAN_RAIZ/borde/<ciclo>/:
     gfswave_fFFF.grib2       recorte de NOMADS (se reutiliza si ya está)
-    <lado>_<nn>.sp2          un archivo SPEC2D por punto del borde, serie de 0 a 72 h
+    <lado>_<nn>.sp2          un archivo SPEC2D por punto del borde, serie de 0 a --horas h (240 por omisión)
     boundspec.swn            líneas BOUNDSPEC para el INPUT de SWAN
     verificacion.json        Hs reconstruido vs HTSGW por punto y plazo, y resumen
 
-Uso:  ~/wrf/swan/venv/bin/python scripts/swan/borde_gfswave.py [AAAAMMDDHH] [--horas 72]
+Uso:  ~/wrf/swan/venv/bin/python scripts/swan/borde_gfswave.py [AAAAMMDDHH] [--horas 240]
       Sin ciclo: el 00 UTC del día (UTC) actual.
 """
 import json
@@ -219,7 +219,7 @@ def escribir_sp2(ruta, lon, lat, tiempos, espectros):
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    horas = int(sys.argv[sys.argv.index("--horas") + 1]) if "--horas" in sys.argv else 72
+    horas = int(sys.argv[sys.argv.index("--horas") + 1]) if "--horas" in sys.argv else 240
     if "--horas" in sys.argv:
         args.remove(str(horas))
     ciclo = (datetime.strptime(args[0], "%Y%m%d%H").replace(tzinfo=timezone.utc) if args

@@ -53,7 +53,7 @@
     "_nota": "Borde espectral desde las particiones de NOAA GFS-Wave (WW3 0,25°). Ver README, etapa 3.",
     "fuente": "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfswave.pl",
     "paso_h": 3,
-    "_paso_h": "GFS-Wave sale cada 1 h hasta 120 h; se usa cada 3 h (SWAN interpola en el tiempo) para no cargar NOMADS.",
+    "_paso_h": "GFS-Wave sale cada 1 h hasta 120 h y cada 3 h hasta 384 h; se usa cada 3 h en todo el horizonte (SWAN interpola en el tiempo) para no cargar NOMADS.",
     "gamma": {
       "viento": 3.3,
       "fondo": 3.3

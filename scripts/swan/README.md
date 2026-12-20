@@ -9,10 +9,10 @@ Piloto en desarrollo: **no forma parte del flujo de producción** (`actualizar.y
 | 2. Mallas y batimetría | Lista, pendiente de aprobación (2026-12-19) |
 | 3. Borde espectral desde particiones GFS-Wave | Lista; parámetros aprobados por Felipe (2026-12-19) |
 | 4. Viento WRF → SWAN | Lista, pendiente de revisión (2026-12-19) |
-| 5. Corrida 72 h | Lista, corrida a mano (2026-12-19); falta programarla (requiere aprobación) |
+| 5. Corrida 72 h | Programada a diario (launchd `cl.meteoia.swan`, aprobado 2026-12-19) |
 | 6. Salidas (malla, puntos, Leaflet, escala Armada) | Lista, pendiente de revisión (2026-12-19) |
 | 7. Validación | Preliminar (2026-12-19): coherente mar afuera; costa y bahía sin mediciones |
-| 8. Integración en Desarrollo / WRF + IA | Solo con aprobación |
+| 8. Integración en Desarrollo / WRF + IA | Capa «Oleaje SWAN» publicada en Desarrollo como piloto en validación (pedido de Felipe, 2026-12-19). Alimentación de wrf_ia.py: pendiente de validación |
 
 ## Dónde está cada cosa
 
@@ -363,8 +363,47 @@ Hallazgos:
   al correr un ciclo viejo borraba el estado que acababa de escribir. Ahora ordena por fecha de archivo.
 - Supuestos de la comparación: 10 km de distancia mínima a la costa y superobservaciones de 25 km.
 
+**Sensibilidad numérica (bahía, ciclo 19):** S&L con 1 min contra BSBT con 5 min: RMSE 0,03 m en la bahía, 0,01 m en el punto IA
+de Valparaíso, costo 1554 s contra 236 s. Se mantiene BSBT con 5 min.
+
 ## Validación: falta de mediciones
 
 `data/evaluacion/boyas_obs.jsonl` nunca se creó: `www.shoa.cl/boyas/` responde 403 a cualquier cliente
 automático (desde GitHub Actions y desde el Mac mini). Sin otra vía de acceso a las mediciones de Concón y
 San Antonio, la etapa 7 solo podrá comparar contra GFS-Wave sin anidar (`data/evaluacion/mos_ww3.jsonl`).
+
+## Operación diaria (desde 2026-12-19)
+
+| Tarea | Agente launchd | Cuándo | Qué hace | Registro |
+|---|---|---|---|---|
+| Corrida y publicación SWAN | `cl.meteoia.swan` → `diario_swan.sh` | Cada 30 min, prioridad baja (nice 10) | Espera a que no haya ningún proceso WRF (incluidas pruebas) ni `pronostico_diario.sh`; toma el último ciclo con `wrfout_d02` a +48 h; corre `correr_swan.sh` (máx. 2 intentos por ciclo) y `publicar_swan.sh`; aplica la retención | `~/wrf/swan/logs/diario.log`, `swan_<ciclo>.log`, `publicar.log` |
+| Altimetría y validación | `cl.meteoia.altimetria` → `archivar_altimetria.py` | 13:00 hora local | Baja los archivos que falten de los últimos 10 días (8 misiones, CoastWatch) y corre `validar_swan.py` con los ciclos de los últimos 30 días | `~/wrf/swan/logs/altimetria.log`, `~/wrf/swan/validacion/<fecha>/` |
+
+Con el WRF diario a las 02:00 terminando cerca de las 07:45, SWAN queda publicado alrededor de las 08:10 (hora de Chile).
+
+**Publicación.** `publicar_swan.sh` copia los plazos cada 3 h (25 por malla, ~5,6 MB) a `data/nubes_mia/swan/` en un clon propio
+(`~/wrf/swan/repo`), hace commit y push a `main` con el token del Llavero (`~/wrf/scripts/askpass_meteo`), igual que `paso5_publicar.sh`.
+No toca el clon de producción `~/wrf/meteo_naval`. Se usa `data/nubes_mia/` porque el workflow ya sirve esa carpeta entera.
+La capa está en `build/swan.js` y se carga desde `build/plantilla.html` (Desarrollo).
+
+**Retención** (solo archivos del piloto): `corridas/<ciclo>` completas 3 días; después se borran `particion.mat`, `nest_*.sp2` y PRINT y
+quedan los `.nc` hasta 60 días. `viento.dat` 3 días. `borde/`, `salidas/`, `viento/gfs/` 60 días. Hotfiles: los 2 más recientes por malla.
+Altimetría: sin borrado (~3,7 MB por día).
+
+Para pausar: `launchctl bootout gui/$(id -u)/cl.meteoia.swan` (o `.altimetria`). Para reanudar: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/cl.meteoia.swan.plist`.
+
+## Horizonte de 10 días (desde 2026-12-19, decisión de Felipe)
+
+`correr_swan.sh` corre 240 h por omisión (`HORAS=240`; con `HORAS=72` vuelve al horizonte anterior).
+
+| Plazo | Viento | Borde | Publicación | Rótulo en la capa |
+|---|---|---|---|---|
+| 0–48 h | WRF d02 3 km | GFS-Wave cada 3 h | cada 3 h | — |
+| 49–120 h | GFS 0,25° horario | GFS-Wave cada 3 h | cada 3 h | «sin WRF» |
+| 121–240 h | GFS 0,25° cada 3 h, interpolado linealmente a 1 h | GFS-Wave cada 3 h | cada 12 h | «sin WRF» y «tendencia, baja confianza» |
+
+Por qué se rotulan como tendencia los días 6–10: el viento es solo GFS y su error a ese plazo domina; el detalle de 300 m de
+la bahía no agrega información confiable. `HORAS_DETALLE = 120` en `salidas_swan.py` marca cada plazo posterior con
+`"tendencia": true` en el índice. La validación con altímetros sigue usando 0–72 h para comparar ciclos entre sí.
+
+Publicación: 41 + 10 plazos por malla, ~9 MB por ciclo en el historial de git (~3,3 GB al año). Tope de tiempo por malla: 40 min.

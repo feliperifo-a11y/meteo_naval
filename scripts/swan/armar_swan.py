@@ -23,11 +23,12 @@ Física (comandos estándar de SWAN 41.51, con sus coeficientes por omisión sal
 """
 import datetime as dt
 import json
+import os
 import sys
 from pathlib import Path
 
 SWAN = Path.home() / "wrf" / "swan"
-HORAS = 72
+HORAS = int(os.environ.get("HORAS", 240))   # horizonte; correr_swan.sh lo pasa
 HORA_HOT = 24          # instante guardado para el ciclo siguiente (ciclo diario 00 UTC)
 NP_MPI = 4             # fijo: los hotfiles MULTIPLE solo se leen con la misma descomposición
 

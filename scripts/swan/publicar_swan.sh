@@ -5,7 +5,7 @@
 #
 # Copia ~/wrf/swan/salidas/<ciclo>/ a data/nubes_mia/swan/ (el workflow del sitio sirve data/nubes_mia entera y
 # el token de este equipo no puede editar workflows), solo los plazos cada PASO_H horas para no inflar el
-# repositorio (~4 MB por ciclo en vez de 16), y hace commit + push a main con el mismo mecanismo que
+# repositorio: cada 3 h hasta +120 h y cada 12 h hasta +240 h (~9 MB por ciclo), y hace commit + push a main con el mismo mecanismo que
 # ~/wrf/scripts/paso5_publicar.sh (token del Llavero vía askpass_meteo; reintenta rebasando sobre origin/main).
 # Usa un clon propio (~/wrf/swan/repo) para no tocar el clon de producción ~/wrf/meteo_naval.
 # Registro: ~/wrf/swan/logs/publicar.log
@@ -16,7 +16,8 @@ SWAN="$HOME/wrf/swan"
 REPO="$SWAN/repo"
 SAL="$SWAN/salidas/$CICLO"
 DEST="data/nubes_mia/swan"
-PASO_H=3
+PASO_H=3        # hasta HORAS_DETALLE
+PASO_TEND_H=12  # tendencia (días 6–10), decisión 2026-12-19
 URL="https://github.com/feliperifo-a11y/meteo_naval.git"
 LOG="$SWAN/logs/publicar.log"
 msg() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG"; }
@@ -42,12 +43,14 @@ git reset --quiet --hard origin/main
 rm -rf "${REPO:?}/${DEST:?}"
 for dom in regional valparaiso; do
   mkdir -p "$DEST/$dom"
-  "$SWAN/venv/bin/python" - "$SAL/$dom/indice.json" "$DEST/$dom/indice.json" "$PASO_H" <<'EOF' || falla "índice $dom"
+  "$SWAN/venv/bin/python" - "$SAL/$dom/indice.json" "$DEST/$dom/indice.json" "$PASO_H" "$PASO_TEND_H" <<'EOF' || falla "índice $dom"
 import json, sys
-src, dst, paso = sys.argv[1], sys.argv[2], int(sys.argv[3])
+src, dst, paso, paso_t = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 d = json.load(open(src))
-d["plazos"] = [p for p in d["plazos"] if p["fhr"] % paso == 0]
+det = d.get("horas_detalle", 10**6)
+d["plazos"] = [p for p in d["plazos"] if p["fhr"] % (paso if p["fhr"] <= det else paso_t) == 0]
 d["paso_publicado_h"] = paso
+d["paso_tendencia_h"] = paso_t
 json.dump(d, open(dst, "w"), ensure_ascii=False, separators=(",", ":"))
 EOF
   for f in $("$SWAN/venv/bin/python" -c "import json,sys;print(' '.join(p['archivo'] for p in json.load(open(sys.argv[1]))['plazos']))" "$DEST/$dom/indice.json"); do

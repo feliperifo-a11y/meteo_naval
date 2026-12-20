@@ -138,3 +138,5 @@
 .swan-etq{margin-left:6px;padding:1px 6px;border-radius:8px;background:#f6a623;color:#1d2733;font-size:11px;font-weight:600}
 .swan-viento{margin:4px 0;font-size:12px}.swan-sinwrf{color:#b45309;font-weight:600}
 :root[data-theme=dark] .swan-sinwrf{color:#fbbf24}
+.swan-tend .uv-escala,.swan-tend .uv-estado{opacity:.75}.swan-tend .uv-estado::after{content:' · tendencia';color:#b45309;font-weight:600}:root[data-theme=dark] .swan-tend .uv-estado::after{color:#fbbf24}
+.swan-tend-aviso{margin:4px 0;color:#b45309;font-weight:600}:root[data-theme=dark] .swan-tend-aviso{color:#fbbf24}

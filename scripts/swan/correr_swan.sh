@@ -1,5 +1,5 @@
 #!/bin/bash
-# Etapa 5 del piloto SWAN: pronóstico de oleaje 72 h, costa central + bahía de Valparaíso.
+# Etapa 5 del piloto SWAN: pronóstico de oleaje 240 h (HORAS), costa central + bahía de Valparaíso.
 #
 #   scripts/swan/correr_swan.sh [AAAAMMDDHH]
 #
@@ -24,8 +24,9 @@ PY="$SWAN/venv/bin/python"
 MPIRUN=/opt/homebrew/bin/mpirun
 EXE="$SWAN/bin/swan_mpi.exe"
 NP=4
-TOPE_REGIONAL=$((15 * 60))   # segundos; la corrida normal tarda ~4 min
-TOPE_VALPO=$((15 * 60))
+export HORAS=${HORAS:-240}   # horizonte (decisión 2026-12-19: 10 días); armar_swan.py lo lee
+TOPE_REGIONAL=$((40 * 60))   # segundos; 72 h tardaban ~4 min, 240 h ~13 min
+TOPE_VALPO=$((40 * 60))
 PATRON_WRF='wrf.exe|real.exe|metgrid.exe|geogrid.exe|ungrib.exe|pronostico_diario.sh'
 
 mkdir -p "$SWAN/logs" "$SWAN/corridas"
@@ -97,8 +98,8 @@ paso() {  # paso "<descripción>" comando...
 }
 
 # ---------------------------------------------------------------- pasos
-paso "1/5 Borde espectral GFS-Wave" "$PY" -W ignore "$AQUI/borde_gfswave.py" "$CICLO" --horas 72
-paso "2/5 Viento WRF d02 0-48 h + GFS 49-72 h" "$PY" -W ignore "$AQUI/viento_swan.py" "$CICLO" --horas 72
+paso "1/5 Borde espectral GFS-Wave" "$PY" -W ignore "$AQUI/borde_gfswave.py" "$CICLO" --horas "$HORAS"
+paso "2/5 Viento WRF d02 0-48 h + GFS 49-$HORAS h" "$PY" -W ignore "$AQUI/viento_swan.py" "$CICLO" --horas "$HORAS"
 
 log "3/5 SWAN regional"
 "$PY" "$AQUI/armar_swan.py" "$CICLO" regional 2>&1 | tee -a "$LOG" || fin 3

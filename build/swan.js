@@ -21,7 +21,7 @@ function crearCapaSWAN(L, map, escapar, contenedor) {
     '<label class="ww3-op"><input type="checkbox" checked> Flechas de dirección del oleaje</label>' +
     '<p class="uv-ayuda">Altura significativa de ola, costa central y bahía de Valparaíso. Pulsa el mar para ver el estado del mar (escala Armada), período, dirección, mar de viento y mar de fondo.</p>' +
     '<details><summary>Modelo, fuentes y limitaciones</summary><p class="uv-info"></p><p>Modelo SWAN 41.51 (TU Delft) corrido por MeteoIA en el Mac mini M6. ' +
-    'Borde: espectros armados con las particiones de NOAA GFS-Wave (WAVEWATCH III, 0,25°). Viento: WRF MeteoIA 3 km hasta +48 h y NOAA GFS 0,25° de +49 a +72 h. ' +
+    'Borde: espectros armados con las particiones de NOAA GFS-Wave (WAVEWATCH III, 0,25°). Viento: WRF MeteoIA 3 km hasta +48 h y NOAA GFS 0,25° de +49 a +240 h; los días 6 a 10 son solo una tendencia de baja confianza. ' +
     'Batimetría GEBCO_2026 (no apta para navegación), nivel medio del mar, sin marea ni corrientes. ' +
     '<b>Piloto en validación:</b> mar afuera concuerda con GFS-Wave y con altímetros satelitales; en la costa y dentro de la bahía aún no hay mediciones para verificarlo. ' +
     'Las flechas indican hacia dónde avanza el oleaje; la dirección del texto es la de procedencia.</p></details></div>';
@@ -108,7 +108,7 @@ function crearCapaSWAN(L, map, escapar, contenedor) {
       `<div class="uv-ficha"><b>Oleaje SWAN · piloto</b> · ${escapar(ww3Fecha(p.valido))}<p>Altura significativa<br><strong>${mt(v('hs'))}</strong> · ${escapar(estadoArmada(v('hs')))}</p>` +
       `<p>Período pico: <b>${s(v('tp'))}</b> · medio: <b>${s(v('tm'))}</b><br>Dirección media: <b>${dir(v('dm'))}</b></p>` +
       `<p>Mar de viento: <b>${isNaN(v('hw')) ? 'no significativo' : mt(v('hw'))}</b><br>Mar de fondo: <b>${isNaN(v('hsw')) ? 'no significativo' : mt(v('hsw')) + '</b> · ' + s(v('tsw')) + ' · ' + dir(v('dsw')) + '<b>'}</b></p>` +
-      `<small>${gm(lat, 'S')} · ${gm(lng, 'W')} · malla ${escapar(I.nombre)}, ${celda}. Viento: ${escapar(p.viento || '–')}. Dirección de procedencia. Piloto en validación.</small></div>`).openOn(map);
+      (p.tendencia ? '<p class="swan-tend-aviso">Tendencia, baja confianza (días 6 a 10)</p>' : '') + `<small>${gm(lat, 'S')} · ${gm(lng, 'W')} · malla ${escapar(I.nombre)}, ${celda}. Viento: ${escapar(p.viento || '–')}. Dirección de procedencia. Piloto en validación.</small></div>`).openOn(map);
   }
   async function binario(m, p) {
     const clave = m + p.archivo + idx[m].clave;
@@ -127,8 +127,9 @@ function crearCapaSWAN(L, map, escapar, contenedor) {
     const solicitud = ++token, P = idx.regional.plazos; indice = (n + P.length) % P.length;
     const p = P[indice]; selector.value = String(indice); slider.value = String(indice);
     estado.textContent = ww3Fecha(p.valido) + ' · +' + p.fhr + ' h';
-    txtViento.textContent = 'Viento: ' + (p.viento || '–');
+    txtViento.textContent = 'Viento: ' + (p.viento || '–') + (p.tendencia ? ' · Tendencia, baja confianza' : '');
     txtViento.classList.toggle('swan-sinwrf', /sin WRF/.test(p.viento || ''));
+    panel.classList.toggle('swan-tend', !!p.tendencia);
     try {
       const bs = await Promise.all(MALLAS.map(m => idx[m] ? binario(m, idx[m].plazos.find(q => q.fhr === p.fhr) || p).catch(() => null) : null));
       if (solicitud !== token || !activo()) return;
@@ -148,10 +149,11 @@ function crearCapaSWAN(L, map, escapar, contenedor) {
       MALLAS.forEach((m, k) => { idx[m] = nuevos[k]; posicion[m] = Object.fromEntries(nuevos[k].campos.map((c, q) => [c.clave, [q, c.escala]])); });
       cache.clear();
       const P = idx.regional.plazos;
-      selector.innerHTML = P.map((p, k) => `<option value="${k}">${escapar(ww3Fecha(p.valido))} · +${p.fhr} h${/sin WRF/.test(p.viento || '') ? ' · sin WRF' : ''}</option>`).join('');
+      selector.innerHTML = P.map((p, k) => `<option value="${k}">${escapar(ww3Fecha(p.valido))} · +${p.fhr} h${p.tendencia ? ' · tendencia' : /sin WRF/.test(p.viento || '') ? ' · sin WRF' : ''}</option>`).join('');
       slider.max = String(P.length - 1);
       panel.querySelector('.uv-tiempo').hidden = false;
-      panel.querySelector('.uv-info').textContent = `Corrida ${ww3Fecha(idx.regional.corrida.replace(/Z$/, ':00Z'))} (hora de Chile), ${P.length} fechas cada ${idx.regional.paso_publicado_h || 1} horas hasta +${P.at(-1).fhr} h. Se actualiza una vez al día, después del WRF.`;
+      const det = idx.regional.horas_detalle;
+      panel.querySelector('.uv-info').textContent = `Corrida ${ww3Fecha(idx.regional.corrida.replace(/Z$/, ':00Z'))} (hora de Chile), ${P.length} fechas hasta +${P.at(-1).fhr} h: cada ${idx.regional.paso_publicado_h || 1} h` + (det && P.at(-1).fhr > det ? ` hasta +${det} h y cada ${idx.regional.paso_tendencia_h} h después. Después de +${det} h (días 6 a 10) el viento es solo GFS y el resultado es una tendencia de baja confianza.` : '.') + ' Se actualiza una vez al día, después del WRF.';
       const ahora = Date.now();
       let k = 0; P.forEach((p, q) => { if (Math.abs(Date.parse(p.valido) - ahora) < Math.abs(Date.parse(P[k].valido) - ahora)) k = q; });
       await mostrar(k);

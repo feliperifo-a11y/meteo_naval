@@ -36,6 +36,7 @@ NOMBRES = {"regional": "Costa central (0,03°, ≈ 3 km)", "valparaiso": "Bahía
 WSCUT = 0.333        # fracción de viento que define mar de viento (SwanSpectPart.ftn, igual que WW3)
 NPART = 4            # partición 1 + NOSWLL=3 (armar_swan.py)
 SIN_DATO = 255
+HORAS_DETALLE = 120   # decisión de Felipe (2026-12-19): días 6–10 se publican como «tendencia, baja confianza»
 VERSION = 1
 # clave, escala (valor = byte / escala). hs con 0,05 m para distinguir los límites de la escala Armada.
 CAMPOS = [("hs", 20), ("tp", 10), ("tm", 10), ("dm", 0.5), ("hw", 20), ("hsw", 20), ("tsw", 10), ("dsw", 0.5)]
@@ -169,7 +170,7 @@ def main():
             capas = [codificar(f[c][it][::-1], e) for c, e in CAMPOS]
             (carpeta / f"f{fh:03d}.bin").write_bytes(b"".join(x.tobytes() for x in capas))
             plazos.append({"fhr": fh, "archivo": f"f{fh:03d}.bin", "valido": t.strftime("%Y-%m-%dT%H:%MZ"),
-                           "viento": fuente_v.get(fh, "")})
+                           "viento": fuente_v.get(fh, ""), **({"tendencia": True} if fh > HORAS_DETALLE else {})})
         indice = {
             "version": VERSION, "clave": ciclo_txt, "corrida": ciclo.strftime("%Y-%m-%dT%HZ"), "generado": generado,
             "dominio": dom, "nombre": NOMBRES[dom],
@@ -179,7 +180,8 @@ def main():
             "sin_dato": SIN_DATO, "campos": [{"clave": c, "escala": e} for c, e in CAMPOS],
             "plazos": plazos,
             "fuente": "SWAN 41.51 (MeteoIA) anidado en NOAA GFS-Wave; viento WRF MeteoIA 3 km 0–48 h y "
-                      "NOAA GFS 0,25° 49–72 h (sin WRF)",
+                      f"NOAA GFS 0,25° 49–{fh} h (sin WRF); después de +{HORAS_DETALLE} h solo tendencia, baja confianza",
+            "horas_detalle": HORAS_DETALLE,
             "batimetria": "GEBCO_2026 (no apta para navegación)",
             "escala_armada": [{"desde": a, "estado": b} for a, b in ESCALA],
         }
@@ -216,8 +218,18 @@ def main():
         dom, j, i, dist = elegido
         tiempos, lon, lat, f = datos[dom]
         serie = []
+        # El NetCDF de SWAN empaqueta el viento en int16 y algún valor cae en el _FillValue (−32768) aunque haya mar:
+        # esos huecos aislados se rellenan interpolando en el tiempo.
+        uv = {}
+        for k in ("u", "v"):
+            x = np.array(f[k][:, j, i], dtype=float)
+            ok = np.isfinite(x)
+            if ok.sum() >= 2 and not ok.all():
+                x[~ok] = np.interp(np.flatnonzero(~ok), np.flatnonzero(ok), x[ok])
+            uv[k] = x
         for it, t in enumerate(tiempos):
-            v = {k: float(f[k][it, j, i]) for k in ("hs", "tp", "tm", "dm", "hw", "hsw", "tsw", "dsw", "u", "v")}
+            v = {k: float(f[k][it, j, i]) for k in ("hs", "tp", "tm", "dm", "hw", "hsw", "tsw", "dsw")}
+            v["u"], v["v"] = float(uv["u"][it]), float(uv["v"][it])
             r = lambda x, n=2: None if not math.isfinite(x) else round(x, n)
             vel = math.hypot(v["u"], v["v"])
             dirv = (math.degrees(math.atan2(-v["u"], -v["v"])) + 360) % 360
@@ -227,7 +239,7 @@ def main():
                 "hs": r(v["hs"]), "estado": estado(v["hs"]), "tp": r(v["tp"], 1), "tm": r(v["tm"], 1),
                 "dir": r(v["dm"], 0), "rumbo": RUMBOS[round(v["dm"] / 22.5) % 16] if math.isfinite(v["dm"]) else None,
                 "hs_viento": r(v["hw"]), "hs_fondo": r(v["hsw"]), "tp_fondo": r(v["tsw"], 1), "dir_fondo": r(v["dsw"], 0),
-                "viento_kt": round(vel / 0.514444, 1), "viento_dir": round(dirv), "viento_fuente": fuente_v.get(fh, ""),
+                "viento_kt": r(vel / 0.514444, 1), "viento_dir": r(dirv, 0), "viento_fuente": fuente_v.get(fh, ""),
             })
         prof = float(f["prof"][0, j, i]) if "prof" in f else None
         salida["puntos"].append({

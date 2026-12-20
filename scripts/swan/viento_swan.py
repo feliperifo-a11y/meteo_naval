@@ -4,7 +4,8 @@
   0-48 h : WRF d02 (3 km) del ciclo, U10/V10 rotados a coordenadas terrestres
            con SINALPHA/COSALPHA y luego interpolados en forma bilineal, en el
            plano Lambert de WRF, a la malla de viento de SWAN.
-  49-72 h: GFS 0,25 grados (UGRD/VGRD 10 m, horario) del mismo ciclo, bajado de
+  49-240 h: GFS 0,25 grados (UGRD/VGRD 10 m) del mismo ciclo, horario hasta 120 h y cada 3 h después
+           (las horas intermedias se interpolan linealmente en el tiempo), bajado de
            NOMADS con filter_gfs_0p25.pl. Estas horas quedan marcadas "sin WRF"
            en viento/<ciclo>/meta.json (decisión aprobada por Felipe).
 
@@ -13,13 +14,13 @@ Malla de viento: la misma extensión y paso que la malla regional de SWAN
 archivos: SWAN interpola el viento a su malla.
 
 Salidas en ~/wrf/swan/viento/<ciclo>/:
-  viento.dat     las 73 horas seguidas; en cada hora U y luego V (m/s), una fila
+  viento.dat     las --horas + 1 horas seguidas (241 por omisión); en cada hora U y luego V (m/s), una fila
                  por latitud, de sur a norte (IDLA=3). Un solo archivo porque SWAN
                  corta a ~36 caracteres los nombres listados en un archivo SERIES.
   inpgrid.swn    líneas INPGRID / READINP para el archivo de comandos de SWAN
   meta.json      fuente por hora y verificación
 
-Uso: viento_swan.py [AAAAMMDDHH] [--horas 72]
+Uso: viento_swan.py [AAAAMMDDHH] [--horas 240]
 """
 import argparse
 import datetime as dt
@@ -39,6 +40,7 @@ AQUI = Path(__file__).resolve().parent
 SWAN = Path.home() / "wrf" / "swan"
 CORRIDAS = Path.home() / "wrf" / "corridas"
 HORAS_WRF = 48  # largo del pronóstico WRF diario (pronostico_diario.sh, HORAS=48)
+GFS_HORARIO = 120  # GFS 0,25 sale cada 1 h hasta f120 y cada 3 h después (NOMADS)
 FILTRO_GFS = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
 
 
@@ -145,7 +147,7 @@ def escribir(f, u, v):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("ciclo", nargs="?", help="AAAAMMDDHH (por defecto, el último WRF en ~/wrf/corridas)")
-    ap.add_argument("--horas", type=int, default=72)
+    ap.add_argument("--horas", type=int, default=240)
     a = ap.parse_args()
 
     if a.ciclo is None:
@@ -165,6 +167,15 @@ def main():
             "dlon": dom["dlon"], "dlat": dom["dlat"], "nlon": len(lon), "nlat": len(lat)},
             "horas": [], "verificacion": {}}
     fdat = open(sal / "viento.dat", "w")
+    memo = {}
+
+    def gfs_hora(fh):
+        if fh not in memo:
+            g = SWAN / "viento" / "gfs" / a.ciclo / f"gfs_f{fh:03d}.grib2"
+            descargar_gfs(ciclo, fh, dom, g)
+            memo.clear() if len(memo) > 4 else None
+            memo[fh] = leer_gfs(g, lon, lat)
+        return memo[fh]
     u48_wrf = v48_wrf = None
     for fh in range(a.horas + 1):
         t = ciclo + dt.timedelta(hours=fh)
@@ -182,10 +193,14 @@ def main():
         elif fh <= HORAS_WRF:
             sys.exit(f"Falta {wrfout.name}: el WRF del ciclo no está completo")
         else:
-            g = SWAN / "viento" / "gfs" / a.ciclo / f"gfs_f{fh:03d}.grib2"
-            descargar_gfs(ciclo, fh, dom, g)
-            u, v = leer_gfs(g, lon, lat)
-            fuente = "GFS 0,25 (sin WRF)"
+            if fh <= GFS_HORARIO or fh % 3 == 0:
+                u, v = gfs_hora(fh)
+            else:                                   # GFS cada 3 h después de +120: interpolación lineal
+                h0 = fh - fh % 3
+                w = (fh - h0) / 3
+                (u0, v0), (u1, v1) = gfs_hora(h0), gfs_hora(h0 + 3)
+                u, v = (1 - w) * u0 + w * u1, (1 - w) * v0 + w * v1
+            fuente = "GFS 0,25° (sin WRF)"
         escribir(fdat, u, v)
         vel = np.hypot(u, v)
         meta["horas"].append({"fh": fh, "fecha": f"{t:%Y-%m-%dT%H}Z", "fuente": fuente,
