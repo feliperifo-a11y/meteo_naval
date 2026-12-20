@@ -94,14 +94,19 @@ mover esos scripts a archivos `.js` o calcular sus hashes en `construir_index.py
 
 **DNS → Settings:** activar DNSSEC y agregar en NIC Chile el registro DS que entrega Cloudflare.
 
-## 4. Página Desarrollo
+## 4. Páginas Desarrollo y Puertos mineros
 
-Desde el 20 de diciembre de 2026, `dashboard.html` es pública: no se cifra con StatiCrypt ni pasa por Cloudflare Access.
-Los casos del módulo CASO SAR se guardan solo en el navegador de cada usuario, así que la página no expone casos.
+Desde el 20 de diciembre de 2026, `dashboard.html` (Desarrollo) y `minera.html` (puertos mineros) son públicas: no se
+cifran con StatiCrypt ni pasan por Cloudflare Access. Los casos del módulo CASO SAR se guardan solo en el navegador de
+cada usuario, así que la página no expone casos.
 
-`minera.html` (puertos mineros) sigue protegida con Cloudflare Access y, si existe el secreto `DESARROLLO_CLAVE`, con
-StatiCrypt como segunda capa. Si se usa, la clave debe ser aleatoria y de 16 caracteres o más: el archivo cifrado es
-público y permite probar contraseñas sin límite.
+Para volver a proteger `minera.html`:
+
+- **Cloudflare Access:** Zero Trust → Access controls → Applications → agregar la ruta `meteoia.cl/minera.html` con la
+  política «Autorizados».
+- **StatiCrypt (opcional, segunda capa):** crear la variable de repositorio `CIFRAR_MINERA` con valor `1`; la clave es
+  el secreto `DESARROLLO_CLAVE`. Debe ser aleatoria y de 16 caracteres o más: el archivo cifrado es público y permite
+  probar contraseñas sin límite.
 
 ## 5. GitHub
 

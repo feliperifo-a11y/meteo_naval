@@ -330,9 +330,11 @@ jobs:
           [ -f data/clima_derrotero_wrf.json ] && cp data/clima_derrotero_wrf.json _site/data/ || true
           for f in estaciones_qc.json viento_alerta.json marejadas_alerta.json hielo_amsr2.json marejadas_uv.json wrf_servimet.json marejadas_uv_valparaiso.json talcahuano_observaciones.json visitas.json carta.json carta_isobaras.json carta_frentes.png carta_frentes_polar.png carta.jpg satelite.json satelite_ir.png satelite_polar.png satelite_vis.json satelite_vis.png satelite_vis_polar.png restricciones.json minera.json pronosticos.json hielo.json hielo_conc.png hielo_etapa.png hielo_bremen.png satelite_hielo.png satelite_vis_hielo.png boyas_estado.json viento_gfs.json trombas.json trombas_prob.json topes_trombas.json trombas_wrf.json trombas_avisos.json fondo_polar.jpg fondo_polar.json fondo_hielo.jpg fondo_hielo.json; do [ -f data/$f ] && cp data/$f _site/data/ || true; done
 
-      # Página de puertos mineros con clave: minera.html se publica cifrada (StatiCrypt, AES-256) con el secreto DESARROLLO_CLAVE.
-      # Sin el secreto se publica sin clave. La página Desarrollo (dashboard.html) es pública desde el 20-12-2026.
+      # Puertos mineros (minera.html) y Desarrollo (dashboard.html) son públicas desde el 20-12-2026.
+      # Para volver a cifrar minera.html (StatiCrypt, AES-256, clave en el secreto DESARROLLO_CLAVE),
+      # cree la variable de repositorio CIFRAR_MINERA con valor 1 (Settings → Secrets and variables → Actions → Variables).
       - name: Cifrar la página de puertos mineros
+        if: vars.CIFRAR_MINERA == '1'
         env:
           STATICRYPT_PASSWORD: ${{ secrets.DESARROLLO_CLAVE }}
         run: |
