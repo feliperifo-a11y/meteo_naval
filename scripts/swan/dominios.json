@@ -30,6 +30,43 @@
     "batimetria": "gebco",
     "agregacion": "bilineal"
   },
+  "talcahuano": {
+    "nombre": "Talcahuano exterior",
+    "_extension": "Rectángulo lat/lon inscrito en el dominio WRF d04 de 1 km (estaticos/geo_em.d04.nc): todos sus nodos tienen viento WRF sin extrapolar. Aprobado por Felipe 2026-12-20.",
+    "lon_min": -73.4437,
+    "lon_max": -72.7637,
+    "lat_min": -36.9946,
+    "lat_max": -36.4484,
+    "dlon": 0.0056,
+    "dlat": 0.0045,
+    "_dlon_dlat": "≈ 500 m E-O y N-S a 36,7° S. GEBCO tiene 15\" (≈ 370 x 460 m aquí): la malla ya está al límite de lo que GEBCO resuelve.",
+    "batimetria": "gebco",
+    "gebco": "gebco_talcahuano",
+    "shoa": "shoa_talcahuano",
+    "agregacion": "bilineal",
+    "viento": {
+      "wrf": "d04",
+      "dlon": 0.0112,
+      "dlat": 0.009,
+      "_nota": "Malla de viento de ≈ 1 km (la del WRF d04), la mitad de nodos por lado que SWAN: 4 veces menos disco y SWAN interpola."
+    },
+    "hija": "bahia_concepcion"
+  },
+  "bahia_concepcion": {
+    "nombre": "Bahía de Concepción",
+    "_extension": "Bahía completa (Penco, Lirquén, Tomé, Talcahuano), Boca Grande y Boca Chica con ~4 km de mar afuera, isla Quiriquina. Sin bahía de San Vicente (decisión de Felipe 2026-12-20: lo más simple y barato); para incluirla, bajar lat_min a -36.78 y lon_min a -73.19.",
+    "lon_min": -73.115,
+    "lon_max": -72.93,
+    "lat_min": -36.75,
+    "lat_max": -36.57,
+    "dlon": 0.00168,
+    "dlat": 0.00135,
+    "_dlon_dlat": "≈ 150 m. GEBCO (≈ 370 x 460 m) solo se interpola: la resolución real llega con las cartas SHOA.",
+    "batimetria": "gebco",
+    "gebco": "gebco_talcahuano",
+    "shoa": "shoa_talcahuano",
+    "agregacion": "bilineal"
+  },
   "batimetria": {
     "profundidad_minima_m": 0.5,
     "_profundidad_minima_m": "SUPUESTO: celdas de mar con menos de 0,5 m quedan como tierra (evita celdas secas sin nivel de marea). Revisar con SHOA.",
@@ -47,6 +84,20 @@
     "shoa": {
       "_nota": "Pendiente: formato a definir cuando Felipe entregue las cartas (XYZ en WGS84 referido a NRS esperado). mallas.py ya tiene la entrada leer_shoa().",
       "archivo_local": "batimetria/shoa_valparaiso.xyz"
+    },
+    "gebco_talcahuano": {
+      "_nota": "Mismo GEBCO_2026 que costa central, recorte para Talcahuano. PROVISIONAL hasta tener cartas SHOA.",
+      "recorte": [
+        -73.6,
+        -72.6,
+        -37.1,
+        -36.35
+      ],
+      "archivo_local": "batimetria/gebco_2026_talcahuano.nc"
+    },
+    "shoa_talcahuano": {
+      "_nota": "Pendiente: cartas SHOA de la bahía de Concepción (XYZ lon lat profundidad, WGS84, NRS supuesto). Al tenerlas: cambiar \"batimetria\" de talcahuano y bahia_concepcion a \"shoa\" y correr mallas.py talcahuano bahia_concepcion.",
+      "archivo_local": "batimetria/shoa_talcahuano.xyz"
     }
   },
   "borde": {

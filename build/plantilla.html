@@ -1895,7 +1895,7 @@ function renderCapas() {
   addLayerRow(box, 'frentes_ff', 'Frentes IA FrontFinder (prueba, IFS)', lineSw('#1f5fd6', null, 3), false, () => crearCapaFrentesFF(L, map, escH));
   addLayerRow(box, 'ecmwf', 'Viento ECMWF 9 km (costa)', '<span class="ecmwfSw"></span>', false, () => crearCapaECMWF(L, map, escH));
   addLayerRow(box, 'ww3', 'Oleaje WW3 (altura de ola, NOAA)', '<span class="ww3Sw"></span>', false, () => crearCapaWW3(L, map, escH));
-  addLayerRow(box, 'swan', 'Oleaje SWAN costa central y bahía de Valparaíso (piloto, en validación)', '<span class="ww3Sw"></span>', false, () => crearCapaSWAN(L, map, escH));
+  addLayerRow(box, 'swan', 'Oleaje SWAN costa central, Valparaíso y Talcahuano (piloto, en validación)', '<span class="ww3Sw"></span>', false, () => crearCapaSWAN(L, map, escH));
   addLayerRow(box, 'sst', 'Temperatura del mar (MUR 1 km)', '<span class="sstSw"></span>', false, () => crearCapaSST(L, map, escH));
   addLayerRow(box, 'hielo', 'Hielo marino AMSR2 (estimación, Bremen)', '<span class="hieloSw"></span>', false, () => crearCapaHieloAMSR2(L, map, escH));
   // Los campos de color no se superponen: activar uno apaga los otros.

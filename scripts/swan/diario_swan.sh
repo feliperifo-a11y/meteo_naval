@@ -25,10 +25,26 @@ for d in $(ls -1 "$CORRIDAS_WRF" 2>/dev/null | grep -E '^[0-9]{10}$' | sort -r);
   [ -f "$CORRIDAS_WRF/$d/wrfout_d02_${f48}:00:00" ] && { CICLO="$d"; break; }
 done
 [ -z "$CICLO" ] && exit 0
+
+# Talcahuano (piloto 2026-12-20): solo si existe estado/talcahuano_activo (lo crea Felipe al aprobar). Corre después
+# de Valparaíso, en la pasada siguiente, con su propio contador de intentos; publica solo si publicar_swan.sh lo lista.
+talcahuano() {
+  [ -f "$SWAN/estado/talcahuano_activo" ] || return 0
+  [ -f "$SWAN/salidas/$CICLO/puntos_talcahuano.json" ] && return 0
+  local f="$SWAN/estado/intentos_${CICLO}_talcahuano" n rc
+  n=$(cat "$f" 2>/dev/null || echo 0); [ "$n" -ge 2 ] && return 0
+  echo $((n + 1)) > "$f"
+  log "ciclo $CICLO: Talcahuano, intento $((n + 1)) de correr_swan.sh"
+  "$AQUI/correr_swan.sh" "$CICLO" talcahuano > /dev/null 2>&1; rc=$?
+  log "ciclo $CICLO: Talcahuano terminó con código $rc (logs/swan_${CICLO}_talcahuano.log)"
+  [ "$rc" -eq 0 ] && "$AQUI/publicar_swan.sh" "$CICLO" > /dev/null 2>&1 && log "ciclo $CICLO: publicado tras Talcahuano"
+}
+
 if [ -f "$SWAN/salidas/$CICLO/puntos.json" ]; then        # corrida hecha: solo falta publicar si no se pudo
   if ! grep -q "SWAN $CICLO publicado\|SWAN $CICLO: sin cambios" "$SWAN/logs/publicar.log" 2>/dev/null; then
     "$AQUI/publicar_swan.sh" "$CICLO" > /dev/null 2>&1 && log "ciclo $CICLO: publicado (reintento)"
   fi
+  talcahuano
   exit 0
 fi
 

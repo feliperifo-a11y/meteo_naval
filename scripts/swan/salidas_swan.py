@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Etapa 6 del piloto SWAN: salidas para MeteoIA a partir de una corrida de correr_swan.sh.
 
-  salidas_swan.py <AAAAMMDDHH>  -> ~/wrf/swan/salidas/<ciclo>/
+  salidas_swan.py <AAAAMMDDHH> [valparaiso|talcahuano]  -> ~/wrf/swan/salidas/<ciclo>/
+
+Talcahuano: carpetas talcahuano/ y bahia_concepcion/ y puntos_talcahuano.json en la misma salidas/<ciclo>/.
 
 Por dominio (regional, valparaiso), en el mismo formato que la capa de oleaje WW3 de Desarrollo
 (scripts/ww3.py y build/ww3.js): <dominio>/indice.json y un binario por plazo, <dominio>/fFFF.bin, con un
@@ -32,7 +34,14 @@ from scipy.io import loadmat
 
 SWAN = Path.home() / "wrf" / "swan"
 DOMINIOS = ["regional", "valparaiso"]          # de la más gruesa a la más fina
-NOMBRES = {"regional": "Costa central (0,03°, ≈ 3 km)", "valparaiso": "Bahía de Valparaíso (≈ 300 m)"}
+NOMBRES = {"regional": "Costa central (0,03°, ≈ 3 km)", "valparaiso": "Bahía de Valparaíso (≈ 300 m)",
+           "talcahuano": "Talcahuano exterior (≈ 500 m)", "bahia_concepcion": "Bahía de Concepción (≈ 150 m)"}
+BAHIAS = {   # mallas (gruesa -> fina), archivo de puntos, carpeta del viento, batimetría
+    "valparaiso": (["regional", "valparaiso"], "puntos.json", "", "GEBCO_2026 (no apta para navegación)"),
+    "talcahuano": (["talcahuano", "bahia_concepcion"], "puntos_talcahuano.json", "talcahuano",
+                   "GEBCO_2026 PROVISIONAL (no apta para navegación; se reemplazará por cartas SHOA)"),
+}
+KM_WRF = {"d02": "3 km", "d04": "1 km"}
 WSCUT = 0.333        # fracción de viento que define mar de viento (SwanSpectPart.ftn, igual que WW3)
 NPART = 4            # partición 1 + NOSWLL=3 (armar_swan.py)
 SIN_DATO = 255
@@ -52,6 +61,13 @@ PUNTOS = [  # (clave, nombre, lat, lon, fuente de la posición)
     ("SANANTONIO_centro_d08", "San Antonio", -33.580, -71.640, "IA_POS"),
     ("boya_concon", "Boya Concón (SHOA)", -32.86374, -71.65882, "catálogo de boyas"),
     ("boya_sanantonio", "Boya San Antonio (SHOA)", -33.58946, -71.80803, "catálogo de boyas"),
+]
+PUNTOS_TALCAHUANO = [
+    ("TALCAHUANO_centro_d09", "Talcahuano", -36.690, -73.100, "IA_POS"),
+    ("LIRQUEN_centro_d09", "Lirquén", -36.700, -72.990, "IA_POS"),
+    ("SANVICENTE_centro_d09", "San Vicente", -36.740, -73.165, "IA_POS"),
+    ("boca_grande", "Boca Grande", -36.605, -73.010, "centro de la boca"),
+    ("boca_chica", "Boca Chica", -36.625, -73.083, "centro de la boca"),
 ]
 RUMBOS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
 
@@ -142,13 +158,19 @@ def codificar(v, escala):
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] not in BAHIAS):
         sys.exit(__doc__)
     ciclo_txt = sys.argv[1]
+    bahia = sys.argv[2] if len(sys.argv) == 3 else "valparaiso"
+    global DOMINIOS, PUNTOS
+    DOMINIOS, arch_puntos, sub_v, batim = BAHIAS[bahia]
+    if bahia == "talcahuano":
+        PUNTOS = PUNTOS_TALCAHUANO
     ciclo = datetime.strptime(ciclo_txt, "%Y%m%d%H").replace(tzinfo=timezone.utc)
     corr = SWAN / "corridas" / ciclo_txt
     sal = SWAN / "salidas" / ciclo_txt
-    viento = json.loads((SWAN / "viento" / ciclo_txt / "meta.json").read_text())
+    viento = json.loads((SWAN / "viento" / ciclo_txt / sub_v / "meta.json").read_text())
+    km_wrf = KM_WRF.get(viento.get("wrf", "d02"), viento.get("wrf"))
     fuente_v = {h["fh"]: h["fuente"] for h in viento["horas"]}
     generado = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -179,10 +201,10 @@ def main():
             "dlat": -round(float(lat[1] - lat[0]), 9), "dlon": round(float(lon[1] - lon[0]), 9),
             "sin_dato": SIN_DATO, "campos": [{"clave": c, "escala": e} for c, e in CAMPOS],
             "plazos": plazos,
-            "fuente": "SWAN 41.51 (MeteoIA) anidado en NOAA GFS-Wave; viento WRF MeteoIA 3 km 0–48 h y "
+            "fuente": f"SWAN 41.51 (MeteoIA) anidado en NOAA GFS-Wave; viento WRF MeteoIA {km_wrf} 0–48 h y "
                       f"NOAA GFS 0,25° 49–{fh} h (sin WRF); después de +{HORAS_DETALLE} h solo tendencia, baja confianza",
             "horas_detalle": HORAS_DETALLE,
-            "batimetria": "GEBCO_2026 (no apta para navegación)",
+            "batimetria": batim,
             "escala_armada": [{"desde": a, "estado": b} for a, b in ESCALA],
         }
         (carpeta / "indice.json").write_text(json.dumps(indice, ensure_ascii=False, separators=(",", ":")),
@@ -250,7 +272,7 @@ def main():
             "serie": serie})
         hs = [s["hs"] for s in serie if s["hs"] is not None]
         print(f"  {nombre}: malla {dom}, nodo a {dist:.2f} km, Hs {min(hs):.2f}–{max(hs):.2f} m")
-    (sal / "puntos.json").write_text(json.dumps(salida, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    (sal / arch_puntos).write_text(json.dumps(salida, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Listo -> {sal}")
 
 

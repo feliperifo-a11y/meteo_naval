@@ -18,6 +18,9 @@ SAL="$SWAN/salidas/$CICLO"
 DEST="data/nubes_mia/swan"
 PASO_H=3        # hasta HORAS_DETALLE
 PASO_TEND_H=12  # tendencia (días 6–10), decisión 2026-12-19
+# Bahías que se publican (Talcahuano aprobado por Felipe 2026-12-21). Una bahía sin salidas de este ciclo (p. ej.
+# Talcahuano, que corre en la pasada siguiente a Valparaíso) conserva lo último publicado: la capa empareja por fecha válida.
+BAHIAS_PUBLICAR="valparaiso talcahuano"
 URL="https://github.com/feliperifo-a11y/meteo_naval.git"
 LOG="$SWAN/logs/publicar.log"
 msg() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG"; }
@@ -40,8 +43,22 @@ git fetch --quiet --depth 50 origin main || falla "no pude consultar el remoto"
 git reset --quiet --hard origin/main
 
 # copia: índice filtrado a PASO_H horas + binarios de esos plazos; borra lo que ya no corresponde
-rm -rf "${REPO:?}/${DEST:?}"
-for dom in regional valparaiso; do
+MALLAS="" ; PUNTOS=""
+for b in $BAHIAS_PUBLICAR; do
+  case "$b" in
+    valparaiso) m="regional valparaiso";        p="puntos.json" ;;
+    talcahuano) m="talcahuano bahia_concepcion"; p="puntos_talcahuano.json" ;;
+    *) continue ;;
+  esac
+  if [ ! -f "$SAL/$p" ]; then
+    [ "$b" = valparaiso ] && falla "no hay salidas de Valparaíso de $CICLO"
+    msg "$b: sin salidas de $CICLO, se mantiene lo publicado antes"; continue
+  fi
+  MALLAS="$MALLAS $m"; PUNTOS="$PUNTOS $p"
+done
+for dom in $MALLAS; do rm -rf "${REPO:?}/${DEST:?}/$dom"; done
+for p in $PUNTOS; do rm -f "$DEST/$p"; done
+for dom in $MALLAS; do
   mkdir -p "$DEST/$dom"
   "$SWAN/venv/bin/python" - "$SAL/$dom/indice.json" "$DEST/$dom/indice.json" "$PASO_H" "$PASO_TEND_H" <<'EOF' || falla "índice $dom"
 import json, sys
@@ -57,11 +74,11 @@ EOF
     cp "$SAL/$dom/$f" "$DEST/$dom/$f" || falla "falta $dom/$f"
   done
 done
-cp "$SAL/puntos.json" "$DEST/puntos.json"
+for p in $PUNTOS; do cp "$SAL/$p" "$DEST/$p"; done
 
 git add -A "$DEST"
 if git diff --cached --quiet; then msg "SWAN $CICLO: sin cambios que publicar"; exit 0; fi
-git commit --quiet -m "SWAN piloto $CICLO: oleaje costa central y bahía de Valparaíso (Mac mini M6)" || falla "commit"
+git commit --quiet -m "SWAN piloto $CICLO: oleaje costa central, Valparaíso y Talcahuano (Mac mini M6)" || falla "commit"
 
 for intento in 1 2 3 4; do
   if err="$(git push --quiet origin HEAD:main 2>&1)"; then

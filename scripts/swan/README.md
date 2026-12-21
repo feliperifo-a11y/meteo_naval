@@ -406,4 +406,75 @@ Por qué se rotulan como tendencia los días 6–10: el viento es solo GFS y su 
 la bahía no agrega información confiable. `HORAS_DETALLE = 120` en `salidas_swan.py` marca cada plazo posterior con
 `"tendencia": true` en el índice. La validación con altímetros sigue usando 0–72 h para comparar ciclos entre sí.
 
-Publicación: 41 + 10 plazos por malla, ~9 MB por ciclo en el historial de git (~3,3 GB al año). Tope de tiempo por malla: 40 min.
+Publicación: 41 + 10 plazos por malla, ~12 MB por ciclo en el historial de git (~4,4 GB al año; medido 2026-12-19). Tope de tiempo por malla: 40 min.
+
+## Talcahuano · bahía de Concepción (desde 2026-12-20, piloto sin publicar)
+
+Pedido de Felipe 2026-12-20: «lo más simple posible y con menos gasto de espacio o memoria». Mismo flujo y mismas
+salidas que Valparaíso, con dos mallas en vez de tres niveles:
+
+| Malla | Extensión | Paso | Nodos (mar) | Borde | Propagación |
+|---|---|---|---|---|---|
+| `talcahuano` (exterior) | 36,9946–36,4484°S · 73,4437–72,7637°W | 0,0056° × 0,0045° ≈ 500 m | 122 × 122 (8 226) | particiones GFS-Wave (W, S, N) | BSBT, Δt 5 min, triadas |
+| `bahia_concepcion` (interior) | 36,750–36,570°S · 73,115–72,930°W | 0,00168° × 0,00135° ≈ 150 m | 111 × 134 (8 799) | anidado en la exterior (BOUN NEST, cada 1 h) | BSBT, Δt 5 min, triadas |
+
+- **Extensión exterior** = rectángulo lat/lon inscrito en el dominio WRF d04 de 1 km (`~/wrf/estaticos/geo_em.d04.nc`,
+  60 × 60 puntos de masa, esquinas de celda 37,000–36,443°S · 73,453–72,756°W): todos los nodos tienen viento WRF.
+- **Interior** sin bahía de San Vicente (decisión de Felipe). Para incluirla: `lat_min` −36,78 y `lon_min` −73,19 en
+  `dominios.json`, y correr `mallas.py bahia_concepcion`.
+- **Borde desde GFS-Wave directo y no desde una malla regional.** La regional de costa central (31–35°S) no llega a
+  Talcahuano; armar otra regional (0,03°, ~4 min/72 h) agregaría un nivel, otra descarga y otro hotfile para
+  propagar 25–60 km sobre la plataforma, donde GFS-Wave (0,25°, profundidades de 100–150 m en el borde oeste) ya
+  representa bien el mar de fondo: a esas profundidades un oleaje de 14 s apenas siente el fondo (kh 2,1–3,1,
+  coeficiente de asomeramiento 0,96–0,99; 18 s: kh 1,4–1,9, 0,92–0,95). Lo que sí cambia el oleaje ocurre dentro de la malla. La malla exterior de 500 m cumple el papel de la regional. Los lados no caen sobre la grilla
+  de 0,25°: cada lado toma la línea de GFS-Wave más cercana (≤ 5,7 km) y sus puntos ±0,125°.
+- **Viento**: WRF d04 (1 km) 0–48 h, buscado en `<corrida>/finos/`; si el ciclo no tiene d04 se usa el d02 (queda en
+  `viento/<ciclo>/talcahuano/meta.json`, campo `wrf`). Malla de viento de ≈ 1 km (62 × 62): 4 veces menos disco que a
+  500 m y sin perder detalle (el WRF no tiene más). GFS 0,25° de 49 a 240 h, como Valparaíso.
+- **Ahorro de disco**: salidas de malla cada 3 h (no cada 1 h); al terminar se borran particiones, borde anidado,
+  viento y espectros de borde (se regeneran desde los wrfout y NOMADS); un solo hotfile por malla.
+
+Uso: `correr_swan.sh <ciclo> talcahuano` (sin segundo argumento corre Valparaíso, igual que antes).
+Salidas: `~/wrf/swan/salidas/<ciclo>/{talcahuano,bahia_concepcion}/` y `puntos_talcahuano.json` (Talcahuano,
+Lirquén, San Vicente, Boca Grande, Boca Chica). Publicación: agregar `talcahuano` a `BAHIAS_PUBLICAR` en
+`publicar_swan.sh` y commit de `build/swan.js` + `build/plantilla.html`. Operación diaria: `touch ~/wrf/swan/estado/talcahuano_activo`.
+**Las dos cosas solo con aprobación de Felipe.**
+
+### Batimetría GEBCO PROVISIONAL y su reemplazo por SHOA
+
+`gebco_2026_talcahuano.nc` (recorte 73,6–72,6°W · 37,1–36,35°S). Para pasar a SHOA: dejar las cartas como XYZ
+(lon lat profundidad, WGS84, profundidad positiva) en `~/wrf/swan/batimetria/shoa_talcahuano.xyz`, cambiar
+`"batimetria": "gebco"` por `"shoa"` en `talcahuano` y `bahia_concepcion` y correr `mallas.py talcahuano bahia_concepcion`.
+Donde no haya datos SHOA se mantiene GEBCO. Datum (NRS vs nivel medio) por confirmar al ver las cartas.
+
+Origen de cada celda según la grilla TID de GEBCO_2026 (`gebco_2026_tid_talcahuano.nc`), por sector de la malla interior:
+
+| Sector | Prof. mediana | Fuente indirecta (gravimetría satelital u otra) | Nodos < 10 m |
+|---|---|---|---|
+| Bahía centro | 24 m | 6 % (el resto, sondajes de carta ENC) | 0 % |
+| Boca Grande | 34 m | 15 % | 6 % |
+| Boca Chica | 12 m | 36 % | 28 % |
+| Talcahuano puerto / ASMAR (SO) | 8 m | 0 % | 64 % |
+| Penco – Lirquén (S/SE) | 12 m | 33 % | 40 % |
+| Tomé – costa este | 17 m | 65 % | 19 % |
+| Exterior: Coliumo–Dichato | — | 87 % | — |
+| Exterior: Hualpén / desembocadura Biobío | — | 47 % | — |
+| Exterior: golfo de Arauco norte | — | 46 % | — |
+
+Aunque el 82 % de la bahía viene de cartas, GEBCO las promedia a 15″ (≈ 370 × 460 m): a 150 m la malla solo
+interpola, y la Boca Chica (≈ 1,3 km) queda con 3 celdas GEBCO de ancho. 32 nodos de mar de la malla interior son
+tierra en la TID (línea de costa corrida).
+
+### Tiempo de corrida y disco (ciclo 2026122000, 240 h, 4 procesos MPI, arranque en frío, viento d02 porque el d04 entra el 2026122100)
+
+| Paso | Tiempo |
+|---|---|
+| Borde GFS-Wave (81 plazos, 8 puntos) | 342 s la primera vez (casi todo descarga de NOMADS); 1 s si ya está bajado |
+| Viento WRF + GFS (62 × 62, 241 h) | 173 s la primera vez (descarga GFS); 1 s si ya está bajado |
+| SWAN `talcahuano` 500 m | **828 s (13,8 min)** |
+| SWAN `bahia_concepcion` 150 m | **847 s (14,1 min)** |
+| Salidas | 1 s |
+| Total con descargas | ≈ 37 min (cadena de SWAN 28 min) |
+
+Disco por ciclo después de la limpieza: corridas 40 MB (.nc cada 3 h) + salidas 19 MB; hotfiles 98 MB fijos (uno por malla).
+Corrida con el tope de 256 archivos abiertos de launchd: el `ulimit -n 8192` de `correr_swan.sh` funciona.

@@ -52,8 +52,9 @@ def nodos(d):
 
 
 # ---------------------------------------------------------------- fuentes
-def gebco():
-    g = CONF["batimetria"]["gebco"]
+def gebco(clave="gebco"):
+    """clave: entrada de CONF["batimetria"] con el recorte (cada bahía tiene el suyo; costa central = "gebco")."""
+    g = dict(CONF["batimetria"]["gebco"], **CONF["batimetria"][clave])
     local = RAIZ / g["archivo_local"]
     from netCDF4 import Dataset
     if not local.exists():
@@ -80,12 +81,12 @@ def gebco():
         return np.asarray(d["lon"][:]), np.asarray(d["lat"][:]), np.asarray(d["elevation"][:], dtype="f8")
 
 
-def leer_shoa():
+def leer_shoa(clave="shoa"):
     """SUPUESTO de formato: texto con columnas lon lat profundidad (m, positiva hacia abajo, WGS84, NRS).
 
     Devuelve puntos dispersos; se combinan sobre GEBCO en profundidad_en(). Ajustar cuando lleguen las cartas.
     """
-    p = RAIZ / CONF["batimetria"]["shoa"]["archivo_local"]
+    p = RAIZ / CONF["batimetria"][clave]["archivo_local"]
     if not p.exists():
         raise FileNotFoundError(f"No hay batimetría SHOA en {p}; usar 'gebco' mientras tanto")
     xyz = np.loadtxt(p, usecols=(0, 1, 2))
@@ -116,13 +117,13 @@ def bilineal(lon_s, lat_s, z, lon, lat, d):
 
 
 def profundidad_en(d, lon, lat):
-    lo, la, elev = gebco()
+    lo, la, elev = gebco(d.get("gebco", "gebco"))
     agregar = {"media": media, "bilineal": bilineal}[d["agregacion"]]
     prof = -agregar(lo, la, elev, lon, lat, d)          # profundidad positiva hacia abajo
-    fuente = "GEBCO_2026 15\" (nivel medio del mar)"
+    fuente = "GEBCO_2026 15\" (nivel medio del mar)" + (" PROVISIONAL" if "gebco" in d else "")
     if d["batimetria"] == "shoa":
         from scipy.interpolate import griddata
-        x, y, p = leer_shoa()
+        x, y, p = leer_shoa(d.get("shoa", "shoa"))
         LO, LA = np.meshgrid(lon, lat)
         ps = griddata((x, y), p, (LO, LA), method="linear")
         prof = np.where(np.isfinite(ps), ps, prof)
@@ -177,6 +178,10 @@ def construir(nombre, paso=None):
     return meta
 
 
+def base_de(nombre):
+    return nombre.split("_0")[0] if nombre.split("_0")[0] in CONF else nombre
+
+
 def mapa(nombre, d, lon, lat, prof):
     import matplotlib
     matplotlib.use("Agg")
@@ -186,8 +191,9 @@ def mapa(nombre, d, lon, lat, prof):
     m = ax.pcolormesh(lon, lat, p, cmap="viridis_r", shading="nearest")
     ax.contour(lon, lat, np.where(prof > 0, prof, 0), levels=[10, 20, 50, 100, 200, 1000, 3000], colors="w", linewidths=0.4)
     ax.set_facecolor("#c8b99a")
-    if nombre.startswith("regional"):                              # marco de la malla anidada
-        v = CONF["valparaiso"]
+    hija = "valparaiso" if base_de(nombre) == "regional" else CONF[base_de(nombre)].get("hija")
+    if hija and hija in CONF:                                      # marco de la malla anidada
+        v = CONF[hija]
         ax.plot([v["lon_min"], v["lon_max"], v["lon_max"], v["lon_min"], v["lon_min"]],
                 [v["lat_min"], v["lat_min"], v["lat_max"], v["lat_max"], v["lat_min"]], "r-", lw=1)
     ax.set_aspect(1 / np.cos(np.radians(np.mean(lat))))

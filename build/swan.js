@@ -1,13 +1,17 @@
 // Capa de oleaje SWAN (piloto MeteoIA, en validación). SWAN 41.51 anidado en NOAA GFS-Wave y forzado con el viento
-// del WRF propio. Dos mallas: costa central (≈ 3 km) y bahía de Valparaíso (≈ 300 m), dibujada encima.
+// del WRF propio. Mallas: costa central (≈ 3 km) con la bahía de Valparaíso (≈ 300 m) encima, y Talcahuano
+// exterior (≈ 500 m) con la bahía de Concepción (≈ 150 m) encima. Las de Talcahuano son opcionales: si no están
+// publicadas, la capa funciona igual con las de Valparaíso.
 // Datos en data/nubes_mia/swan/<malla>/: indice.json y un binario por plazo con el mismo formato que la capa WW3
 // (un byte por valor, campos consecutivos, filas de norte a sur). Usa ww3Rgb, ww3Rumbo y ww3Fecha de ww3.js.
 function crearCapaSWAN(L, map, escapar, contenedor) {
   contenedor = contenedor || document.getElementById('mapWrap');
-  const MALLAS = ['regional', 'valparaiso'];
+  const MALLAS = ['regional', 'valparaiso', 'talcahuano', 'bahia_concepcion'];
+  const HIJA = { regional: 'valparaiso', talcahuano: 'bahia_concepcion' }, FINAS = new Set(Object.values(HIJA));
+  const CELDA = { regional: '≈ 3 km', valparaiso: '≈ 300 m', talcahuano: '≈ 500 m', bahia_concepcion: '≈ 150 m' };
   const grupo = L.layerGroup(), flechas = L.layerGroup();
   MALLAS.forEach((m, k) => { if (!map.getPane('swanPane' + k)) map.createPane('swanPane' + k).style.zIndex = 405 + k; });
-  if (!map.getPane('swanFlechaPane')) { const p = map.createPane('swanFlechaPane'); p.style.zIndex = 408; p.style.pointerEvents = 'none'; }
+  if (!map.getPane('swanFlechaPane')) { const p = map.createPane('swanFlechaPane'); p.style.zIndex = 410; p.style.pointerEvents = 'none'; }
   const panel = document.createElement('section'); panel.className = 'uv-panel ww3-panel swan-panel'; panel.hidden = true;
   panel.setAttribute('aria-label', 'Control de oleaje SWAN');
   panel.innerHTML = '<div class="uv-cab"><b>Oleaje SWAN · piloto</b><span class="swan-etq">En validación</span></div>' +
@@ -19,10 +23,10 @@ function crearCapaSWAN(L, map, escapar, contenedor) {
     '<div class="uv-escala ww3-escala" aria-label="Escala de altura significativa de cero a ocho metros o más"></div>' +
     '<div class="uv-marcas"><span>0 m</span><span>2</span><span>4</span><span>6</span><span>8+ m</span></div>' +
     '<label class="ww3-op"><input type="checkbox" checked> Flechas de dirección del oleaje</label>' +
-    '<p class="uv-ayuda">Altura significativa de ola, costa central y bahía de Valparaíso. Pulsa el mar para ver el estado del mar (escala Armada), período, dirección, mar de viento y mar de fondo.</p>' +
+    '<p class="uv-ayuda">Altura significativa de ola: costa central, bahía de Valparaíso y bahía de Concepción (Talcahuano). Pulsa el mar para ver el estado del mar (escala Armada), período, dirección, mar de viento y mar de fondo.</p>' +
     '<details><summary>Modelo, fuentes y limitaciones</summary><p class="uv-info"></p><p>Modelo SWAN 41.51 (TU Delft) corrido por MeteoIA en el Mac mini M6. ' +
-    'Borde: espectros armados con las particiones de NOAA GFS-Wave (WAVEWATCH III, 0,25°). Viento: WRF MeteoIA 3 km hasta +48 h y NOAA GFS 0,25° de +49 a +240 h; los días 6 a 10 son solo una tendencia de baja confianza. ' +
-    'Batimetría GEBCO_2026 (no apta para navegación), nivel medio del mar, sin marea ni corrientes. ' +
+    'Borde: espectros armados con las particiones de NOAA GFS-Wave (WAVEWATCH III, 0,25°). Viento: WRF MeteoIA 3 km (1 km en Talcahuano) hasta +48 h y NOAA GFS 0,25° de +49 a +240 h; los días 6 a 10 son solo una tendencia de baja confianza. ' +
+    'Batimetría GEBCO_2026 (no apta para navegación; en Talcahuano es provisional hasta tener las cartas SHOA), nivel medio del mar, sin marea ni corrientes. ' +
     '<b>Piloto en validación:</b> mar afuera concuerda con GFS-Wave y con altímetros satelitales; en la costa y dentro de la bahía aún no hay mediciones para verificarlo. ' +
     'Las flechas indican hacia dónde avanza el oleaje; la dirección del texto es la de procedencia.</p></details></div>';
   contenedor.appendChild(panel);
@@ -76,15 +80,15 @@ function crearCapaSWAN(L, map, escapar, contenedor) {
   function pintarFlechas() {
     flechas.clearLayers();
     if (!activo() || !chkFlechas.checked) return;
-    const b = map.getBounds().pad(0.05), z = map.getZoom(), fina = z >= 10 && campos.valparaiso;
+    const b = map.getBounds().pad(0.05), z = map.getZoom(), fina = m => z >= 10 && !!campos[m];
     for (const m of MALLAS) {
-      if (!campos[m] || (m === 'valparaiso' && !fina)) continue;
+      if (!campos[m] || (FINAS.has(m) && !fina(m))) continue;
       const I = idx[m], paso = Math.max(1, Math.round(48 / (256 * Math.pow(2, z) * I.dlon / 360)));
       for (let i = 0; i < I.nlat; i += paso) {
         const lat = I.lat0 + I.dlat * i; if (lat < b.getSouth() || lat > b.getNorth()) continue;
         for (let j = 0; j < I.nlon; j += paso) {
           const lon = I.lon0 + I.dlon * j; if (lon < b.getWest() || lon > b.getEast()) continue;
-          if (m === 'regional' && fina && dentro('valparaiso', lat, lon)) continue;
+          if (HIJA[m] && fina(HIJA[m]) && dentro(HIJA[m], lat, lon)) continue;
           const d = valor(m, 'dm', i, j), h = valor(m, 'hs', i, j); if (isNaN(d) || isNaN(h)) continue;
           const largo = 10 + Math.min(h, 8) * 1.6;
           L.marker([lat, lon], { pane: 'swanFlechaPane', interactive: false, keyboard: false,
@@ -103,7 +107,7 @@ function crearCapaSWAN(L, map, escapar, contenedor) {
     const v = n => valor(m, n, i, j), mt = x => isNaN(x) ? '–' : x.toFixed(1).replace('.', ',') + ' m';
     const s = x => isNaN(x) ? '–' : Math.round(x) + ' s', dir = x => isNaN(x) ? '–' : ww3Rumbo(x) + ' (' + Math.round(x) + '°)';
     if (isNaN(v('hs'))) return;
-    const p = I.plazos[indice], celda = m === 'regional' ? 'celda ≈ 3 km' : 'celda ≈ 300 m';
+    const pr = idx[MALLAS[0]].plazos[indice], p = I.plazos.find(x => x.valido === pr.valido) || pr, celda = 'celda ' + CELDA[m];
     L.popup({ className: 'uv-popup', maxWidth: 290 }).setLatLng(e.latlng).setContent(
       `<div class="uv-ficha"><b>Oleaje SWAN · piloto</b> · ${escapar(ww3Fecha(p.valido))}<p>Altura significativa<br><strong>${mt(v('hs'))}</strong> · ${escapar(estadoArmada(v('hs')))}</p>` +
       `<p>Período pico: <b>${s(v('tp'))}</b> · medio: <b>${s(v('tm'))}</b><br>Dirección media: <b>${dir(v('dm'))}</b></p>` +
@@ -131,7 +135,8 @@ function crearCapaSWAN(L, map, escapar, contenedor) {
     txtViento.classList.toggle('swan-sinwrf', /sin WRF/.test(p.viento || ''));
     panel.classList.toggle('swan-tend', !!p.tendencia);
     try {
-      const bs = await Promise.all(MALLAS.map(m => idx[m] ? binario(m, idx[m].plazos.find(q => q.fhr === p.fhr) || p).catch(() => null) : null));
+      // las mallas se emparejan por fecha válida: una bahía puede venir de la corrida anterior mientras corre la nueva
+      const bs = await Promise.all(MALLAS.map((m, k) => { const q = k === 0 ? p : idx[m]?.plazos.find(x => x.valido === p.valido); return q ? binario(m, q).catch(() => null) : null; }));
       if (solicitud !== token || !activo()) return;
       MALLAS.forEach((m, k) => { campos[m] = bs[k]; if (bs[k]) pintarMalla(m, k); else if (overlays[m]) { grupo.removeLayer(overlays[m]); delete overlays[m]; } });
       if (!bs[0]) throw Error('sin regional');
@@ -140,13 +145,14 @@ function crearCapaSWAN(L, map, escapar, contenedor) {
   }
   async function cargar() {
     try {
-      const nuevos = await Promise.all(MALLAS.map(async m => {
-        const r = await fetch(BASE + m + '/indice.json?t=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(30000) });
-        if (!r.ok) throw Error('sin corrida'); return r.json();
+      const nuevos = await Promise.all(MALLAS.map(async (m, k) => {
+        const r = await fetch(BASE + m + '/indice.json?t=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(30000) }).catch(() => null);
+        if (!r || !r.ok) { if (k === 0) throw Error('sin corrida'); return null; }   // solo la regional es obligatoria
+        return r.json().catch(() => null);
       }));
-      if (!nuevos[0].plazos?.length) throw Error('sin plazos');
+      if (!nuevos[0]?.plazos?.length) throw Error('sin plazos');
       if (idx.regional && nuevos[0].clave === idx.regional.clave) return;
-      MALLAS.forEach((m, k) => { idx[m] = nuevos[k]; posicion[m] = Object.fromEntries(nuevos[k].campos.map((c, q) => [c.clave, [q, c.escala]])); });
+      MALLAS.forEach((m, k) => { if (!nuevos[k]) { delete idx[m]; delete campos[m]; return; } idx[m] = nuevos[k]; posicion[m] = Object.fromEntries(nuevos[k].campos.map((c, q) => [c.clave, [q, c.escala]])); });
       cache.clear();
       const P = idx.regional.plazos;
       selector.innerHTML = P.map((p, k) => `<option value="${k}">${escapar(ww3Fecha(p.valido))} · +${p.fhr} h${p.tendencia ? ' · tendencia' : /sin WRF/.test(p.viento || '') ? ' · sin WRF' : ''}</option>`).join('');

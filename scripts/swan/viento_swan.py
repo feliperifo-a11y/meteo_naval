@@ -20,7 +20,13 @@ Salidas en ~/wrf/swan/viento/<ciclo>/:
   inpgrid.swn    líneas INPGRID / READINP para el archivo de comandos de SWAN
   meta.json      fuente por hora y verificación
 
-Uso: viento_swan.py [AAAAMMDDHH] [--horas 240]
+Otras bahías (--dominio talcahuano): viento del dominio WRF que indica dominios.json ("viento": {"wrf": "d04"}),
+buscado también en <corrida>/finos/ (paso3 mueve ahí los wrfout_d03+); si el ciclo no tiene ese dominio se usa
+el d02 y queda dicho en meta.json. Malla de viento con la extensión de la malla SWAN y el paso de "viento"
+(≈ 1 km para Talcahuano: el WRF no tiene más detalle y el archivo pesa 4 veces menos). Salidas en
+viento/<ciclo>/<dominio>/ y GFS en viento/gfs/<ciclo>/<dominio>/.
+
+Uso: viento_swan.py [AAAAMMDDHH] [--horas 240] [--dominio regional]
 """
 import argparse
 import datetime as dt
@@ -44,10 +50,16 @@ GFS_HORARIO = 120  # GFS 0,25 sale cada 1 h hasta f120 y cada 3 h después (NOMA
 FILTRO_GFS = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_0p25.pl"
 
 
-def malla_viento():
-    """Nodos de la malla regional tal como los generó mallas.py (paso efectivo, límites exactos)."""
-    dom = json.loads((SWAN / "mallas" / "regional.json").read_text())
+def malla_viento(dominio="regional"):
+    """Nodos de la malla SWAN tal como los generó mallas.py (paso efectivo, límites exactos), o una malla más
+    gruesa con la misma extensión si dominios.json da un paso de viento propio."""
+    dom = json.loads((SWAN / "mallas" / f"{dominio}.json").read_text())
     nx, ny = dom["nodos"]
+    pv = json.loads((AQUI / "dominios.json").read_text(encoding="utf-8")).get(dominio, {}).get("viento")
+    if pv and "dlon" in pv:
+        nx = int(round((dom["lon_max"] - dom["lon_min"]) / pv["dlon"])) + 1
+        ny = int(round((dom["lat_max"] - dom["lat_min"]) / pv["dlat"])) + 1
+        dom = dict(dom, dlon=(dom["lon_max"] - dom["lon_min"]) / (nx - 1), dlat=(dom["lat_max"] - dom["lat_min"]) / (ny - 1))
     lon = np.linspace(dom["lon_min"], dom["lon_max"], nx)
     lat = np.linspace(dom["lat_min"], dom["lat_max"], ny)
     return lon, lat, dom
@@ -74,9 +86,14 @@ class InterpWRF:
             sys.exit(f"Proyección WRF no reproduce la grilla (error {self.err_x:.0f}/{self.err_y:.0f} m)")
         LO, LA = np.meshgrid(lon_d, lat_d)
         self.xd, self.yd = p(LO, LA)
-        if (self.xd.min() < self.xs[0] or self.xd.max() > self.xs[-1]
-                or self.yd.min() < self.ys[0] or self.yd.max() > self.ys[-1]):
-            sys.exit("La malla de viento sale del dominio WRF d02")
+        # Tolerancia de 1/4 de celda WRF: la malla de Talcahuano es el rectángulo lat/lon inscrito en el d04 y por
+        # la curvatura Lambert y el float32 de XLAT/XLONG queda hasta ~4 m afuera; eso se lleva al borde.
+        tol = 0.25 * abs(self.xs[1] - self.xs[0])
+        if (self.xd.min() < self.xs[0] - tol or self.xd.max() > self.xs[-1] + tol
+                or self.yd.min() < self.ys[0] - tol or self.yd.max() > self.ys[-1] + tol):
+            sys.exit("La malla de viento sale del dominio WRF")
+        self.xd = np.clip(self.xd, self.xs[0], self.xs[-1])
+        self.yd = np.clip(self.yd, self.ys[0], self.ys[-1])
 
     def __call__(self, campo):
         f = RegularGridInterpolator((self.ys, self.xs), campo, method="linear")
@@ -148,7 +165,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("ciclo", nargs="?", help="AAAAMMDDHH (por defecto, el último WRF en ~/wrf/corridas)")
     ap.add_argument("--horas", type=int, default=240)
+    ap.add_argument("--dominio", default="regional")
     a = ap.parse_args()
+    conf_v = json.loads((AQUI / "dominios.json").read_text(encoding="utf-8")).get(a.dominio, {}).get("viento", {})
+    dwrf = conf_v.get("wrf", "d02")
 
     if a.ciclo is None:
         hechos = sorted(p.name for p in CORRIDAS.iterdir() if p.name.isdigit()
@@ -157,21 +177,34 @@ def main():
     ciclo = dt.datetime.strptime(a.ciclo, "%Y%m%d%H")
     run = CORRIDAS / a.ciclo
     sal = SWAN / "viento" / a.ciclo
+    sub_gfs = ""
+    if a.dominio != "regional":
+        sal, sub_gfs = sal / a.dominio, a.dominio
     sal.mkdir(parents=True, exist_ok=True)
-    lon, lat, dom = malla_viento()
+    lon, lat, dom = malla_viento(a.dominio)
+
+    def ruta_wrf(d, t):
+        for base in (run, run / "finos"):
+            f = base / f"wrfout_{d}_{t:%Y-%m-%d_%H}:00:00"
+            if f.exists():
+                return f
+        return run / f"wrfout_{d}_{t:%Y-%m-%d_%H}:00:00"
+    if dwrf != "d02" and not ruta_wrf(dwrf, ciclo).exists():
+        print(f"  El ciclo no tiene WRF {dwrf}: se usa el d02 (3 km)", flush=True)
+        dwrf = "d02"
     t0 = time.time()
     print(f"Viento SWAN ciclo {a.ciclo}: malla {len(lon)}x{len(lat)}, {a.horas + 1} horas", flush=True)
 
     interp = None
     meta = {"ciclo": a.ciclo, "malla": {"lon_min": float(lon[0]), "lat_min": float(lat[0]),
             "dlon": dom["dlon"], "dlat": dom["dlat"], "nlon": len(lon), "nlat": len(lat)},
-            "horas": [], "verificacion": {}}
+            "horas": [], "verificacion": {}, "wrf": dwrf}
     fdat = open(sal / "viento.dat", "w")
     memo = {}
 
     def gfs_hora(fh):
         if fh not in memo:
-            g = SWAN / "viento" / "gfs" / a.ciclo / f"gfs_f{fh:03d}.grib2"
+            g = SWAN / "viento" / "gfs" / a.ciclo / sub_gfs / f"gfs_f{fh:03d}.grib2"
             descargar_gfs(ciclo, fh, dom, g)
             memo.clear() if len(memo) > 4 else None
             memo[fh] = leer_gfs(g, lon, lat)
@@ -179,7 +212,7 @@ def main():
     u48_wrf = v48_wrf = None
     for fh in range(a.horas + 1):
         t = ciclo + dt.timedelta(hours=fh)
-        wrfout = run / f"wrfout_d02_{t:%Y-%m-%d_%H}:00:00"
+        wrfout = ruta_wrf(dwrf, t)
         if fh <= HORAS_WRF and wrfout.exists():
             if interp is None:
                 with Dataset(wrfout) as nc:
@@ -187,7 +220,7 @@ def main():
                 meta["verificacion"]["proyeccion_err_m"] = [round(interp.err_x, 2), round(interp.err_y, 2)]
             ue, ve = leer_wrf(wrfout)
             u, v = interp(ue), interp(ve)
-            fuente = "WRF d02"
+            fuente = f"WRF {dwrf}"
             if fh == HORAS_WRF:
                 u48_wrf, v48_wrf = u, v
         elif fh <= HORAS_WRF:
@@ -210,7 +243,7 @@ def main():
 
     # empalme: WRF vs GFS en la hora 48
     if u48_wrf is not None and a.horas > HORAS_WRF:
-        g48 = SWAN / "viento" / "gfs" / a.ciclo / f"gfs_f{HORAS_WRF:03d}.grib2"
+        g48 = SWAN / "viento" / "gfs" / a.ciclo / sub_gfs / f"gfs_f{HORAS_WRF:03d}.grib2"
         descargar_gfs(ciclo, HORAS_WRF, dom, g48)
         ug, vg = leer_gfs(g48, lon, lat)
         dvel = np.hypot(ug, vg) - np.hypot(u48_wrf, v48_wrf)
@@ -222,7 +255,7 @@ def main():
     fdat.close()
     tfin = ciclo + dt.timedelta(hours=a.horas)
     (sal / "inpgrid.swn").write_text(
-        f"$ Viento WRF d02 0-{HORAS_WRF} h + GFS 0,25 {HORAS_WRF + 1}-{a.horas} h - scripts/swan/viento_swan.py\n"
+        f"$ Viento WRF {dwrf} 0-{HORAS_WRF} h + GFS 0,25 {HORAS_WRF + 1}-{a.horas} h - scripts/swan/viento_swan.py\n"
         f"INPGRID WIND REGULAR {lon[0]} {lat[0]} 0. {len(lon) - 1} {len(lat) - 1} {dom['dlon']:.9f} {dom['dlat']:.9f} &\n"
         f"  NONSTATIONARY {ciclo:%Y%m%d.%H%M%S} 1 HR {tfin:%Y%m%d.%H%M%S}\n"
         f"READINP WIND 1. '{sal / 'viento.dat'}' 3 0 0 0 FREE\n")

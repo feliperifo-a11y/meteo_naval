@@ -1,7 +1,13 @@
 #!/bin/bash
 # Etapa 5 del piloto SWAN: pronóstico de oleaje 240 h (HORAS), costa central + bahía de Valparaíso.
 #
-#   scripts/swan/correr_swan.sh [AAAAMMDDHH]
+#   scripts/swan/correr_swan.sh [AAAAMMDDHH] [valparaiso|talcahuano]
+#
+# Bahía (segundo argumento, por omisión valparaiso):
+#   valparaiso  costa central 0,03° (borde GFS-Wave) -> bahía de Valparaíso 280 m; viento WRF d02
+#   talcahuano  Talcahuano exterior 500 m (borde GFS-Wave) -> bahía de Concepción 150 m; viento WRF d04 (1 km).
+#               Para ocupar poco disco borra al terminar lo intermedio (particiones, borde anidado, viento,
+#               espectros de borde) y guarda un solo estado de arranque en caliente por malla.
 #
 # Sin argumento usa el último ciclo WRF completo (wrfout_d02 hasta +48 h) en ~/wrf/corridas.
 # Pasos: borde GFS-Wave -> viento WRF/GFS -> SWAN regional -> SWAN Valparaíso -> salidas (~/wrf/swan/salidas/<ciclo>).
@@ -29,6 +35,9 @@ TOPE_REGIONAL=$((40 * 60))   # segundos; 72 h tardaban ~4 min, 240 h ~13 min
 TOPE_VALPO=$((40 * 60))
 PATRON_WRF='wrf.exe|real.exe|metgrid.exe|geogrid.exe|ungrib.exe|pronostico_diario.sh'
 
+# launchd arranca con un tope de 256 archivos abiertos y SWAN MPI, al juntar las salidas de los 4 procesos,
+# abre más (falló así el ciclo 2026122000: "Too many open files"). Desde la terminal el tope es 1 048 576.
+ulimit -n 8192 2>/dev/null || ulimit -n 4096
 mkdir -p "$SWAN/logs" "$SWAN/corridas"
 INICIO=$(date +%s)
 
@@ -48,8 +57,14 @@ else
   done
   [ -z "$CICLO" ] && { echo "No hay ciclo WRF completo en $CORRIDAS_WRF"; exit 3; }
 fi
-LOG="$SWAN/logs/swan_${CICLO}.log"
-log "=== SWAN piloto · ciclo $CICLO ==="
+BAHIA="${2:-valparaiso}"
+case "$BAHIA" in
+  valparaiso) EXT=regional;   INT=valparaiso;       DOMARG=();                      SUF="";            HOT_GUARDAR=2 ;;
+  talcahuano) EXT=talcahuano; INT=bahia_concepcion; DOMARG=(--dominio talcahuano);  SUF="_talcahuano"; HOT_GUARDAR=1 ;;
+  *) echo "Bahía desconocida: $BAHIA"; exit 3 ;;
+esac
+LOG="$SWAN/logs/swan_${CICLO}${SUF}.log"
+log "=== SWAN piloto · ciclo $CICLO · $BAHIA ==="
 
 # ---------------------------------------------------------------- resguardos
 if wrf_corriendo; then log "El WRF diario está corriendo: no se corre SWAN."; fin 2; fi
@@ -98,23 +113,33 @@ paso() {  # paso "<descripción>" comando...
 }
 
 # ---------------------------------------------------------------- pasos
-paso "1/5 Borde espectral GFS-Wave" "$PY" -W ignore "$AQUI/borde_gfswave.py" "$CICLO" --horas "$HORAS"
-paso "2/5 Viento WRF d02 0-48 h + GFS 49-$HORAS h" "$PY" -W ignore "$AQUI/viento_swan.py" "$CICLO" --horas "$HORAS"
+paso "1/5 Borde espectral GFS-Wave ($EXT)" "$PY" -W ignore "$AQUI/borde_gfswave.py" "$CICLO" --horas "$HORAS" ${DOMARG[@]+"${DOMARG[@]}"}
+paso "2/5 Viento WRF 0-48 h + GFS 49-$HORAS h ($EXT)" "$PY" -W ignore "$AQUI/viento_swan.py" "$CICLO" --horas "$HORAS" ${DOMARG[@]+"${DOMARG[@]}"}
 
-log "3/5 SWAN regional"
-"$PY" "$AQUI/armar_swan.py" "$CICLO" regional 2>&1 | tee -a "$LOG" || fin 3
-correr "$SWAN/corridas/$CICLO/regional" "$TOPE_REGIONAL"
+log "3/5 SWAN $EXT"
+"$PY" "$AQUI/armar_swan.py" "$CICLO" "$EXT" 2>&1 | tee -a "$LOG" || fin 3
+correr "$SWAN/corridas/$CICLO/$EXT" "$TOPE_REGIONAL"
 
-log "4/5 SWAN bahía de Valparaíso"
-"$PY" "$AQUI/armar_swan.py" "$CICLO" valparaiso 2>&1 | tee -a "$LOG" || fin 3
-correr "$SWAN/corridas/$CICLO/valparaiso" "$TOPE_VALPO"
+log "4/5 SWAN $INT"
+"$PY" "$AQUI/armar_swan.py" "$CICLO" "$INT" 2>&1 | tee -a "$LOG" || fin 3
+correr "$SWAN/corridas/$CICLO/$INT" "$TOPE_VALPO"
 
-paso "5/5 Salidas para MeteoIA (malla, puntos, escala Armada)" "$PY" -W ignore "$AQUI/salidas_swan.py" "$CICLO"
+paso "5/5 Salidas para MeteoIA (malla, puntos, escala Armada)" "$PY" -W ignore "$AQUI/salidas_swan.py" "$CICLO" "$BAHIA"
+
+if [ "$BAHIA" != valparaiso ]; then   # lo intermedio se regenera desde los wrfout/GFS; quedan .nc, tablas y salidas
+  for dom in "$EXT" "$INT"; do
+    rm -f "$SWAN/corridas/$CICLO/$dom"/{particion.mat,nest_*.sp2,swaninit} "$SWAN/corridas/$CICLO/$dom"/PRINT-* \
+          "$SWAN/corridas/$CICLO/$dom"/*-[0-9][0-9][0-9]
+  done
+  rm -f "$SWAN/viento/$CICLO/$BAHIA/viento.dat" "$SWAN/borde/$CICLO/$BAHIA"/*.sp2 "$SWAN/borde/$CICLO/$BAHIA"/*.grib2
+  rm -rf "$SWAN/viento/gfs/$CICLO/$BAHIA"
+  log "  intermedios borrados; quedan $(du -sh "$SWAN/corridas/$CICLO/$EXT" "$SWAN/corridas/$CICLO/$INT" | cut -f1 | tr '\n' ' ')"
+fi
 
 # hotfiles: por dominio se guardan los dos instantes escritos más recientemente (por fecha de archivo, no por
 # nombre: al recorrer ciclos viejos, el más nuevo por nombre no es el que necesita el ciclo siguiente)
-for dom in regional valparaiso; do
+for dom in "$EXT" "$INT"; do
   ls -1t "$SWAN/hot" 2>/dev/null | grep -E "^${dom}_[0-9]{10}-[0-9]{3}$" | sed -E 's/-[0-9]{3}$//' | awk '!v[$0]++' \
-    | tail -n +3 | while read -r h; do rm -f "$SWAN/hot/${h:?}"-[0-9][0-9][0-9]; log "  hotfile viejo borrado: $h"; done
+    | tail -n +$((HOT_GUARDAR + 1)) | while read -r h; do rm -f "$SWAN/hot/${h:?}"-[0-9][0-9][0-9]; log "  hotfile viejo borrado: $h"; done
 done
 fin 0

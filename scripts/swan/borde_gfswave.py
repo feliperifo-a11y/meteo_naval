@@ -23,8 +23,13 @@ Salidas en $SWAN_RAIZ/borde/<ciclo>/:
     boundspec.swn            líneas BOUNDSPEC para el INPUT de SWAN
     verificacion.json        Hs reconstruido vs HTSGW por punto y plazo, y resumen
 
-Uso:  ~/wrf/swan/venv/bin/python scripts/swan/borde_gfswave.py [AAAAMMDDHH] [--horas 240]
-      Sin ciclo: el 00 UTC del día (UTC) actual.
+Uso:  ~/wrf/swan/venv/bin/python scripts/swan/borde_gfswave.py [AAAAMMDDHH] [--horas 240] [--dominio regional]
+      Sin ciclo: el 00 UTC del día (UTC) actual. --dominio: malla exterior de dominios.json (regional = costa
+      central, salidas en borde/<ciclo>/; otra, p. ej. talcahuano, en borde/<ciclo>/<dominio>/).
+
+Mallas cuyos lados no caen sobre la grilla de 0,25° (talcahuano): cada lado toma la línea de GFS-Wave más cercana
+(a menos de 0,125°) y sus puntos dentro del lado ±0,125°; la distancia a lo largo del lado se acota a [0, largo].
+No se interpolan particiones entre puntos (no tiene sentido mezclar la partición 1 de un punto con la de otro).
 """
 import json
 import math
@@ -40,7 +45,10 @@ import requests
 AQUI = Path(__file__).resolve().parent
 RAIZ = Path(os.environ.get("SWAN_RAIZ", Path.home() / "wrf" / "swan"))
 CONF = json.loads((AQUI / "dominios.json").read_text(encoding="utf-8"))
-REG = CONF["regional"]
+DOM = "regional"
+if "--dominio" in sys.argv:
+    DOM = sys.argv[sys.argv.index("--dominio") + 1]
+REG = CONF[DOM]
 BOR = CONF["borde"]
 ESP = CONF["espectro"]
 CAB = {"User-Agent": "meteoia-swan-piloto/1.0"}
@@ -163,19 +171,24 @@ def puntos_borde(lat, lon):
     Los límites de la malla regional caen exactamente sobre líneas de la grilla de 0,25° de GFS-Wave, así que
     no se interpolan particiones entre puntos (no tiene sentido mezclar la partición 1 de un punto con la de otro).
     """
+    tol = 1e-3 if DOM == "regional" else PASO_GFS / 2 + 1e-3   # regional: exactamente sobre la grilla
+
     def idx(v, arr):
         k = int(np.argmin(np.abs(arr - v)))
-        if abs(arr[k] - v) > 1e-3:
+        if abs(arr[k] - v) > tol:
             raise ValueError(f"El borde {v} no cae sobre la grilla de GFS-Wave")
         return k
     o, e, s, n = REG["lon_min"], REG["lon_max"], REG["lat_min"], REG["lat_max"]
-    io, js, jn = idx(o, lon), idx(s, lat), idx(n, lat)
+    en_lon = [i for i in range(len(lon)) if o - tol <= lon[i] <= e + tol]
+    en_lat = [j for j in range(len(lat)) if s - tol <= lat[j] <= n + tol]
     lados = {
-        "W": [(j, io) for j in sorted(range(min(js, jn), max(js, jn) + 1), key=lambda j: -lat[j])],   # N → S
-        "S": [(js, i) for i in range(len(lon)) if o - 1e-3 <= lon[i] <= e + 1e-3],                   # O → E
-        "N": [(jn, i) for i in range(len(lon)) if o - 1e-3 <= lon[i] <= e + 1e-3][::-1],             # E → O
+        "W": lambda: [(j, idx(o, lon)) for j in sorted(en_lat, key=lambda j: -lat[j])],   # N → S
+        "S": lambda: [(idx(s, lat), i) for i in en_lon],                                  # O → E
+        "E": lambda: [(j, idx(e, lon)) for j in sorted(en_lat, key=lambda j: lat[j])],    # S → N
+        "N": lambda: [(idx(n, lat), i) for i in en_lon][::-1],                            # E → O
     }
-    return lados
+    # Solo los lados con mar en la malla de SWAN (costa central: W, S y N; el lado E es tierra)
+    return {k: f() for k, f in lados.items() if origen_lado(k) is not None}
 
 
 def origen_lado(lado):
@@ -186,14 +199,14 @@ def origen_lado(lado):
     norte: la costa de Los Vilos), hay que restar este desfase. Se usa la batimetría de la malla regional
     (tierra = valor de excepción o profundidad nula).
     """
-    prof = np.loadtxt(RAIZ / "batimetria" / "regional.bot")      # fila 0 = sur
+    prof = np.loadtxt(RAIZ / "batimetria" / f"{DOM}.bot")      # fila 0 = sur
     mar = prof > 0
-    malla = json.loads((RAIZ / "mallas" / "regional.json").read_text())   # paso efectivo de mallas.py
-    paso = {"W": malla["dlat"], "S": malla["dlon"], "N": malla["dlon"]}[lado]
-    fila = {"W": mar[::-1, 0], "S": mar[0, :], "N": mar[-1, ::-1]}[lado]   # en orden antihorario
+    malla = json.loads((RAIZ / "mallas" / f"{DOM}.json").read_text())   # paso efectivo de mallas.py
+    paso = {"W": malla["dlat"], "E": malla["dlat"], "S": malla["dlon"], "N": malla["dlon"]}[lado]
+    fila = {"W": mar[::-1, 0], "E": mar[:, -1], "S": mar[0, :], "N": mar[-1, ::-1]}[lado]   # en orden antihorario
     k = int(np.argmax(fila))
     if not fila[k]:
-        raise ValueError(f"El lado {lado} no tiene puntos de mar")
+        return None                                                # lado sin mar: no lleva borde
     return round(k * paso, 6)
 
 
@@ -222,10 +235,14 @@ def main():
     horas = int(sys.argv[sys.argv.index("--horas") + 1]) if "--horas" in sys.argv else 240
     if "--horas" in sys.argv:
         args.remove(str(horas))
+    if "--dominio" in sys.argv:
+        args.remove(DOM)
     ciclo = (datetime.strptime(args[0], "%Y%m%d%H").replace(tzinfo=timezone.utc) if args
              else datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0))
     plazos = list(range(0, horas + 1, BOR["paso_h"]))
     carpeta = RAIZ / "borde" / ciclo.strftime("%Y%m%d%H")
+    if DOM != "regional":
+        carpeta = carpeta / DOM
     carpeta.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     descargar(ciclo, plazos, carpeta)
@@ -240,7 +257,8 @@ def main():
     for lado, pts in lados.items():
         # Distancia a lo largo del lado (grados), desde el primer punto del lado en sentido antihorario.
         inicio = {"W": (REG["lon_min"], REG["lat_max"]), "S": (REG["lon_min"], REG["lat_min"]),
-                  "N": (REG["lon_max"], REG["lat_max"])}[lado]
+                  "E": (REG["lon_max"], REG["lat_min"]), "N": (REG["lon_max"], REG["lat_max"])}[lado]
+        largo = (REG["lat_max"] - REG["lat_min"]) if lado in "WE" else (REG["lon_max"] - REG["lon_min"])
         desfase = origen_lado(lado)          # SWAN cuenta [len] desde el primer punto de mar del lado
         tramos = []
         for n, (j, i) in enumerate(pts):
@@ -259,7 +277,15 @@ def main():
                               "particiones": partes})
             nombre = f"{lado}_{n:02d}.sp2"
             escribir_sp2(carpeta / nombre, float(lon[i]), float(lat[j]), tiempos, esp)
-            dist = abs(float(lon[i]) - inicio[0]) + abs(float(lat[j]) - inicio[1]) - desfase
+            if lado == "W":
+                a_lo_largo = inicio[1] - float(lat[j])
+            elif lado == "S":
+                a_lo_largo = float(lon[i]) - inicio[0]
+            elif lado == "E":
+                a_lo_largo = float(lat[j]) - inicio[1]
+            else:
+                a_lo_largo = inicio[0] - float(lon[i])
+            dist = min(max(a_lo_largo, 0.0), largo) - desfase
             tramos.append((max(dist, 0.0), carpeta / nombre))
         if tramos:
             # SWAN no acepta líneas largas: un tramo por línea, con continuación «&».
