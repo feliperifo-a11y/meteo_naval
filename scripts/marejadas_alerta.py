@@ -41,17 +41,35 @@ DATA = R / "data"
 SALIDA = DATA / "marejadas_alerta.json"
 CAB = {"User-Agent": "dashboard-meteo-publico/1.0 (alerta de marejadas)"}
 TZ = ZoneInfo("America/Santiago")
-VERSION = 3     # criterios (la persistencia solo compara corridas con la misma versión)
-FORMATO = 2     # contenido del archivo; si cambia, se recalcula aunque la corrida sea la misma
+VERSION = 4     # criterios (la persistencia solo compara corridas con la misma versión)
+FORMATO = 3     # contenido del archivo; si cambia, se recalcula aunque la corrida sea la misma
 PLAZOS = list(range(0, 241, 6))
 DIAS = 10
 CORRIDAS_HISTORIAL = 4
+COBERTURA_MIN = 0.10   # fraccion de puntos de la zona que debe cumplir el criterio para pintar la celda
+# Umbrales de altura de la O.P.I. N° 1107 (metros). Las bandas de periodo son doctrina y no se tocan aqui.
+UMBRALES = {
+    "fondo_sw_marejadas": 3.0,        # mar de fondo SW/W: desde este valor, marejadas
+    "fondo_sw_anormales": 4.0,        # sobre este valor, anormales
+    "fondo_nw_marejadas": 2.0,        # mar de fondo NW/W: desde este valor, marejadas
+    "fondo_nw_anormales_14_17": 2.5,  # con periodo de 14 a 17 s
+    "fondo_nw_anormales_18": 2.0,     # con periodo de 18 s o mas
+    "viento_nw_anormales": 3.0,       # mar de viento NW/W (solo zonas de CRITERIO_D)
+    "viento_ssw_marejadas": 3.0,      # mar de viento S/SW (solo zonas de LITORAL_CENTRAL)
+}
+# Ajustes por zona, documentados como criterio operativo del Centro. Lo que no se nombre usa el valor de arriba.
+# Ejemplo: {"V": {"fondo_sw_marejadas": 3.5, "fondo_sw_anormales": 4.5}}
+UMBRALES_ZONA = {}
+
+
+def umbral(zona, clave):
+    return UMBRALES_ZONA.get(zona, {}).get(clave, UMBRALES[clave])
 # Recorte de lectura de la grilla global (incluye Rapa Nui y la costa continental)
 SUR, NORTE, OESTE, ESTE = -50.0, -15.0, -112.0, -68.0
 ZONA_CONTIGUA_MN = 24.0
 LAT_ARICA, LAT_PENAS = -18.35, -47.8   # límite norte (frontera) y Golfo de Penas (Faro San Pedro 47°43' S)
 COSTERAS = ["I", "II", "III", "IV", "V", "VI"]
-LITORAL_CENTRAL = {"II", "III"}
+LITORAL_CENTRAL = {"I", "II", "III", "IV"}
 # Criterio d (mar de viento frontal NW/W): solo de la zona IV al norte y en las islas. Al sur, el mar de viento de 3 m
 # con los oestes es habitual y la O.P.I. fija sus umbrales con la costa de Valparaíso como referencia.
 CRITERIO_D = {"I", "II", "III", "IV", "JF", "RN"}
@@ -70,18 +88,20 @@ CRITERIOS = {
     "fuente": "O.P.I. N° 1107 de la Gobernación Marítima de Valparaíso (21 mar 2024, ver. 1.6), puntos II.2 y II.3",
     "marejadas": ["Mar de fondo del SW/W con olas de 3 a 4 m",
                   "Mar de fondo del NW/W con olas de 2,0 m o más",
-                  "Mar de viento del S/SW sobre 3 m en el litoral central (zonas II y III; criterio asociado al fortalecimiento del Anticiclón)"],
+                  "Mar de viento del S/SW sobre 3 m en las zonas I a IV (criterio asociado al fortalecimiento del Anticiclón)"],
     "anormales": ["Mar de fondo del SW/W sobre 4 m",
                   "Mar de fondo del NW/W con período de 14 a 17 s y olas de 2,5 m o más",
                   "Mar de fondo del NW/W con período de 18 s o más y olas de 2,0 m o más",
                   "Mar de viento del NW/W sobre 3,0 m (sistema frontal); se aplica de la zona IV al norte y en Juan Fernández y Rapa Nui"],
-    "notas": ["El rango de cada día es la altura significativa total (mar de viento y de fondo) del modelo: mediana y percentil 90 de los máximos diarios de los puntos de la zona, en múltiplos de 0,5 m.",
-              "La O.P.I. usa como referencia la costa de la Región de Valparaíso; aquí se aplica a toda la costa evaluada.",
+    "notas": ["La celda se pinta cuando al menos el 10 % de los puntos de la zona cumple el criterio; con un solo punto aislado no se pinta. El detalle indica cuántos puntos lo cumplen.",
+              "El rango de cada día es la altura significativa total (mar de viento y de fondo) del modelo: mediana y percentil 90 de los máximos diarios de los puntos de la zona, en múltiplos de 0,5 m.",
+              "La O.P.I. usa como referencia la costa de la Región de Valparaíso; aquí se aplica a toda la costa evaluada. Una zona puede llevar umbrales de altura propios como criterio operativo del Centro; el archivo publica los vigentes y cualquier diferencia con la O.P.I.",
               "El modelo entrega altura significativa mar afuera por partición, no la altura de las olas en la rompiente.",
               "El período de cada partición del modelo es su período medio.",
-              "Sectores de procedencia: SW/W 202,5°–292,5°, NW/W 247,5°–337,5°, S/SW 157,5°–247,5°. El sector W (247,5°–292,5°) queda en los dos criterios de mar de fondo y se aplica el más severo.",
-              "La O.P.I. N° 1107 escribe los criterios de mar de fondo de marejadas y de marejadas anormales como procedencia Norweste; aquí se aplican al sector Norweste/Weste por criterio operativo del Centro, de modo que una mar de fondo del W con 2,0 m o más también califica.",
-              "La O.P.I. exige emitir los avisos con a lo menos 48 horas de antelación; las sicigias se consideran al evaluar marejadas anormales."],
+              "Sectores de procedencia: SW/W 202,5°–292,5°, NW/W 247,5°–360°, S/SW 157,5°–247,5°. El sector W (247,5°–292,5°) queda en los dos criterios de mar de fondo y se aplica el más severo.",
+              "La O.P.I. N° 1107 escribe los criterios de mar de fondo de marejadas y de marejadas anormales como procedencia Norweste; aquí se aplican al sector Norweste/Weste por criterio operativo del Centro, de modo que una mar de fondo del W con 2,0 m o más también califica. El sector se extiende hasta los 360°, de modo que un mar de fondo del NNW (337,5°–360°) se evalúa con los mismos umbrales que el del NW: es el mismo sistema y antes quedaba sin calificar.",
+              "Si el modelo entrega un mar de fondo del NW/W de 2,0 m o más sin período, no se puede descartar que sea de 18 s o más, así que se califica como marejadas anormales y el origen lo deja anotado.",
+              "La O.P.I. exige emitir los avisos con a lo menos 48 horas de antelación. En los días de sicigia (luna nueva o llena) un día que califica como marejadas se eleva a marejadas anormales."],
 }
 
 
@@ -232,7 +252,7 @@ def sector(d):
     d %= 360
     if 202.5 <= d < 247.5: return "SW"
     if 247.5 <= d < 292.5: return "W"
-    if 292.5 <= d < 337.5: return "NW"
+    if d >= 292.5: return "NW"
     return None
 
 
@@ -251,20 +271,23 @@ def evaluar(v, zona):
             continue
         s = sector(d)
         if s in ("SW", "W"):
-            if h > 4.0: tomar(2, "Mar de fondo del SW/W", h, t, d)
-            elif h >= 3.0: tomar(1, "Mar de fondo del SW/W", h, t, d)
+            if h > umbral(zona, "fondo_sw_anormales"): tomar(2, "Mar de fondo del SW/W", h, t, d)
+            elif h >= umbral(zona, "fondo_sw_marejadas"): tomar(1, "Mar de fondo del SW/W", h, t, d)
         # El sector W cae en los dos criterios de mar de fondo: se evalúan ambos y queda el más severo
         if s in ("W", "NW"):
-            if math.isfinite(t) and ((t >= 18 and h >= 2.0) or (14 <= t < 18 and h >= 2.5)):
+            if math.isfinite(t) and ((t >= 18 and h >= umbral(zona, "fondo_nw_anormales_18"))
+                                     or (14 <= t < 18 and h >= umbral(zona, "fondo_nw_anormales_14_17"))):
                 tomar(2, "Mar de fondo del NW/W", h, t, d)
-            elif h >= 2.0:
+            elif not math.isfinite(t) and h >= umbral(zona, "fondo_nw_anormales_18"):
+                tomar(2, "Mar de fondo del NW/W (sin período: se asume el caso más severo)", h, t, d)
+            elif h >= umbral(zona, "fondo_nw_marejadas"):
                 tomar(1, "Mar de fondo del NW/W", h, t, d)
     h, t, d = v["hw"], v["tw"], v["dw"]
     if math.isfinite(h) and math.isfinite(d):
         s = sector(d)
-        if s in ("W", "NW") and h > 3.0 and zona in CRITERIO_D:
+        if s in ("W", "NW") and h > umbral(zona, "viento_nw_anormales") and zona in CRITERIO_D:
             tomar(2, "Mar de viento del NW/W", h, t, d)
-        elif zona in LITORAL_CENTRAL and 157.5 <= d % 360 < 247.5 and h > 3.0:
+        elif zona in LITORAL_CENTRAL and 157.5 <= d % 360 < 247.5 and h > umbral(zona, "viento_ssw_marejadas"):
             tomar(1, "Mar de viento del S/SW", h, t, d)
     return mejor
 
@@ -343,6 +366,19 @@ def marcar_avisos(res):
     res["avisos_revisados"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
 
 
+def subir_por_sicigia(zonas, dias_sicigia):
+    """En sicigias (luna nueva o llena) un dia que ya califica como marejadas pasa a marejadas anormales: la marea de
+    sicigia agrava el efecto en la costa. Queda anotado en el origen y en la bandera sicigia para poder distinguirlo
+    de un rojo calculado solo por el oleaje."""
+    dias = set(dias_sicigia or [])
+    for z in zonas:
+        for c in z["celdas"]:
+            if c.get("cat") == 1 and c["fecha"] in dias:
+                c["cat"] = 2
+                c["sicigia"] = True
+                c["origen"] = (c.get("origen") or "Marejadas") + " · sube a anormales por sicigia"
+
+
 # ------------------------------------------------------------ corrida
 
 def procesar(corrida):
@@ -372,6 +408,8 @@ def procesar(corrida):
     salida = []
     for k, z in zonas.items():
         celdas = {f: {"fecha": f, "cat": 0} for f in fechas}
+        puntos = {f: {1: set(), 2: set()} for f in fechas}   # puntos distintos que alcanzan cada categoria en el dia
+        mejor = {f: {1: {}, 2: {}} for f in fechas}          # el punto mas severo de cada categoria, para el detalle
         hs_dia = {}   # altura significativa total: máximo diario por punto, para el rango del día
         for fhr, campos in sorted(valores.items()):
             valido = corrida + timedelta(hours=fhr)
@@ -382,16 +420,32 @@ def procesar(corrida):
             c["plazos"] = c.get("plazos", 0) + 1
             hs = np.array([campos["hs"][i, j] for i, j in z["idx"]], dtype=float)
             hs_dia[f] = hs if f not in hs_dia else np.fmax(hs_dia[f], hs)
-            for i, j in z["idx"]:
+            for n_pt, (i, j) in enumerate(z["idx"]):
                 v = {cl: float(campos[cl][i, j]) for cl, _ in CAMPOS}
                 cat, origen, h, t, d = evaluar(v, k)
+                if not cat:
+                    continue
                 hs_ref = h if h is not None else max((x for x in (v["h1"], v["h2"], v["hw"]) if math.isfinite(x)), default=0)
-                if (cat, hs_ref) > (c["cat"], c.get("hs", -1)):
-                    c.update({"cat": cat, "hs": round(hs_ref, 1), "origen": origen,
-                              "tp": round(t, 1) if t is not None and math.isfinite(t) else None,
-                              "dir": round(d) % 360 if d is not None and math.isfinite(d) else None,
-                              "lat": round(float(lats[i, j]), 2), "lon": round(float(lons[i, j]), 2),
-                              "valido": valido.strftime("%Y-%m-%dT%H:%MZ"), "fhr": fhr})
+                # Un punto que alcanza anormales cuenta tambien para marejadas.
+                for g in range(1, cat + 1):
+                    puntos[f][g].add(n_pt)
+                    if hs_ref > mejor[f][g].get("hs", -1):
+                        mejor[f][g] = {"cat": g, "hs": round(hs_ref, 1), "origen": origen,
+                                       "tp": round(t, 1) if t is not None and math.isfinite(t) else None,
+                                       "dir": round(d) % 360 if d is not None and math.isfinite(d) else None,
+                                       "lat": round(float(lats[i, j]), 2), "lon": round(float(lons[i, j]), 2),
+                                       "valido": valido.strftime("%Y-%m-%dT%H:%MZ"), "fhr": fhr}
+        # La zona se pinta cuando el fenomeno cubre al menos COBERTURA_MIN de sus puntos, no con uno solo: en las
+        # zonas extensas un unico punto mar afuera bastaba para pintar el dia entero.
+        req = max(1, math.ceil(COBERTURA_MIN * len(z["idx"])))
+        for f, c in celdas.items():
+            for g in (2, 1):
+                if len(puntos[f][g]) >= req:
+                    c.update(mejor[f][g])
+                    c["cobertura"] = [len(puntos[f][g]), len(z["idx"])]
+                    break
+            else:
+                c["cobertura"] = [len(puntos[f][1]), len(z["idx"])]
         for f, hs in hs_dia.items():
             hs = hs[np.isfinite(hs)]
             if hs.size:
@@ -433,11 +487,13 @@ def main():
         print("Alerta de marejadas: sin corrida nueva", clave, "(avisos oficiales revisados)"); return
     fechas, zonas = procesar(corrida)
     fases, dias_sicigia = sicigias(date.fromisoformat(fechas[0]), date.fromisoformat(fechas[-1]))
+    subir_por_sicigia(zonas, dias_sicigia)
     res = {
         "version": VERSION, "formato": FORMATO, "clave": clave, "corrida": corrida.strftime("%Y-%m-%dT%HZ"),
         "generado": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "fuente": "NOAA GFS-Wave (WAVEWATCH III) 0,25°, 0–240 h cada 6 h",
         "zona_contigua_mn": ZONA_CONTIGUA_MN, "fechas": fechas, "zonas": zonas,
+        "umbrales": UMBRALES, "umbrales_zona": UMBRALES_ZONA,
         "fases_lunares": fases, "dias_sicigia": dias_sicigia, "criterios": CRITERIOS,
     }
     persistencia(res, previo)
