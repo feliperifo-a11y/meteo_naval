@@ -72,7 +72,8 @@ function instalarMalla1km(map, opc = {}) {
             if (fino) ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
           }
           if (sel >= 0) { const [a, b] = caja(sel); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y); }
-          if (ley) ley.innerHTML = `<b>Viento WRF ${esc(D.resolucion)} (kt)</b> <small>${hCorta(new Date(D.t0 + h * 36e5))} Chile</small><div class="b"></div><div class="e"><span>0</span><span>10</span><span>20</span><span>30</span><span>40+</span></div>`;
+          flechas(ctx, sz, h);
+          if (ley) ley.innerHTML = `<b>Viento WRF ${esc(D.resolucion)} (kt)</b> <small>${hCorta(new Date(D.t0 + h * 36e5))} Chile</small><div class="b"></div><div class="e"><span>0</span><span>10</span><span>20</span><span>30</span><span>40+</span></div><small>Flechas: hacia donde sopla; largo según intensidad</small>`;
         }
         ctx.setLineDash([6, 4]); ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.strokeRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y); ctx.setLineDash([]);
         if (p1.x - p0.x > 50) { ctx.font = '600 11px system-ui,sans-serif'; ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.85)'; ctx.shadowBlur = 3;
@@ -82,6 +83,35 @@ function instalarMalla1km(map, opc = {}) {
     }
   });
   const capa = new Capa();
+
+  // Flechas de dirección. Las celdas se agrupan en casillas de pantalla de ~40 px
+  // y cada casilla dibuja una flecha con el promedio vectorial de sus celdas, así
+  // el mapa no se satura al alejarse y al acercarse queda una flecha por celda.
+  // D.dir viene en decenas de grados (dirección de donde sopla, como el meteograma).
+  function flechas(ctx, sz, h) {
+    const m = capa._m, P = 40, cas = new Map(), rad = Math.PI / 180;
+    for (let k = 0; k < D.celdas.length; k++) {
+      const v = D.vel[k][h], d = D.dir[k][h]; if (v == null || d == null) continue;
+      const p = m.latLngToContainerPoint(D.celdas[k]); if (p.x < 0 || p.y < 0 || p.x > sz.x || p.y > sz.y) continue;
+      const clave = Math.floor(p.x / P) + ',' + Math.floor(p.y / P), hacia = (d * 10 + 180) * rad;
+      let c = cas.get(clave); if (!c) cas.set(clave, c = { x: 0, y: 0, e: 0, n: 0, v: 0, k: 0 });
+      c.x += p.x; c.y += p.y; c.e += Math.sin(hacia) * v; c.n += Math.cos(hacia) * v; c.v += v; c.k++;
+    }
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const c of cas.values()) {
+      const x = c.x / c.k, y = c.y / c.k, vm = c.v / c.k, mod = Math.hypot(c.e, c.n);
+      if (vm < 1 || mod < 1e-6) continue;   // calma: sin flecha
+      const ux = c.e / mod, uy = -c.n / mod, L2 = 10 + Math.min(vm, 40) * 0.45;
+      const x0 = x - ux * L2 / 2, y0 = y - uy * L2 / 2, x1 = x + ux * L2 / 2, y1 = y + uy * L2 / 2;
+      const punta = () => { ctx.beginPath(); ctx.moveTo(x1 + ux * 2, y1 + uy * 2); ctx.lineTo(x1 - ux * 6 - uy * 4, y1 - uy * 6 + ux * 4); ctx.lineTo(x1 - ux * 6 + uy * 4, y1 - uy * 6 - ux * 4); ctx.closePath(); };
+      // Halo oscuro primero, para que la flecha se lea sobre cualquier color de la escala.
+      ctx.strokeStyle = 'rgba(6,16,28,.85)'; ctx.fillStyle = 'rgba(6,16,28,.85)'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); punta(); ctx.stroke(); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); punta(); ctx.fill();
+    }
+    ctx.restore();
+  }
 
   function html(k) {
     const [la, lo] = D.celdas[k], h0 = hora(), tierra = D.tierra && D.tierra[k], f = [];
