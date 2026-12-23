@@ -23,6 +23,13 @@ if [ -n "${MN_MODELO:-}" ]; then CANDIDATOS="$MN_MODELO"
 elif [ "$RAM_GB" -ge 16 ]; then CANDIDATOS="qwen3:8b qwen3:4b-instruct-2507-q4_K_M"
 else CANDIDATOS="qwen3:4b-instruct-2507-q4_K_M qwen3:4b-instruct llama3.2:3b"; fi
 echo "Mac con $RAM_GB GB de RAM → modelo: ${CANDIDATOS%% *}"
+# Tiempo que el modelo queda en memoria tras cada consulta. Con 16 GB o más (Mac que también corre WRF)
+# se libera a los 3 min para no competir con la corrida; la siguiente pregunta tarda unos segundos más en cargar.
+# Para fijarlo a mano:  ... | MN_KEEP_ALIVE=10m bash
+if [ -n "${MN_KEEP_ALIVE:-}" ]; then KEEP="$MN_KEEP_ALIVE"
+elif [ "$RAM_GB" -ge 16 ]; then KEEP="3m"
+else KEEP="30m"; fi
+echo "Modelo en memoria tras cada consulta: $KEEP"
 
 # Python 3.9+ (el de python.org, Homebrew o las herramientas de desarrollo de Apple)
 PY=""
@@ -67,7 +74,7 @@ else
   <key>ProgramArguments</key><array><string>$OLL</string><string>serve</string></array>
   <key>EnvironmentVariables</key><dict>
     <key>OLLAMA_HOST</key><string>127.0.0.1:11434</string>
-    <key>OLLAMA_KEEP_ALIVE</key><string>30m</string>
+    <key>OLLAMA_KEEP_ALIVE</key><string>$KEEP</string>
     <key>OLLAMA_MAX_LOADED_MODELS</key><string>1</string>
     <key>OLLAMA_NUM_PARALLEL</key><string>1</string>
   </dict>
@@ -117,6 +124,7 @@ cat > "$P_ASI" <<P
     <key>MN_MODELO</key><string>$MN_MODELO</string>
     <key>MN_HOSTS</key><string>$HOSTS</string>
     <key>MN_PUERTO</key><string>$PUERTO</string>
+    <key>MN_KEEP_ALIVE</key><string>$KEEP</string>
   </dict>
   <key>RunAtLoad</key><true/><key>KeepAlive</key><true/>
   <key>StandardOutPath</key><string>$DEST/asistente.log</string>

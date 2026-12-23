@@ -21,6 +21,8 @@ curl -fsSL https://raw.githubusercontent.com/feliperifo-a11y/meteo_naval/main/ma
 
 Instala Ollama como servicio (solo `127.0.0.1`), descarga el modelo (`qwen3:4b` con 8 GB de RAM; `qwen3:8b` con 16 GB o más) y deja el asistente en `http://127.0.0.1:8765` y en la IP de Tailscale del equipo, si existe.
 
+Memoria: el modelo queda cargado 30 min tras cada consulta en equipos de 8 GB y 3 min en equipos de 16 GB o más, que también corren WRF, para no competir con la corrida. La siguiente pregunta tarda unos segundos más en cargar el modelo. Se fija con `MN_KEEP_ALIVE` (por ejemplo `... | MN_KEEP_ALIVE=10m bash`) y `/salud` muestra el valor vigente.
+
 Prueba sin modelo: `python3 asistente_local.py --probar`. Una pregunta por terminal: `python3 asistente_local.py --pregunta "…"`.
 
 ## Publicación en la página Desarrollo (botón ASISTENTE IA)
