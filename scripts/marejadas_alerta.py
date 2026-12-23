@@ -42,11 +42,12 @@ SALIDA = DATA / "marejadas_alerta.json"
 CAB = {"User-Agent": "dashboard-meteo-publico/1.0 (alerta de marejadas)"}
 TZ = ZoneInfo("America/Santiago")
 VERSION = 4     # criterios (la persistencia solo compara corridas con la misma versión)
-FORMATO = 3     # contenido del archivo; si cambia, se recalcula aunque la corrida sea la misma
+FORMATO = 4     # contenido del archivo; si cambia, se recalcula aunque la corrida sea la misma
 PLAZOS = list(range(0, 241, 6))
 DIAS = 10
 CORRIDAS_HISTORIAL = 4
 COBERTURA_MIN = 0.10   # fraccion de puntos de la zona que debe cumplir el criterio para pintar la celda
+TP_ALTURA_MIN = 0.5    # altura minima de una particion de mar de fondo para que su periodo cuente (m)
 # Umbrales de altura de la O.P.I. N° 1107 (metros). Las bandas de periodo son doctrina y no se tocan aqui.
 UMBRALES = {
     "fondo_sw_marejadas": 3.0,        # mar de fondo SW/W: desde este valor, marejadas
@@ -93,7 +94,8 @@ CRITERIOS = {
                   "Mar de fondo del NW/W con período de 14 a 17 s y olas de 2,5 m o más",
                   "Mar de fondo del NW/W con período de 18 s o más y olas de 2,0 m o más",
                   "Mar de viento del NW/W sobre 3,0 m (sistema frontal); se aplica de la zona IV al norte y en Juan Fernández y Rapa Nui"],
-    "notas": ["La celda se pinta cuando al menos el 10 % de los puntos de la zona cumple el criterio; con un solo punto aislado no se pinta. El detalle indica cuántos puntos lo cumplen.",
+    "notas": ["El período que muestra la celda es el del tren más largo del día: el mayor período entre las particiones de mar de fondo de al menos 0,5 m, tomado como percentil 90 entre los puntos de la zona. Se muestra aunque no haya marejadas, porque un tren largo con poca altura es el anticipo de un evento.",
+              "La celda se pinta cuando al menos el 10 % de los puntos de la zona cumple el criterio; con un solo punto aislado no se pinta. El detalle indica cuántos puntos lo cumplen.",
               "El rango de cada día es la altura significativa total (mar de viento y de fondo) del modelo: mediana y percentil 90 de los máximos diarios de los puntos de la zona, en múltiplos de 0,5 m.",
               "La O.P.I. usa como referencia la costa de la Región de Valparaíso; aquí se aplica a toda la costa evaluada. Una zona puede llevar umbrales de altura propios como criterio operativo del Centro; el archivo publica los vigentes y cualquier diferencia con la O.P.I.",
               "El modelo entrega altura significativa mar afuera por partición, no la altura de las olas en la rompiente.",
@@ -410,6 +412,7 @@ def procesar(corrida):
         celdas = {f: {"fecha": f, "cat": 0} for f in fechas}
         puntos = {f: {1: set(), 2: set()} for f in fechas}   # puntos distintos que alcanzan cada categoria en el dia
         mejor = {f: {1: {}, 2: {}} for f in fechas}          # el punto mas severo de cada categoria, para el detalle
+        tp_punto = {f: {} for f in fechas}                   # periodo del tren mas largo visto en cada punto
         hs_dia = {}   # altura significativa total: máximo diario por punto, para el rango del día
         for fhr, campos in sorted(valores.items()):
             valido = corrida + timedelta(hours=fhr)
@@ -423,6 +426,10 @@ def procesar(corrida):
             for n_pt, (i, j) in enumerate(z["idx"]):
                 v = {cl: float(campos[cl][i, j]) for cl, _ in CAMPOS}
                 cat, origen, h, t, d = evaluar(v, k)
+                largo = max((tp for hp, tp in ((v["h1"], v["t1"]), (v["h2"], v["t2"]))
+                             if math.isfinite(hp) and hp >= TP_ALTURA_MIN and math.isfinite(tp)), default=None)
+                if largo is not None and largo > tp_punto[f].get(n_pt, 0):
+                    tp_punto[f][n_pt] = largo
                 if not cat:
                     continue
                 hs_ref = h if h is not None else max((x for x in (v["h1"], v["h2"], v["hw"]) if math.isfinite(x)), default=0)
@@ -446,6 +453,9 @@ def procesar(corrida):
                     break
             else:
                 c["cobertura"] = [len(puntos[f][1]), len(z["idx"])]
+        for f, c in celdas.items():
+            tps = sorted(tp_punto[f].values())
+            c["tp_largo"] = round(tps[min(int(len(tps) * 0.9), len(tps) - 1)], 1) if tps else None
         for f, hs in hs_dia.items():
             hs = hs[np.isfinite(hs)]
             if hs.size:

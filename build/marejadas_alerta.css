@@ -20,7 +20,7 @@
 .mar-sic{display:block;font-size:11px;line-height:1;color:#7a5cc8}
 .mar-tabla td{padding:0;border:0;background:none}
 .mar-tabla tr:hover td,.mar-tabla tr:hover th{background:none}
-.mar-c{width:100%;min-width:0;height:30px;box-sizing:border-box;border:1px solid var(--line);border-radius:5px;background:var(--chip);color:var(--ink);font:700 11px/1 system-ui,sans-serif;cursor:pointer;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.mar-c{width:100%;min-width:0;height:42px;box-sizing:border-box;border:1px solid var(--line);border-radius:5px;background:var(--chip);color:var(--ink);font:700 11px/1 system-ui,sans-serif;cursor:pointer;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
 .mar-c small{font-size:8.5px;font-weight:500;opacity:.85}
 .mar-c.m1,.mar-ley i.m1{background:#f2a900;border-color:#c98c00;color:#1b1200}
 .mar-c.m2,.mar-ley i.m2{background:#c62828;border-color:#8e1b1b;color:#fff}
@@ -36,9 +36,12 @@
 .mar-crit{font-size:12px;margin-top:8px;border-top:1px solid var(--line);padding-top:6px}.mar-crit summary{cursor:pointer;font-weight:600}
 .mar-crit ul{margin:2px 0 6px;padding-left:18px}.mar-crit p{margin:6px 0 2px}
 @media (max-width:1050px){#mapWrap .mar-card{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:62%}#mapWrap .mar-card.mar-minimizada{top:auto;bottom:8px}#mapWrap.mar-abierto .uv-panel{right:10px;bottom:calc(62% + 16px)}}
-@media (max-width:600px){.mar-c{height:32px}.mar-tabla{font-size:10.5px}.mar-tabla thead tr:first-child th{font-size:9px;letter-spacing:0}}
+@media (max-width:600px){.mar-c{height:44px}.mar-tabla{font-size:10.5px}.mar-tabla thead tr:first-child th{font-size:9px;letter-spacing:0}}
 /* Rango del día dentro de cada celda (oleaje en m o viento en kt) */
 .mar-c{height:36px}.mar-c b{font-size:11px;line-height:1}
 .mar-c small.mar-rg{font-size:9.5px;font-weight:600;opacity:1;line-height:1.05;letter-spacing:-.2px;white-space:nowrap;color:inherit}
 .mar-c.m0 small.mar-rg,.mar-c.v0 small.mar-rg{color:var(--muted)}
-@media (max-width:600px){.mar-c{height:38px}.mar-c small.mar-rg{font-size:8.5px;white-space:normal;overflow-wrap:anywhere}}
+.mar-c small.mar-tp{display:block;font-size:8.5px;font-weight:600;line-height:1.05;letter-spacing:-.2px;white-space:nowrap;opacity:.72;color:inherit}
+.mar-c small.mar-tp.largo{opacity:1;font-weight:800;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:1.5px}
+.mar-c.m0 small.mar-tp,.mar-c.v0 small.mar-tp{color:var(--muted)}
+@media (max-width:600px){.mar-c{height:44px}.mar-c small.mar-rg{font-size:8px;white-space:nowrap;letter-spacing:-.3px}.mar-c small.mar-tp{font-size:7.5px}}
