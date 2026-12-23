@@ -31,6 +31,8 @@ except Exception:  # pragma: no cover
     TZ = timezone(timedelta(hours=-3))
 
 MODELO = os.environ.get("MN_MODELO", "qwen3:4b-instruct-2507-q4_K_M")
+# Cuánto tiempo queda el modelo en memoria tras cada consulta (corto si el Mac también corre WRF).
+KEEP_ALIVE = os.environ.get("MN_KEEP_ALIVE", "30m")
 OLLAMA = os.environ.get("MN_OLLAMA", "http://127.0.0.1:11434").rstrip("/")
 PUERTO = int(os.environ.get("MN_PUERTO", "8765"))
 HOSTS = [h.strip() for h in os.environ.get("MN_HOSTS", "127.0.0.1").split(",") if h.strip()]
@@ -51,7 +53,7 @@ def origen_local(o):
 
 HORIZONTE_DIAS = 5          # el sitio publica viento y oleaje de 0 a 120 h
 MAX_RONDAS = 4              # llamadas a herramientas por pregunta
-VERSION = "2.7"
+VERSION = "2.8"
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 
 
@@ -1164,7 +1166,7 @@ Reglas obligatorias:
 
 def _ollama(mensajes):
     cuerpo = {"model": MODELO, "messages": mensajes, "tools": ESQUEMA, "stream": False, "think": False,
-              "keep_alive": "30m", "options": {"temperature": 0.2, "num_ctx": 8192}}
+              "keep_alive": KEEP_ALIVE, "options": {"temperature": 0.2, "num_ctx": 8192}}
     req = urllib.request.Request(OLLAMA + "/api/chat", data=json.dumps(cuerpo).encode(),
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=300) as r:
@@ -1675,7 +1677,7 @@ class Manejador(BaseHTTPRequestHandler):
         if ruta in ("/", "/index.html"):
             self._enviar(200, PAGINA, "text/html; charset=utf-8")
         elif ruta == "/salud":
-            self._enviar(200, {"ok": True, "modelo": MODELO, "ollama": ollama_ok(), "version": VERSION, "whatsapp": bool(wa_config())})
+            self._enviar(200, {"ok": True, "modelo": MODELO, "ollama": ollama_ok(), "version": VERSION, "keep_alive": KEEP_ALIVE, "whatsapp": bool(wa_config())})
         elif ruta == "/whatsapp":   # verificación del webhook al configurarlo en Meta
             q = dict(urllib.parse.parse_qsl(self.path.split("?", 1)[1] if "?" in self.path else ""))
             cfg = wa_config()
