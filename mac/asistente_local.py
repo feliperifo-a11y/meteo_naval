@@ -106,7 +106,7 @@ def open_meteo(base, params, ttl=900):
 ALIAS = [(r"\bvalpo\b", "valparaiso"), (r"\bthno\b", "talcahuano"), (r"\b(pmo|pto montt)\b", "puerto montt"),
          (r"\bpta arenas\b", "punta arenas"), (r"\bantofa\b", "antofagasta"), (r"\biqq\b", "iquique"),
          (r"\bsan anto\b", "san antonio"), (r"\b(juan fernandez|archipielago juan fernandez)\b", "robinson crusoe"),
-         (r"\b(rapa nui|isla de pascua|pascua)\b", "isla pascua"), (r"\b(pto|pta)\b", lambda m: "puerto" if m.group(1) == "pto" else "punta")]
+         (r"\b(rapa nui|isla de pascua|pascua|hanga roa)\b", "isla pascua"), (r"\b(pto|pta)\b", lambda m: "puerto" if m.group(1) == "pto" else "punta")]
 
 
 def norm(s):
