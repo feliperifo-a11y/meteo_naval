@@ -71,10 +71,12 @@ jobs:
           WL_API_KEY: ${{ secrets.WL_API_KEY }}
           WL_API_SECRET: ${{ secrets.WL_API_SECRET }}
           DEPURAR_IFOP: "1"
-        run: python scripts/colector.py
+        run: |
+          python scripts/colector.py
+          python scripts/vigencia_datos.py copiar
 
-      # Un pull con autostash que falla deja marcas de conflicto dentro de los JSON de datos:
-      # se reponen desde la última versión confirmada para que los pasos siguientes no lean basura.
+      # Un archivo de datos dañado se repone desde la última versión confirmada para que los pasos siguientes no lean
+      # basura. Antes de publicar, vigencia_datos.py comprueba que avisos y estaciones no hayan retrocedido.
       - name: Sanear los datos
         continue-on-error: true
         run: python scripts/sanear_datos.py
@@ -241,13 +243,9 @@ jobs:
         continue-on-error: true
         timeout-minutes: 2
         run: |
-          if [ -n "$(git status --porcelain data/evaluacion/profesional.jsonl data/evaluacion/pares.jsonl data/evaluacion/borradores.jsonl data/evaluacion/mos_ecmwf.jsonl data/evaluacion/mos_ww3.jsonl data/evaluacion/boyas_obs.jsonl)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            for f in profesional pares borradores mos_ecmwf mos_ww3 boyas_obs; do [ -f "data/evaluacion/$f.jsonl" ] && git add "data/evaluacion/$f.jsonl"; done
-            git commit -m "Archivo de boletines, pares y datos MOS para aprendizaje WRF + IA"
-            for i in 1 2 3; do git pull --rebase --autostash --quiet origin main && git push --quiet origin HEAD:main && break; sleep 5; done
-          fi
+          # Se guarda desde una carpeta aparte: un choque con main no debe tocar los datos que se van a publicar.
+          python scripts/guardar_en_repo.py "Archivo de boletines, pares y datos MOS para aprendizaje WRF + IA" \
+            data/evaluacion/{profesional,pares,borradores,mos_ecmwf,mos_ww3,boyas_obs}.jsonl
 
       - name: Alerta preventiva de viento a 10 días (ECMWF 0–240 h y PD OPE-07)
         # Usa data/ecmwf y data/ecmwf_ext de los pasos anteriores; con corrida nueva (o al sumarse 126–240 h) recalcula, si no, solo revisa los avisos oficiales vigentes.
@@ -275,13 +273,7 @@ jobs:
         timeout-minutes: 15
         run: |
           python scripts/trombas_avisos.py
-          if [ -n "$(git status --porcelain data/trombas_avisos.json)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add data/trombas_avisos.json
-            git commit -m "Archivo de avisos de trombas: parámetros del modelo"
-            for i in 1 2 3; do git pull --rebase --autostash --quiet origin main && git push --quiet origin HEAD:main && break; sleep 5; done
-          fi
+          python scripts/guardar_en_repo.py "Archivo de avisos de trombas: parámetros del modelo" data/trombas_avisos.json
 
       - name: Fondos de relieve para la carta polar y las cartas de hielo (solo si faltan o cambia la proyección)
         continue-on-error: true
@@ -300,6 +292,7 @@ jobs:
       - name: Construir la página
         run: |
           python scripts/sanear_datos.py
+          python scripts/vigencia_datos.py verificar
           python scripts/construir_index.py
           mkdir -p _site/data/geo
           cp index.html movil.html dashboard.html carta.html rutas.html casosar.html ia.html wrfia.html monan.html minera.html rapanui.html pronosticos.html hielos.html nuevo.html sitemap.xml robots.txt version.txt sw.js sw-app.js favicon.ico apple-touch-icon.png apple-touch-icon-precomposed.png _site/
