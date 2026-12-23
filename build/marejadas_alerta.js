@@ -31,7 +31,7 @@ function crearAlertaMarejadas(L, map, h) {
       <button type="button" class="mar-min" aria-label="Minimizar panel" title="Minimizar / ampliar">▾</button><button type="button" class="mar-cerrar" aria-label="Cerrar panel">✕</button></div>
     <p class="mar-sub" aria-live="polite">Cargando…</p>
     <div class="mar-tabla-wrap"></div>
-    <div class="mar-ley"><span><i class="m1"></i>Marejadas</span><span><i class="m2"></i>Marejadas anormales</span><span><i class="mav"></i>Aviso oficial vigente</span><span><b>☾</b> Sicigias (±1 día)</span><span><b>2/3</b> rango de oleaje del día (m)</span></div>
+    <div class="mar-ley"><span><i class="m1"></i>Marejadas</span><span><i class="m2"></i>Marejadas anormales</span><span><i class="mav"></i>Aviso oficial vigente</span><span><b>☾</b> Sicigias (±1 día)</span><span><b>20 s</b> tren más largo del día</span><span><b>2/3</b> rango de oleaje del día (m)</span></div>
     <div class="mar-det" aria-live="polite"><p class="mar-ayuda">Selecciona un día para ver el oleaje que lo determina y los puntos evaluados en el mapa.</p></div>
     <details class="mar-crit"><summary>Criterios y fuentes</summary><div></div></details>`;
   const wrap = document.getElementById('mapWrap');
@@ -79,9 +79,9 @@ function crearAlertaMarejadas(L, map, h) {
       idxs.forEach(([f, i]) => {
         const c = z.celdas[i], k = CAT[c.cat] || CAT[0], p = c.persistencia || [0, 0];
         const esSel = sel && sel[0] === zi && sel[1] === i;
-        const tit = `${z.nombre} · ${fechaLarga(f)}: ${k.txt}${c.cat ? ` (${num(c.hs)} m, ${c.origen})` : ''}${c.rango ? ` · oleaje ${rangoTxt(c)} m` : ''}${c.cat && p[1] > 1 ? ` · ${p[0]} de ${p[1]} corridas` : ''}${c.aviso ? ' · aviso oficial vigente' : ''}`;
+        const tit = `${z.nombre} · ${fechaLarga(f)}: ${k.txt}${c.cat ? ` (${num(c.hs)} m, ${c.origen})` : ''}${c.rango ? ` · oleaje ${rangoTxt(c)} m` : ''}${c.tp_largo ? ` · tren más largo ${Math.round(c.tp_largo)} s` : ''}${c.cat && p[1] > 1 ? ` · ${p[0]} de ${p[1]} corridas` : ''}${c.aviso ? ' · aviso oficial vigente' : ''}`;
         html += `<td><button type="button" class="mar-c ${k.cls}${c.aviso ? ' mav' : ''}${esSel ? ' sel' : ''}" data-z="${zi}" data-i="${i}" title="${escH(tit)}" aria-label="${escH(tit)}">`
-          + `${k.corto ? `<b>${k.corto}</b>` : ''}${c.rango ? `<small class="mar-rg">${rangoTxt(c)}</small>` : ''}</button></td>`;
+          + `${k.corto ? `<b>${k.corto}</b>` : ''}${c.rango ? `<small class="mar-rg">${rangoTxt(c)}</small>` : ''}${c.tp_largo ? `<small class="mar-tp${c.tp_largo >= 14 ? ' largo' : ''}">${Math.round(c.tp_largo)} s</small>` : ''}</button></td>`;
       });
       html += '</tr>';
     });
@@ -106,6 +106,7 @@ function crearAlertaMarejadas(L, map, h) {
       t += `<dl><dt>Origen</dt><dd>${escH(c.origen)}</dd>`
         + `<dt>Altura significativa</dt><dd>${num(c.hs)} m (${escH(escala(c.hs))})</dd>`
         + (c.rango ? `<dt>Oleaje en la zona</dt><dd>${rangoTxt(c)} m (${escH(escala(c.rango[0]))} a ${escH(escala(c.rango[1]))})</dd>` : '')
+        + (c.tp_largo ? `<dt>Tren más largo</dt><dd>${Math.round(c.tp_largo)} s${c.tp_largo >= 14 ? ' · mar de fondo de período largo' : ''}</dd>` : '')
         + `<dt>Período medio</dt><dd>${c.tp == null ? '–' : num(c.tp) + ' s'}</dd>`
         + `<dt>Procedencia</dt><dd>${c.dir == null ? '–' : c.dir + '° (' + rosa(c.dir) + ')'}</dd>`
         + `<dt>Punto del máximo</dt><dd>${dm(c.lat, 'N', 'S')} · ${dm(c.lon, 'E', 'W')}</dd>`
