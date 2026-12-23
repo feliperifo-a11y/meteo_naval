@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Rapa Nui · El tiempo en la isla · MeteoIA</title>
+<link rel="icon" type="image/png" href="app/ic-192.png">
+<meta name="theme-color" content="#0d2238">
+<style>/*LEAFLET_CSS*/</style>
+<style>
+:root{--bg:#0a1a2c;--card:#0b1d31;--line:#1e3a58;--ink:#e8f1fb;--mut:#a5b9ce;--acc:#2f8cff;--chip:#0f2a45}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+a{color:#7fb8ff}button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid #ffd54a;outline-offset:2px}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:#0d2238;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.marca{background:#fff;border-radius:9px;padding:4px 8px;flex:none}.marca img{height:38px;display:block}
+.tit{flex:1;min-width:200px}.tit h1{margin:0;font-size:21px;line-height:1.2}.tit div{font-size:13px;color:var(--mut)}
+.btn{border:1px solid var(--line);background:var(--chip);border-radius:8px;padding:8px 12px;font-weight:600;font-size:13.5px;cursor:pointer;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:#4d7196}
+.banda{padding:10px 16px;font-size:14px}.aviso{background:#f2a900;color:#221600}.aviso a{color:#221600;font-weight:700}.err{background:#8f2416;color:#fff}
+main{max-width:1400px;margin:0 auto;padding:14px 16px 20px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+main>*{min-width:0}.todo{grid-column:1/-1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+h2{margin:0 0 8px;font-size:17px}h3{margin:0;font-size:14px}
+.nota{font-size:13px;color:var(--mut);margin:8px 0 0}
+#dias{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px}
+.dia{background:var(--chip);border:1px solid var(--line);border-radius:9px;padding:8px 4px;cursor:pointer;text-align:center;min-width:0}
+.dia b{display:block;font-size:14px}.dia span{display:block;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.dia[aria-pressed=true]{background:#1b5fb8;border-color:#7fb8ff}.dia[aria-pressed=true] span{color:#fff}
+#lugares{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.lugar{display:flex;flex-direction:column;justify-content:flex-start;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:13px 16px;cursor:pointer}
+.lugar[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.lugar>b{font-size:18px;display:block}.lugar>small{color:var(--mut);font-size:13px}
+.cifras{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:10px 0}
+.cifras>span{display:block;font-size:13px;color:var(--mut)}.cifras strong{display:block;color:var(--ink);font-size:23px;line-height:1.2;font-weight:650}
+.lin{display:block;font-size:13.5px;margin-top:3px}.lin i{font-style:normal;color:var(--mut)}
+.ahora{display:block;margin-top:9px;padding-top:8px;border-top:1px solid var(--line);font-size:13.5px}
+#mapCard{padding:0;overflow:hidden;display:flex;flex-direction:column}
+#mapCard .fila{display:flex;gap:8px;flex-wrap:wrap;padding:12px 14px}
+#map{flex:1;min-height:440px;background:#0b2a44}
+.leaflet-container{font:12px system-ui}.leaflet-control-attribution{background:#081a2ccc!important;color:#a5b9ce}.leaflet-control-attribution a{color:#9fcbff}
+.pt{position:absolute;white-space:nowrap}
+.pt i{position:absolute;width:14px;height:14px;left:-7px;top:-7px;border-radius:50%;background:#ffd54a;border:2px solid #10202f}
+.pt div{position:absolute;background:#081a2cf2;border:1px solid #ffffff55;border-radius:8px;padding:4px 9px;color:#fff;font-size:12.5px;line-height:1.35;cursor:pointer}
+.pt div b{display:block;font-size:13.5px}.pt.sel div{background:#1b5fb8;border-color:#fff}
+.pt .no{left:-58px;bottom:12px}.pt .n{left:-40px;bottom:12px}.pt .se{left:9px;top:11px}
+.sitio{color:#fff;font:600 11.5px system-ui;text-shadow:0 0 3px #000,0 0 3px #000,0 0 5px #000;white-space:nowrap}
+.sitio::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #10202f;margin-right:5px;vertical-align:1px}
+.lejos .cerca{display:none}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--mut);font-size:12.5px;font-weight:600;vertical-align:bottom}th:first-child,td:first-child{text-align:left}
+#semana tr.sel td{background:#143456}#semana tbody tr{cursor:pointer}#semana button{background:none;border:0;padding:0;font-weight:600;cursor:pointer;text-align:left}
+#gr{display:grid;grid-template-columns:1fr 1fr;gap:16px 24px;margin-top:12px}
+#gr svg{display:block;width:100%;touch-action:pan-y}#gr text{fill:var(--mut);font:11.5px system-ui}
+#gr .uni{color:var(--mut);font-weight:400;font-size:13px}
+#tip{position:fixed;z-index:3000;pointer-events:none;background:#06121ff5;border:1px solid #3a5f86;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.5}
+.mejor{padding:9px 12px;background:var(--chip);border-radius:8px;font-size:14px}
+summary{cursor:pointer;font-weight:600}details{margin-top:12px}li{margin:4px 0}ul{padding-left:18px;margin:8px 0 0;font-size:13.5px}
+#acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.act{background:var(--chip);border:1px solid var(--line);border-left:5px solid #6d86a0;border-radius:8px;padding:10px 12px}
+.act.n0{border-left-color:#2fae68}.act.n1{border-left-color:#f2a900}.act.n2{border-left-color:#ff6a55}
+.act h3{font-size:15px}.act .est{font-weight:700;font-size:13px;margin:2px 0}.act p{margin:3px 0 0;font-size:13.5px}.act small{color:var(--mut);font-size:12.5px}
+#matriz td,#matriz th{text-align:center;padding:7px 4px}#matriz td:first-child,#matriz th:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
+#matriz b{display:inline-block;min-width:26px;border-radius:5px;padding:1px 5px}#matriz .n0{background:#1d6b3f;color:#fff}#matriz .n1{background:#f2a900;color:#221600}#matriz .n2{background:#c93420;color:#fff}#matriz .sel{outline:1px solid #7fb8ff}
+#boletin{white-space:pre-wrap;font:14px/1.5 system-ui;background:var(--chip);border-radius:8px;padding:12px;margin:10px 0 0}.fila2{display:flex;gap:8px;flex-wrap:wrap}.btn[aria-pressed=true]{background:#1b5fb8;border-color:#7fb8ff}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px}.dos p{margin:4px 0;font-size:14px}.crudo{font:12.5px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;color:#cfe0f0}
+footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 74px}
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr);padding:10px}#lugares{grid-template-columns:1fr}#map{min-height:360px}}
+@media(max-width:980px){#acts{grid-template-columns:1fr 1fr!important}}
+@media(max-width:640px){#acts{grid-template-columns:1fr!important}#dias{gap:4px;grid-template-columns:repeat(5,minmax(0,1fr))}.dia{padding:7px 1px}.dia b{font-size:12px}.dia span{font-size:11.5px;letter-spacing:-.4px;white-space:nowrap}.dia b{white-space:nowrap;letter-spacing:-.3px}#semana{font-size:12.5px}#semana th,#semana td{padding:8px 3px}#mapCard .btn{padding:7px 8px;font-size:12.5px}#mapCard .fila{gap:6px;padding:10px 8px}#gr,.dos{grid-template-columns:minmax(0,1fr)}.card{padding:12px}th,td{padding:8px 5px}.pt div{font-size:11.5px;padding:3px 7px}.pt div b{font-size:12.5px}#map{min-height:330px}}
+</style>
+</head>
+<body>
+<header>
+  <a class="marca" href="./" title="Ir a MeteoIA"><img src="app/logo-meteoia.png" alt="MeteoIA"></a>
+  <div class="tit"><h1>Rapa Nui · El tiempo en la isla</h1><div id="act" role="status">Cargando pronóstico…</div></div>
+  <a class="btn" href="dashboard.html">← Desarrollo</a>
+</header>
+<div id="avisos"></div>
+<div class="banda err" id="err" role="alert" hidden></div>
+<main>
+  <section id="dias" class="todo" aria-label="Elegir día"></section>
+  <section id="lugares" class="todo" aria-label="Pronóstico por lugar"></section>
+  <section class="card todo">
+    <h2 id="actTit">Qué hacer</h2>
+    <div id="acts"></div>
+    <div class="scroll" tabindex="0"><table id="matriz"></table></div>
+    <p class="nota"><b class="ley">✓</b> favorable · <b>~</b> con reparos · <b>✕</b> poco favorable, según el pronóstico. Desde el octavo día es solo tendencia. Son sugerencias automáticas: no indican que una actividad sea segura. Los avisos oficiales y las decisiones de la Capitanía de Puerto, el operador y el guía prevalecen siempre.</p>
+    <details><summary>Criterios usados</summary><ul id="crit"></ul></details>
+  </section>
+  <section class="card" id="mapCard">
+    <div class="fila"><button type="button" class="btn" data-v="isla">Toda la isla</button><button type="button" class="btn" data-v="hr">Hanga Roa y Mataveri</button><button type="button" class="btn" data-v="an">Anakena</button></div>
+    <div id="map" role="application" aria-label="Mapa de Rapa Nui con el pronóstico de cada lugar"></div>
+  </section>
+  <section class="card">
+    <h2 id="semTit">Próximos 10 días</h2>
+    <div class="scroll" tabindex="0"><table id="semana"></table></div>
+    <p class="nota">Lluvia en mm: menor y mayor valor entre los modelos ECMWF, GFS e ICON (ICON no llega a los últimos días). Un rango amplio indica que la cantidad todavía es incierta. Probabilidad: máxima horaria del día.</p>
+  </section>
+  <section class="card todo">
+    <h2 id="horTit">Hora a hora</h2>
+    <div class="mejor" id="mejor"></div>
+    <div id="gr"></div>
+    <details><summary>Ver los datos en tabla</summary><div class="scroll"><table id="horas"></table></div></details>
+  </section>
+  <section class="card"><h2>Mar abierto frente a la costa</h2><div class="scroll"><table id="mar"></table></div>
+    <p class="nota">Altura significativa en mar abierto, en rangos de 1 m, con la escala de la Armada de Chile. No describe la rompiente ni las corrientes en la playa y no indica si el baño es seguro. Antes de entrar al mar, consulte a la Capitanía de Puerto.</p></section>
+  <section class="card"><h2>Aeropuerto Mataveri (SCIP)</h2><div id="aero"></div></section>
+  <section class="card todo"><h2>Boletín para recepción</h2>
+    <div class="fila2"><button type="button" class="btn" data-l="es" aria-pressed="true">Español</button><button type="button" class="btn" data-l="en" aria-pressed="false">English</button><button type="button" class="btn" id="copiar">Copiar texto</button></div>
+    <div id="boletin"></div></section>
+  <section class="card todo"><h2>Fuentes y alcance</h2>
+    <ul>
+      <li><b>Pronóstico:</b> ECMWF IFS, malla de 9 km, vía <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). <span id="corrida"></span> La probabilidad de lluvia proviene del conjunto de ECMWF.</li>
+      <li><b>Hanga Roa y Mataveri</b> están a unos 2 km y comparten la misma celda del modelo. Su pronóstico de lluvia, humedad y viento es el mismo; solo cambia la temperatura, corregida por altitud. Anakena usa otra celda.</li>
+      <li>El modelo no resuelve los chubascos aislados ni el efecto de los cerros de la isla.</li>
+      <li><b>Condiciones actuales:</b> estación de la Capitanía de Puerto en Hanga Roa y METAR del aeropuerto. Anakena no tiene estación.</li>
+      <li><b>Mapa:</b> © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>; relieve de Terrain Tiles (Mapzen/AWS).</li>
+      <li>Pronóstico automático e informativo. No reemplaza los avisos y pronósticos oficiales.</li>
+    </ul></section>
+</main>
+<footer>CF Felipe Rifo Espósito · Comentarios y sugerencias: <a href="mailto:feliperifo@gmail.com">feliperifo@gmail.com</a></footer>
+<div id="tip" hidden></div>
+<script>/*LEAFLET_JS*/</script>
+<script>/*DATA*/</script>
+<script>
+"use strict";
+const TZ = 'Pacific/Easter', $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// El orden de los puntos es el mismo en las consultas de abajo.
+const LUGARES = [
+  { id: 'hr', nombre: 'Hanga Roa', sub: 'Pueblo, caleta y Tahai', pos: [-27.1481, -109.4300], lado: 'no', costa: 0 },
+  { id: 'an', nombre: 'Anakena', sub: 'Playa y Ahu Nau Nau', pos: [-27.0738, -109.3232], lado: 'n', costa: 1 },
+  { id: 'mt', nombre: 'Mataveri', sub: 'Aeropuerto, acceso a Orongo', pos: [-27.1648, -109.4218], lado: 'se', costa: 0 },
+];
+// scripts/rapanui.py lee estas direcciones para la copia de respaldo.
+const CONSULTAS = {
+  tiempo: 'https://api.open-meteo.com/v1/forecast?latitude=-27.1481,-27.0738,-27.1648&longitude=-109.43,-109.3232,-109.4218&hourly=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation_probability,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover&daily=sunrise,sunset&wind_speed_unit=kn&timezone=Pacific/Easter&forecast_days=10&models=ecmwf_ifs',
+  modelos: 'https://api.open-meteo.com/v1/forecast?latitude=-27.1481,-27.0738,-27.1648&longitude=-109.43,-109.3232,-109.4218&daily=precipitation_sum&timezone=Pacific/Easter&forecast_days=10&models=ecmwf_ifs,gfs_seamless,icon_seamless',
+  uv: 'https://api.open-meteo.com/v1/forecast?latitude=-27.1481&longitude=-109.43&daily=uv_index_max&timezone=Pacific/Easter&forecast_days=10',
+  mar: 'https://marine-api.open-meteo.com/v1/marine?latitude=-27.15,-27.05&longitude=-109.47,-109.32&hourly=wave_height,wave_period,wave_direction,sea_surface_temperature&timezone=Pacific/Easter&forecast_days=10&cell_selection=sea',
+  corrida: 'https://api.open-meteo.com/data/ecmwf_ifs/static/meta.json',
+};
+const PROB_SECA = 30;   // % bajo el cual una hora se muestra como "seca"; criterio propio de presentación
+const HORAS_AVISOS = 6;  // antigüedad máxima de avisos.json para afirmar que no hay avisos
+let D = null, LOCAL = {}, dia = 0, lugar = 0, map = null, marcas = [];
+
+const horaIsla = (d, o) => new Intl.DateTimeFormat('es-CL', { timeZone: TZ, ...o }).format(d);
+const hhmm = d => horaIsla(d, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const hoyIsla = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const nf = (v, n = 0) => v.toLocaleString('es-CL', { minimumFractionDigits: n, maximumFractionDigits: n });
+const rosa = g => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((g % 360) + 360) % 360 / 45) % 8];
+const nomDia = (f, i, largo) => { const s = new Date(f + 'T12:00Z').toLocaleDateString('es-CL', { timeZone: 'UTC', weekday: largo ? 'long' : 'short', day: 'numeric', ...(largo ? { month: 'long' } : {}) }).replace(/[.,]/g, ''); return f === hoyIsla() ? (largo ? 'hoy, ' + s : 'Hoy') : s; };
+const estadoMar = h => h < .5 ? 'Rizada' : h < 1.25 ? 'Marejadilla' : h < 2.5 ? 'Marejada' : h < 4 ? 'Gruesa' : h <= 6 ? 'Muy gruesa' : 'Sobre 6 m';
+const val = a => a.filter(x => x != null);
+const rango = (a, u = '') => { a = val(a); if (!a.length) return 's/d'; const x = Math.round(Math.min(...a)), y = Math.round(Math.max(...a)); return (x === y ? x : x + '–' + y) + u; };
+
+// ==== Datos ====
+async function pedir(u) { const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); try { const r = await fetch(u, { signal: c.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); } }
+const leerLocal = f => pedir('data/' + f + '?t=' + Math.floor(Date.now() / 3e5)).catch(() => null);
+
+/** Resumen de un día en un lugar. Viento: horas con luz; el resto, las 24 horas. */
+function resumen(l, i) {
+  const h = D.tiempo[l].hourly, f = D.fechas[i], k = h.time.map((t, j) => t.startsWith(f) ? j : -1).filter(j => j >= 0);
+  const sol = [D.tiempo[l].daily.sunrise[i], D.tiempo[l].daily.sunset[i]].map(s => s.slice(11));
+  const luz = k.filter(j => h.time[j].slice(11) >= sol[0] && h.time[j].slice(11) <= sol[1]);
+  const col = (n, q = k) => q.map(j => h[n][j]);
+  const mm = val(['ecmwf_ifs', 'gfs_seamless', 'icon_seamless'].map(m => D.modelos[l].daily['precipitation_sum_' + m]?.[i]));
+  let u = 0, v = 0; for (const j of luz) if (h.wind_direction_10m[j] != null) { const a = h.wind_direction_10m[j] * Math.PI / 180; u += Math.sin(a) * h.wind_speed_10m[j]; v += Math.cos(a) * h.wind_speed_10m[j]; }
+  const p = val(col('precipitation_probability')), n = val(col('cloud_cover', luz));
+  return { k, luz, sol, t: col('temperature_2m'), hr: col('relative_humidity_2m'), st: col('apparent_temperature', luz), v: col('wind_speed_10m', luz), g: Math.round(Math.max(...val(col('wind_gusts_10m', luz)))),
+    dir: Math.atan2(u, v) * 180 / Math.PI, prob: p.length ? Math.round(Math.max(...p)) : null, mm, nub: n.length ? n.reduce((a, b) => a + b, 0) / n.length : null };
+}
+const txtMm = m => { if (!m.length) return 's/d'; const a = Math.min(...m), b = Math.max(...m); return b < .1 ? '0' : Math.round(a) === Math.round(b) && b >= 1 ? nf(b) : b < 1 ? '<1' : (a < 1 ? '0' : nf(a)) + '–' + nf(b); };
+const pct = p => p == null ? 's/d' : p + ' %';
+const cielo = n => n == null ? '' : n < 25 ? 'Mayormente despejado' : n < 50 ? 'Nubosidad parcial' : n < 85 ? 'Nublado con claros' : 'Cubierto';
+
+// ==== Vista ====
+function pintarDias() {
+  $('dias').innerHTML = D.fechas.map((f, i) => { const r = resumen(lugar, i); return `<button type="button" class="dia" data-i="${i}" aria-pressed="${i === dia}" aria-label="${nomDia(f, i, 1)}: máxima ${Math.round(Math.max(...val(r.t)))} grados, probabilidad de lluvia ${pct(r.prob)}"><b>${nomDia(f, i)}</b><span>${Math.round(Math.max(...val(r.t)))}°</span><span>💧${pct(r.prob)}</span></button>`; }).join('');
+}
+function ahoraTxt(id) {
+  if (id === 'an') return '<i>Sin estación: solo pronóstico.</i>';
+  if (id === 'hr') {
+    const e = (LOCAL.est?.datos || []).find(x => x.codigo === 'PASCUA'), t = e && new Date(e._cambio || LOCAL.est.actualizado);
+    if (!e || Date.now() - t > 3 * 36e5) return '<i>Estación sin datos recientes.</i>';
+    return `<b>Medido ${hhmm(t)} h:</b> ${nf(+e.temperatura, 1)} °C, humedad ${nf(+e.humedad)} %, viento ${rosa(+e.viento)} ${nf(+e.velocidadDelViento)} kt`;
+  }
+  const m = LOCAL.rn?.metar; if (!m || Date.now() / 1e3 - m.obsTime > 3 * 3600) return '<i>METAR sin datos recientes.</i>';
+  const es = t => Math.exp(17.625 * t / (243.04 + t)), hr = 100 * es(m.dewp) / es(m.temp);
+  return `<b>Medido ${hhmm(new Date(m.obsTime * 1e3))} h:</b> ${m.temp} °C, humedad ${nf(hr)} %, viento ${typeof m.wdir === 'number' ? rosa(m.wdir) : 'variable'} ${m.wspd} kt`;
+}
+function pintarLugares() {
+  $('lugares').innerHTML = LUGARES.map((L, i) => { const r = resumen(i, dia);
+    return `<button type="button" class="lugar" data-i="${i}" aria-pressed="${i === lugar}"><b>${L.nombre}</b><small>${L.sub} · ${cielo(r.nub)}</small>
+    <span class="cifras"><span><strong>${pct(r.prob)}</strong>Probabilidad de lluvia</span><span><strong>${rango(r.hr, ' %')}</strong>Humedad relativa</span><span><strong>${rango(r.t, ' °C')}</strong>Mínima y máxima</span><span><strong>${txtMm(r.mm)} mm</strong>Lluvia en el día</span></span>
+    <span class="lin"><i>Viento de día:</i> ${rosa(r.dir)} ${rango(r.v)} kt (${rango(r.v.map(x => x * 1.852))} km/h), rachas ${r.g} kt</span>
+    <span class="lin"><i>Sensación térmica:</i> ${rango(r.st, ' °C')}</span>
+    <span class="lin"><i>Sol:</i> sale ${r.sol[0]}, se pone ${r.sol[1]}${D.uv?.[dia] != null ? ` · <i>UV máx.</i> ${nf(D.uv[dia])}` : ''}</span>
+    <span class="ahora">${ahoraTxt(L.id)}</span></button>`; }).join('');
+}
+function pintarSemana() {
+  $('semTit').textContent = `Próximos 10 días en ${LUGARES[lugar].nombre}`;
+  $('semana').innerHTML = '<thead><tr><th>Día</th><th>Prob.<br>lluvia</th><th>Lluvia<br>mm</th><th>Humedad<br>%</th><th>Temp.<br>°C</th><th>Viento<br>kt</th><th>UV</th></tr></thead><tbody>' + D.fechas.map((f, i) => { const r = resumen(lugar, i);
+    return `<tr data-i="${i}" class="${i === dia ? 'sel' : ''}"><td><button type="button">${nomDia(f, i)}</button></td><td>${pct(r.prob)}</td><td>${txtMm(r.mm)}</td><td>${rango(r.hr)}</td><td>${rango(r.t)}</td><td>${rosa(r.dir)} ${rango(r.v)}</td><td>${D.uv?.[i] != null ? nf(D.uv[i]) : '–'}</td></tr>`; }).join('') + '</tbody>';
+}
+function pintarHoras() {
+  const h = D.tiempo[lugar].hourly, r = resumen(lugar, dia), hoy = D.fechas[dia] === hoyIsla(), hAct = +horaIsla(new Date(), { hour: '2-digit', hourCycle: 'h23' });
+  $('horTit').textContent = `Hora a hora en ${LUGARES[lugar].nombre}: ${nomDia(D.fechas[dia], dia, 1)}`;
+  let mejor = [], act = [];
+  for (const j of r.luz) { if (hoy && +h.time[j].slice(11, 13) < hAct) continue; const p = h.precipitation_probability[j]; if (p != null && p <= PROB_SECA) { act.push(j); if (act.length > mejor.length) mejor = act.slice(); } else act = []; }
+  const H = j => h.time[j].slice(11, 13), quedan = !hoy || r.luz.some(j => +H(j) >= hAct);
+  $('mejor').innerHTML = !quedan ? 'Ya no quedan horas con luz hoy. Elija otro día para planificar.' : mejor.length ? `<b>Período con luz y menor probabilidad de lluvia: de ${H(mejor[0])}:00 a ${[String(+H(mejor.at(-1)) + 1).padStart(2, '0') + ':00', r.sol[1]].sort()[0]} h.</b> Todas esas horas tienen ${PROB_SECA} % o menos (criterio propio de esta página).` : `<b>Ninguna hora con luz baja de ${PROB_SECA} % de probabilidad de lluvia.</b> Conviene llevar impermeable y tener una alternativa bajo techo.`;
+  const S = [['precipitation_probability', 'Probabilidad de lluvia', '%', '#4f9bf0', 0, 100, 1], ['relative_humidity_2m', 'Humedad relativa', '%', '#2fb39a', 0, 100, 0], ['temperature_2m', 'Temperatura', '°C', '#e58a3c', null, null, 0], ['wind_speed_10m', 'Viento', 'kt', '#a78bea', 0, null, 0]];
+  const W = innerWidth <= 640 ? 340 : 600, A = 150, x0 = 30, xs = (W - x0 - 8) / r.k.length;
+  $('gr').innerHTML = S.map(([n, t, u, c, a, b, barra]) => {
+    const v = r.k.map(j => h[n][j]), z = val(v); if (!z.length) return `<div><h3>${t}</h3><p class="nota">Sin datos.</p></div>`;
+    const lo = a ?? Math.floor(Math.min(...z)) - 1, hi = b ?? Math.max(lo + 4, Math.ceil(Math.max(...z) / (a === 0 ? 5 : 1)) * (a === 0 ? 5 : 1) + (a === 0 ? 0 : 1)), y = q => 128 - (q - lo) / (hi - lo) * 112, x = i => x0 + xs * (i + .5);
+    const lin = [lo, (lo + hi) / 2, hi].map(q => `<line x1="${x0}" x2="${W - 8}" y1="${y(q)}" y2="${y(q)}" stroke="#1e3a58"/><text x="${x0 - 5}" y="${y(q) + 4}" text-anchor="end">${nf(q, q % 1 ? 1 : 0)}</text>`).join('');
+    const ej = r.k.map((_, i) => i % (W < 400 ? 6 : 3) ? '' : `<text x="${x(i)}" y="146" text-anchor="middle">${H(r.k[i])}</text>`).join('');
+    const m = barra ? v.map((q, i) => q == null ? '' : `<rect x="${x(i) - xs / 2 + 1}" y="${y(q)}" width="${xs - 2}" height="${128 - y(q)}" rx="2" fill="${c}"/>`).join('') : `<path d="${v.map((q, i) => q == null ? '' : (i && v[i - 1] != null ? 'L' : 'M') + x(i) + ' ' + y(q)).join('')}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`;
+    return `<div><h3>${t} <span class="uni">${u}</span></h3><svg viewBox="0 0 ${W} ${A}" role="img" aria-label="${t} hora a hora, de ${rango(z)} ${u}">${lin}${ej}${m}<line class="cur" y1="16" y2="128" stroke="#e8f1fb" stroke-opacity="0"/></svg></div>`;
+  }).join('');
+  const fila = i => { const j = r.k[i]; return { h: H(j), p: h.precipitation_probability[j], hr: h.relative_humidity_2m[j], t: h.temperature_2m[j], v: h.wind_speed_10m[j], g: h.wind_gusts_10m[j], d: h.wind_direction_10m[j] }; };
+  const n0 = (v, d = 0) => v == null ? 's/d' : nf(v, d);
+  document.querySelectorAll('#gr svg').forEach(s => {
+    s.onpointermove = e => { const q = s.getBoundingClientRect(), i = Math.max(0, Math.min(r.k.length - 1, Math.floor(((e.clientX - q.left) / q.width * W - x0) / xs))), f = fila(i), X = x0 + xs * (i + .5);
+      document.querySelectorAll('#gr .cur').forEach(l => { l.setAttribute('x1', X); l.setAttribute('x2', X); l.setAttribute('stroke-opacity', .5); });
+      const t = $('tip'); t.innerHTML = `<b>${f.h}:00 h</b><br>Prob. lluvia ${n0(f.p)} %<br>Humedad ${n0(f.hr)} %<br>${n0(f.t, 1)} °C<br>Viento ${f.d == null ? '' : rosa(f.d)} ${n0(f.v)} kt, racha ${n0(f.g)}`; t.hidden = false;
+      t.style.left = Math.min(innerWidth - t.offsetWidth - 8, e.clientX + 14) + 'px'; t.style.top = Math.max(8, e.clientY - t.offsetHeight - 12) + 'px'; };
+    s.onpointerleave = () => { $('tip').hidden = true; document.querySelectorAll('#gr .cur').forEach(l => l.setAttribute('stroke-opacity', 0)); };
+  });
+  $('horas').innerHTML = '<thead><tr><th>Hora</th><th>Prob. lluvia %</th><th>Humedad %</th><th>Temp. °C</th><th>Viento kt</th><th>Racha kt</th></tr></thead><tbody>' + r.k.map((_, i) => { const f = fila(i); return `<tr><td>${f.h}:00</td><td>${n0(f.p)}</td><td>${n0(f.hr)}</td><td>${n0(f.t, 1)}</td><td>${f.d == null ? '' : rosa(f.d)} ${n0(f.v)}</td><td>${n0(f.g)}</td></tr>`; }).join('') + '</tbody>';
+}
+function pintarMar() {
+  const f = D.fechas[dia];
+  $('mar').innerHTML = !D.mar ? '<tr><td>Sin datos de oleaje.</td></tr>' : `<thead><tr><th>${nomDia(f, dia)}</th><th>Oleaje</th><th>Altura</th><th>Período</th><th>Viene del</th><th>Agua</th></tr></thead><tbody>` + ['Costa oeste (Hanga Roa)', 'Costa norte (Anakena)'].map((n, i) => {
+    const h = D.mar[i].hourly, k = h.time.map((t, j) => t.startsWith(f) && h.wave_height[j] != null ? j : -1).filter(j => j >= 0); if (!k.length) return `<tr><td>${n}</td><td colspan="5">s/d</td></tr>`;
+    const m = k.reduce((a, j) => h.wave_height[j] > h.wave_height[a] ? j : a, k[0]), H = h.wave_height[m], b = Math.floor(H);
+    return `<tr><td>${n}</td><td>${estadoMar(H)}</td><td>${nf(b, 1)} a ${nf(b + 1, 1)} m</td><td>${nf(h.wave_period[m])} s</td><td>${rosa(h.wave_direction[m])}</td><td>${rango(k.map(j => h.sea_surface_temperature[j]), ' °C')}</td></tr>`; }).join('') + '</tbody>';
+}
+function pintarAero() {
+  const m = LOCAL.rn?.metar, t = LOCAL.rn?.taf, fh = s => horaIsla(new Date(s * 1e3), { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const viejo = m && Date.now() / 1e3 - m.obsTime > 3 * 3600, venc = t && Date.now() / 1e3 > t.validTimeTo;
+  $('aero').innerHTML = (m ? `<h3>Observación (METAR), ${fh(m.obsTime)} h de la isla${viejo ? ' · ⚠ antigua' : ''}</h3><p class="crudo">${esc(m.rawOb)}</p>` : '<p>METAR no disponible.</p>') +
+    (t ? `<h3 style="margin-top:10px">Pronóstico del aeropuerto (TAF)${venc ? ' · ⚠ vencido' : ''}</h3><p class="nota" style="margin:0">Válido desde ${fh(t.validTimeFrom)} hasta ${fh(t.validTimeTo)} h de la isla</p><p class="crudo">${esc(t.rawTAF)}</p>` : '<p>TAF no disponible.</p>') +
+    '<p class="nota">Mensajes aeronáuticos originales, con horas en UTC (Z). Para el estado de su vuelo, consulte a la aerolínea.</p>';
+}
+function pintarAvisos() {
+  const esRN = z => /rapa\s*nui|pascua/i.test(z.nombre || ''), out = [], a = Date.now();
+  for (const v of LOCAL.av?.avisos || []) for (const z of (v.zonas || []).filter(esRN)) if (Date.parse(z.hasta) > a)
+    out.push(`<div class="banda aviso">⚠ <b>${esc(v.tipo)}${Date.parse(z.desde) > a ? ' (próximo)' : ' vigente'}:</b> ${esc(z.detalle)} ${esc(v.resumen)} ${/^https:/.test(v.url || '') ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">Ver aviso oficial ${esc(v.codigo)}</a>` : esc(v.codigo)}</div>`);
+  // Sin lectura reciente no se puede afirmar que no haya avisos: se dice, en vez de callar.
+  const act = Date.parse(LOCAL.av?.actualizado), viejo = !(a - act < HORAS_AVISOS * 36e5);
+  if (viejo) out.push(`<div class="banda" style="background:#17334f">${LOCAL.av ? 'La última lectura de avisos es del ' + horaIsla(new Date(act), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + ' h; puede haber avisos más recientes.' : 'No se pudieron leer los avisos.'} <a href="https://meteoarmada.directemar.cl/meteo/rapa-nui-14" target="_blank" rel="noopener">Ver el sitio oficial de la Armada</a></div>`);
+  else if (!out.length) out.push('<div class="banda" style="color:var(--mut)">Sin avisos vigentes para Rapa Nui en la última lectura, ' + hhmm(new Date(act)) + ' h de la isla.</div>');
+  $('avisos').innerHTML = out.join('');
+}
+
+// ==== Mapa ====
+const VISTAS = { isla: [[-27.205, -109.475], [-27.045, -109.21]], hr: [[-27.196, -109.452], [-27.128, -109.392]], an: [[-27.095, -109.345], [-27.055, -109.295]] };
+function iniciarMapa() {
+  map = L.map('map', { zoomSnap: .25, minZoom: 10, maxZoom: 16, maxBounds: [[-27.33, -109.65], [-26.93, -109.02]], maxBoundsViscosity: .8 });
+  map.attributionControl.setPrefix('').addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Terrain Tiles');
+  L.imageOverlay('data/geo/rapanui_relieve.webp', [[-27.214946, -109.475155], [-27.039862, -109.205132]]).addTo(map);
+  const cv = L.canvas({ padding: .3 }), o = { renderer: cv, interactive: false };
+  L.polygon(MAPA.costa, { ...o, color: '#dcecf7', weight: 1.1, fill: false }).addTo(map);
+  L.polygon(MAPA.agua, { ...o, color: '#5fb0ff', weight: .8, fillColor: '#2f78b8', fillOpacity: .9 }).addTo(map);
+  L.polyline(MAPA.caminos.filter(c => c.t === 'u').map(c => c.p), { ...o, color: '#f3e3bd', weight: 1, opacity: .55 }).addTo(map);
+  L.polyline(MAPA.caminos.filter(c => c.t !== 'u').map(c => c.p), { ...o, color: '#ffe9b0', weight: 2, opacity: .9 }).addTo(map);
+  L.polyline(MAPA.pista, { ...o, color: '#fff', weight: 4 }).addTo(map);
+  for (const [n, la, lo, c] of [['Orongo', -27.18928, -109.44323], ['Rano Raraku', -27.12194, -109.28907], ['Ahu Tongariki', -27.12577, -109.27699, 1], ['Ahu Akivi', -27.11503, -109.39508], ['Terevaka', -27.0860, -109.38039], ['Tahai', -27.1395, -109.42693, 1], ['Vinapu', -27.17678, -109.40665, 1], ['Te Pito Kura', -27.0853, -109.30158, 1], ['Ovahe', -27.07404, -109.31407, 1]])
+    L.marker([la, lo], { interactive: false, keyboard: false, icon: L.divIcon({ className: 'sitio' + (c ? ' cerca' : ''), html: n, iconSize: null, iconAnchor: [3, 9] }) }).addTo(map);
+  marcas = LUGARES.map((p, i) => L.marker(p.pos, { zIndexOffset: 500, title: p.nombre, icon: L.divIcon({ className: '', iconSize: [0, 0] }) }).on('click', () => elegir(i, dia)).addTo(map));
+  L.control.scale({ imperial: false }).addTo(map);
+  const lejos = () => $('map').classList.toggle('lejos', map.getZoom() < 12.75);
+  map.on('zoomend', lejos); map.fitBounds(VISTAS.isla); lejos();
+  document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { map.fitBounds(VISTAS[b.dataset.v]); if (D && b.dataset.v !== 'isla') elegir(b.dataset.v === 'an' ? 1 : lugar === 1 ? 0 : lugar, dia); });
+}
+function pintarMapa() {
+  marcas.forEach((m, i) => { const r = resumen(i, dia), p = LUGARES[i];
+    m.setIcon(L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="pt${i === lugar ? ' sel' : ''}"><i></i><div class="${p.lado}"><b>${p.nombre}</b>${Math.round(Math.max(...val(r.t)))}° · 💧 ${pct(r.prob)}</div></div>` })); });
+}
+// ==== Actividades ====
+// Viento: fuerzas de la escala Beaufort (3 hasta 10 kt, 4 hasta 16, 5 hasta 21). Nubes: 4/8 y 7/8 del cielo.
+// Oleaje: escala de la Armada. Probabilidad de lluvia y horas seguidas: criterio propio, por validar con operadores locales.
+const HOY_MAL = 60, ACT = [
+  { id: 'cam', es: 'Caminatas', en: 'Hiking', donde: 'Terevaka, Orongo, Rano Raraku', l: 0, horas: 3, prob: [PROB_SECA, HOY_MAL], v: [16, 21], tip: 'Lleve agua, sombrero y protector solar: casi no hay sombra.' },
+  { id: 'buc', es: 'Buceo y snorkel', en: 'Diving and snorkelling', donde: 'Salidas desde Hanga Roa', l: 0, horas: 2, prob: [PROB_SECA, HOY_MAL], v: [10, 16], ola: [1.2499, 2.4999], costa: 0, mar: 1, tip: 'La salida la decide el centro de buceo, según el puerto y el mar.' },
+  { id: 'pla', es: 'Playa', en: 'Beach', donde: 'Anakena', l: 1, horas: 2, prob: [PROB_SECA, HOY_MAL], v: [10, 16], ola: [2.4999, 99], costa: 1, mar: 1, tip: 'No evalúa si el baño es seguro. Consulte en el lugar.' },
+  { id: 'ama', es: 'Amanecer', en: 'Sunrise', donde: 'Ahu Tongariki', l: 1, sol: 0, tip: 'Pronóstico de la celda de Anakena, la más cercana.' },
+  { id: 'ata', es: 'Atardecer', en: 'Sunset', donde: 'Tahai', l: 0, sol: 1, tip: 'Llegue unos 30 minutos antes.' },
+];
+const ESTADO = ['Favorable', 'Con reparos', 'Poco favorable'], SIG = ['✓', '~', '✕'];
+const msIsla = t => Date.parse(t + ':00Z') - D.tiempo[0].utc_offset_seconds * 1e3;
+const nivel = (x, [a, b]) => x == null ? 2 : x <= a ? 0 : x <= b ? 1 : 2;
+/** Aviso oficial de mar o viento que toca el día; null si no hay y 'sin' si la lectura de avisos no es reciente. */
+function avisoDia(i) {
+  const a = msIsla(D.fechas[i] + 'T00:00'), b = a + 864e5;
+  for (const v of LOCAL.av?.avisos || []) for (const z of v.zonas || []) if (/rapa\s*nui|pascua/i.test(z.nombre || '') && Date.parse(z.desde) < b && Date.parse(z.hasta) > a) return v;
+  return Date.now() - Date.parse(LOCAL.av?.actualizado) < HORAS_AVISOS * 36e5 ? null : 'sin';
+}
+function evaluar(A, i) {
+  const h = D.tiempo[A.l].hourly, r = resumen(A.l, i), ahora = Date.now(), av = avisoDia(i), out = { n: 2, por: [], A };
+  if (A.sol != null) {
+    const t = D.tiempo[A.l].daily[A.sol ? 'sunset' : 'sunrise'][i]; out.hora = t.slice(11);
+    if (msIsla(t) < ahora) return { ...out, n: null, por: ['Hoy ya pasó.'] };
+    const j = h.time.indexOf(t.slice(0, 13) + ':00'), n = h.cloud_cover[j], p = h.precipitation_probability[j];
+    out.n = Math.max(nivel(n, [50, 87]), nivel(p, [PROB_SECA, HOY_MAL])); out.por = [`${pct(n)} de nubes`, `${pct(p)} de prob. de lluvia`]; return out;
+  }
+  const q = r.luz.filter(j => msIsla(h.time[j]) + 36e5 > ahora); if (q.length < A.horas) return { ...out, n: null, por: ['Hoy ya no quedan suficientes horas con luz.'] };
+  const niv = j => Math.max(nivel(h.precipitation_probability[j], A.prob), nivel(h.wind_speed_10m[j], A.v));
+  const bloque = m => { let a = [], b = []; for (const j of q) { if (niv(j) <= m) { a.push(j); if (a.length > b.length) b = a.slice(); } else a = []; } return b.length >= A.horas ? b : null; };
+  let b = bloque(0); out.n = b ? 0 : (b = bloque(1)) ? 1 : 2;
+  const k = b || q; out.por = [`viento ${rango(k.map(j => h.wind_speed_10m[j]))} kt`, `lluvia hasta ${pct(Math.max(...val(k.map(j => h.precipitation_probability[j]))))}`];
+  if (b) out.hora = h.time[b[0]].slice(11) + ' a ' + [String(+h.time[b.at(-1)].slice(11, 13) + 1).padStart(2, '0') + ':00', r.sol[1]].sort()[0];
+  if (A.ola) { const m = D.mar?.[A.costa].hourly, o = m ? val(m.time.map((t, j) => t.startsWith(D.fechas[i]) ? m.wave_height[j] : null)) : [], H = o.length ? Math.max(...o) : null; out.n = Math.max(out.n, H == null ? 1 : nivel(H, A.ola)); out.por.push(H == null ? 'oleaje sin datos' : `mar abierto: ${estadoMar(H).toLowerCase()}`); }
+  if (A.mar && av && av !== 'sin') { out.n = 2; out.hora = null; out.aviso = av; out.por = [`${av.tipo} vigente ese día: prevalece sobre el pronóstico`]; }
+  else if (A.mar && av === 'sin') { out.n = Math.max(out.n, 1); out.por.push('avisos sin lectura reciente'); }
+  if (out.n === 2) out.hora = null;
+  return out;
+}
+function pintarActividades() {
+  const E = ACT.map(A => evaluar(A, dia)), uv = D.uv?.[dia];
+  $('actTit').textContent = `Qué hacer: ${nomDia(D.fechas[dia], dia, 1)}`;
+  $('acts').innerHTML = E.map(e => `<div class="act ${e.n == null ? '' : 'n' + e.n}"><h3>${e.A.es}</h3><small>${e.A.donde}</small><div class="est">${e.n == null ? 'Sin evaluar' : SIG[e.n] + ' ' + ESTADO[e.n]}${e.hora ? ' · ' + e.hora + ' h' : ''}</div><p>${esc(e.por.join(' · '))}</p><p><small>${e.A.tip}</small></p></div>`).join('') +
+    `<div class="act"><h3>${E[0].n === 2 ? 'Mejor bajo techo' : 'Plan alternativo'}</h3><small>Hanga Roa</small><p>Museo Rapa Nui, mercado artesanal o iglesia de la Santa Cruz.</p><p><small>Confirme horarios. ${uv >= 8 ? `UV ${nf(uv)}, muy alto: evite el sol del mediodía.` : uv >= 3 ? `UV ${nf(uv)}: use protección solar.` : ''} Para los sitios del parque nacional, confirme entrada y guía con su administración.</small></p></div>`;
+  $('matriz').innerHTML = '<thead><tr><th>Actividad</th>' + D.fechas.map((f, i) => `<th>${nomDia(f, i).replace(' ', '<br>')}</th>`).join('') + '</tr></thead><tbody>' + ACT.map(A => `<tr><td>${A.es}</td>` + D.fechas.map((f, i) => { const n = evaluar(A, i).n; return `<td class="${i === dia ? 'sel' : ''}">${n == null ? '–' : `<b class="n${n}" role="img" aria-label="${ESTADO[n]}" title="${ESTADO[n]}">${SIG[n]}</b>`}</td>`; }).join('') + '</tr>').join('') + '</tbody>';
+  $('crit').innerHTML = ACT.map(A => `<li><b>${A.es}:</b> ` + (A.sol != null ? `nubes hasta 50 % y lluvia hasta ${PROB_SECA} % a esa hora es favorable; hasta 87 % y ${HOY_MAL} %, con reparos.` : `${A.horas} horas seguidas con luz, viento hasta ${A.v[0]} kt y lluvia hasta ${A.prob[0]} % es favorable; hasta ${A.v[1]} kt y ${A.prob[1]} %, con reparos.${A.ola ? (A.id === 'buc' ? ' Oleaje en mar abierto: hasta marejadilla, favorable; marejada, con reparos; más, poco favorable.' : ' Desde mar gruesa, con reparos.') : ''}${A.mar ? ' Con un aviso oficial para Rapa Nui no se sugiere.' : ''}`) + '</li>').join('') +
+    '<li>El viento usa los tramos de la escala Beaufort; el oleaje, la escala de la Armada de Chile. Los porcentajes de lluvia y la cantidad de horas son criterios propios, pendientes de validar con guías y centros de buceo de la isla.</li>';
+}
+let idioma = 'es';
+function pintarBoletin() {
+  const en = idioma === 'en', r = resumen(0, dia), f = D.fechas[dia], E = ACT.map(A => evaluar(A, dia)), av = avisoDia(dia);
+  const fecha = new Date(f + 'T12:00Z').toLocaleDateString(en ? 'en-GB' : 'es-CL', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
+  const lista = n => E.filter(e => e.n === n).map(e => (en ? e.A.en : e.A.es) + ' (' + e.A.donde.replace('Salidas desde ', '') + (e.hora ? ', ' + (en ? e.hora.replace(' a ', '–') : e.hora) : '') + ')').join('; ');
+  const kmh = rango(r.v.map(x => x * 1.852)), mm = txtMm(r.mm), dir = rosa(r.dir), a = lista(0), b = lista(1), tipoEn = av && av !== 'sin' ? (/marejadas anormales/i.test(av.tipo) ? 'Abnormal swell warning' : /marejadas/i.test(av.tipo) ? 'Swell warning' : 'Weather warning') : '';
+  $('boletin').textContent = (en ? [`Rapa Nui weather, ${fecha}`, av === 'sin' ? 'Official warnings: no recent reading. Please check with the Harbour Master.' : av && `⚠ ${tipoEn} in force (${av.codigo}). Follow the instructions of the Harbour Master.`,
+    `Hanga Roa: ${rango(r.t, ' °C')}, feels like ${rango(r.st, ' °C')}. Humidity ${rango(r.hr, ' %')}. Chance of rain ${pct(r.prob)} (${mm} mm). Wind ${dir} ${kmh} km/h.`, `Sunrise ${r.sol[0]}, sunset ${r.sol[1]}.${D.uv?.[dia] != null ? ' Max. UV index ' + nf(D.uv[dia]) + '.' : ''}`,
+    a && `Good conditions for: ${a}.`, b && `Possible, with some limitations: ${b}.`, !a && !b && 'Better day for indoor plans in Hanga Roa.', 'Automatic suggestions based on a forecast model. They do not mean that an activity is safe. Source: MeteoIA, ECMWF via Open-Meteo.']
+  : [`El tiempo en Rapa Nui, ${fecha}`, av === 'sin' ? 'Avisos oficiales: sin lectura reciente. Consulte a la Capitanía de Puerto.' : av && `⚠ ${av.tipo} vigente (${av.codigo}). Siga las instrucciones de la Capitanía de Puerto.`,
+    `Hanga Roa: ${rango(r.t, ' °C')}, sensación de ${rango(r.st, ' °C')}. Humedad ${rango(r.hr, ' %')}. Probabilidad de lluvia ${pct(r.prob)} (${mm} mm). Viento ${dir} ${kmh} km/h.`, `Sale el sol a las ${r.sol[0]} y se pone a las ${r.sol[1]}.${D.uv?.[dia] != null ? ' Índice UV máximo ' + nf(D.uv[dia]) + '.' : ''}`,
+    a && `Condiciones favorables para: ${a}.`, b && `Posible, con reparos: ${b}.`, !a && !b && 'Mejor día para planes bajo techo en Hanga Roa.', 'Sugerencias automáticas según un modelo de pronóstico. No indican que una actividad sea segura. Fuente: MeteoIA, ECMWF vía Open-Meteo.']).filter(Boolean).join('\n');
+}
+document.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { idioma = b.dataset.l; document.querySelectorAll('[data-l]').forEach(x => x.setAttribute('aria-pressed', x === b)); if (D) pintarBoletin(); });
+$('copiar').onclick = async () => { let t = 'Copiado'; try { await navigator.clipboard.writeText($('boletin').textContent); } catch (e) { t = 'Seleccione y copie el texto'; } $('copiar').textContent = t; setTimeout(() => { $('copiar').textContent = 'Copiar texto'; }, 2000); };
+function elegir(l, d) { lugar = l; dia = d; pintarDias(); pintarLugares(); pintarSemana(); pintarHoras(); pintarMar(); pintarMapa(); pintarActividades(); pintarBoletin(); }
+function delegar(id, sel, f) { $(id).addEventListener('click', e => { const b = e.target.closest(sel); if (!b) return; const i = b.dataset.i; f(+i); $(id).querySelector(`[data-i="${i}"]`)?.focus?.({ preventScroll: true }); }); }
+delegar('dias', '.dia', i => elegir(lugar, i)); delegar('lugares', '.lugar', i => elegir(i, dia)); delegar('semana', 'tr[data-i]', i => elegir(lugar, i));
+
+async function cargar() {
+  const [est, av, rn, ...viv] = await Promise.all([leerLocal('estaciones.json'), leerLocal('avisos.json'), leerLocal('rapanui.json'), ...Object.values(CONSULTAS).map(u => pedir(u).catch(() => null))]);
+  LOCAL = { est, av, rn }; pintarAvisos(); pintarAero();
+  let [tiempo, modelos, uv, mar, corrida] = viv, copia = null;
+  if (!tiempo || !modelos) { const p = rn?.pronostico; if (p) { ({ tiempo, modelos, uv, mar, corrida } = p); copia = p.consultado; } }
+  if (!tiempo || !modelos) { $('err').textContent = 'No se pudo cargar el pronóstico. Revise su conexión y vuelva a intentar.'; $('err').hidden = false; $('act').textContent = 'Sin pronóstico'; return; }
+  const fechaSel = D?.fechas[dia];
+  D = { tiempo, modelos, mar, uv: uv?.daily.uv_index_max, fechas: tiempo[0].daily.time };
+  $('err').hidden = !copia; if (copia) $('err').textContent = `Sin conexión con Open-Meteo. Se muestra una copia del ${horaIsla(new Date(copia), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} h (hora de la isla).`;
+  const c = corrida?.last_run_initialisation_time;
+  $('corrida').textContent = c ? `Corrida: ${new Date(c * 1e3).toISOString().slice(0, 16).replace('T', ' ')} UTC.` : '';
+  $('act').textContent = `Hora de la isla: ${hhmm(new Date())}${c ? ` · Modelo ECMWF, corrida ${new Date(c * 1e3).toISOString().slice(8, 10)} a las ${new Date(c * 1e3).toISOString().slice(11, 13)} UTC` : ''}`;
+  elegir(lugar, Math.max(0, D.fechas.indexOf(fechaSel ?? hoyIsla())));
+}
+iniciarMapa(); cargar(); setInterval(cargar, 20 * 6e4);
+let anc = innerWidth; addEventListener('resize', () => { if (D && (anc <= 640) !== (innerWidth <= 640)) pintarHoras(); anc = innerWidth; });
+</script>
+</body>
+</html>

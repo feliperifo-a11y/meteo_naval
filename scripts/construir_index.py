@@ -196,6 +196,12 @@ html_minera = (leer(B / "plantilla_minera.html").replace("/*LEAFLET_CSS*/", leer
 (R / "minera.html").write_text(preparar_app(html_minera), encoding="utf-8")
 print(f"minera.html: {len(html_minera) / 1024:.0f} KB")
 
+# Rapa Nui para visitantes (propuesta, se abre desde Desarrollo): mapa de la isla y pronóstico en tres lugares.
+html_rn = (leer(B / "plantilla_rapanui.html").replace("/*LEAFLET_CSS*/", leer(B / "leaflet.css")).replace("/*LEAFLET_JS*/", leer(B / "leaflet.js"))
+           .replace("/*DATA*/", "const MAPA = " + leer(D / "geo" / "rapanui.json") + ";"))
+(R / "rapanui.html").write_text(preparar_app(html_rn), encoding="utf-8")
+print(f"rapanui.html: {len(html_rn) / 1024:.0f} KB")
+
 # Página de pronósticos marítimos publicados (bahías y áreas): misma estructura que la de WRF + IA.
 html_pron = (leer(B / "plantilla_pron.html").replace("/*LEAFLET_CSS*/", leer(B / "leaflet.css")).replace("/*LEAFLET_JS*/", leer(B / "leaflet.js"))
              .replace("/*DATA*/", datos_ia).replace("/*IA_COMUN*/", leer(B / "ia_comun.js")).replace("/*INSTALAR*/", leer(B / "instalar.js") + "\n" + leer(B / "estadisticas.js")))

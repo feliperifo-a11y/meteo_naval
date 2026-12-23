@@ -11,6 +11,7 @@ data/satelite_ir.png
 data/satelite_polar.png
 data/restricciones.json
 data/minera.json
+data/rapanui.json
 data/satelite_vis.json
 data/satelite_vis.png
 data/satelite_vis_polar.png
@@ -28,6 +29,7 @@ dashboard.html
 wrfia.html
 monan.html
 minera.html
+rapanui.html
 carta.html
 data/fondo_polar.jpg
 data/fondo_polar.json
