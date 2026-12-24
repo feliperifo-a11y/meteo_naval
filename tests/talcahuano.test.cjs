@@ -160,5 +160,5 @@ test('Capuertos ofrece Talcahuano y Valparaíso y el catálogo solo se incorpora
   const plantilla = fs.readFileSync(path.join(root, 'build/plantilla.html'), 'utf8');
   assert.match(plantilla, /'talc_puertos'.*false,/); assert.match(plantilla, /'talc_obs'.*false,/);
   const workflow = fs.readFileSync(path.join(root, '.github/workflows/actualizar.yml'), 'utf8');
-  assert.match(workflow, /cp data\/geo\/talcahuano.geojson data\/geo\/talcahuano.kml _site\/data\/geo\//);
+  assert.match(workflow, /cp data\/geo\/talcahuano\.geojson data\/geo\/talcahuano\.kml (?:data\/geo\/\S+ )*_site\/data\/geo\//);
 });
