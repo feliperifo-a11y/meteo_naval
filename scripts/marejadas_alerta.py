@@ -42,7 +42,7 @@ SALIDA = DATA / "marejadas_alerta.json"
 CAB = {"User-Agent": "dashboard-meteo-publico/1.0 (alerta de marejadas)"}
 TZ = ZoneInfo("America/Santiago")
 VERSION = 4     # criterios (la persistencia solo compara corridas con la misma versión)
-FORMATO = 6     # contenido del archivo; si cambia, se recalcula aunque la corrida sea la misma
+FORMATO = 7     # contenido del archivo; si cambia, se recalcula aunque la corrida sea la misma
 PLAZOS = list(range(0, 241, 6))
 DIAS = 10
 CORRIDAS_HISTORIAL = 4
@@ -413,6 +413,7 @@ def procesar(corrida):
         puntos = {f: {1: set(), 2: set()} for f in fechas}   # puntos distintos que alcanzan cada categoria en el dia
         mejor = {f: {1: {}, 2: {}} for f in fechas}          # el punto mas severo de cada categoria, para el detalle
         tp_punto = {f: {} for f in fechas}                   # periodo del tren mas largo visto en cada punto
+        cerca = {f: {} for f in fechas}                      # mayor altura vista por sector, para explicar la falta de color
         hs_dia = {}   # altura significativa total: máximo diario por punto, para el rango del día
         for fhr, campos in sorted(valores.items()):
             valido = corrida + timedelta(hours=fhr)
@@ -431,6 +432,14 @@ def procesar(corrida):
                             key=lambda x: x[0], default=None)
                 if largo is not None and largo[0] > tp_punto[f].get(n_pt, (0, None, None))[0]:
                     tp_punto[f][n_pt] = largo
+                for clave, hp, dd in (("fondo", v["h1"], v["d1"]), ("fondo", v["h2"], v["d2"]), ("viento", v["hw"], v["dw"])):
+                    if not (math.isfinite(hp) and math.isfinite(dd)):
+                        continue
+                    s = sector(dd)
+                    g = (clave + "_sw" if s == "SW" else clave + "_nw" if s in ("W", "NW")
+                         else clave + "_ssw" if clave == "viento" and 157.5 <= dd % 360 < 247.5 else None)
+                    if g and hp > cerca[f].get(g, 0):
+                        cerca[f][g] = hp
                 if not cat:
                     continue
                 hs_ref = h if h is not None else max((x for x in (v["h1"], v["h2"], v["hw"]) if math.isfinite(x)), default=0)
@@ -463,6 +472,7 @@ def procesar(corrida):
                 c["hs_largo"] = round(hp, 1) if hp is not None and math.isfinite(hp) else None
             else:
                 c["tp_largo"] = c["dir_largo"] = c["hs_largo"] = None
+            c["cerca"] = {g: round(h, 1) for g, h in sorted(cerca[f].items())}
         for f, hs in hs_dia.items():
             hs = hs[np.isfinite(hs)]
             if hs.size:

@@ -117,8 +117,20 @@ function crearAlertaMarejadas(L, map, h) {
         + `<dt>Punto del máximo</dt><dd>${dm(c.lat, 'N', 'S')} · ${dm(c.lon, 'E', 'W')}</dd>`
         + `<dt>Hora del máximo</dt><dd>${escH(horaChile(c.valido))} (hora Chile, plazo ${c.fhr} h)</dd>`
         + `<dt>Persistencia</dt><dd>${p[1] ? `${p[0]} de ${p[1]} corridas recientes` : 'primera corrida'}</dd></dl>`;
+      if (c.cobertura) t = t.replace('</dl>', `<dt>Extensión</dt><dd>${c.cobertura[0]} de ${c.cobertura[1]} puntos de la zona cumplen el criterio (se exige el 10 %)</dd></dl>`);
     } else if (c.hs != null) {
       t += `<p>${c.rango ? `Oleaje en la zona: ${rangoTxt(c)} m (${escH(escala(c.rango[0]))} a ${escH(escala(c.rango[1]))}). ` : ''}Mayor altura de mar de fondo o de viento: ${num(c.hs)} m, bajo los criterios de emisión.</p>`;
+    }
+    if (!c.cat && c.cerca && Object.keys(c.cerca).length) {
+      const U = Object.assign({}, datos.umbrales || {}, (datos.umbrales_zona || {})[z.id] || {});
+      const CER = [['fondo_sw', 'Mar de fondo del SW/W', U.fondo_sw_marejadas],
+                   ['fondo_nw', 'Mar de fondo del NW/W', U.fondo_nw_marejadas],
+                   ['viento_nw', 'Mar de viento del NW/W', U.viento_nw_anormales],
+                   ['viento_ssw', 'Mar de viento del S/SW', U.viento_ssw_marejadas]];
+      const fil = CER.filter(([g, , u]) => c.cerca[g] != null && u != null)
+        .map(([g, nom, u]) => `<dt>${nom}</dt><dd>${num(c.cerca[g])} m · faltan ${num(Math.max(0, u - c.cerca[g]))} m para los ${num(u)} m del umbral</dd>`);
+      if (fil.length) t += `<p class="mar-rotulo">Por qué no se activó</p><dl class="mar-cerca">${fil.join('')}</dl>`
+        + `<p class="mar-nota">Mayor altura de cada sector en la zona durante el día. ${c.cobertura ? `${c.cobertura[0]} de ${c.cobertura[1]} puntos cumplen algún criterio.` : ''}</p>`;
     }
     if (sic) t += '<p class="mar-nota">Día a ±1 día de sicigias (luna nueva o llena): la O.P.I. pide considerarlo al evaluar marejadas anormales.</p>';
     const plazo = i < 2 ? 'Plazo menor que las 48 h de antelación que exige la O.P.I. para emitir el aviso.' : i < 5 ? 'Alerta preventiva: plazo de 2 a 4 días.' : 'Perspectiva: plazo de 5 a 9 días; la confianza disminuye con el plazo.';
