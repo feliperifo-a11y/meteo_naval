@@ -1,7 +1,7 @@
 /* Alerta preventiva de marejadas a 10 días (página Desarrollo) */
 .btnMar{background:#0b7a8a!important;color:#fff!important;box-shadow:0 0 0 2px rgba(94,214,230,.4)!important}
 .mar-card[hidden]{display:none}
-#mapWrap .mar-card{position:absolute;top:62px;right:10px;bottom:10px;width:min(560px,52%);z-index:1001;overflow-y:auto;margin:0;box-sizing:border-box;background:var(--panel);color:var(--ink);box-shadow:0 4px 18px #0005;padding:12px 14px}
+#mapWrap .mar-card{position:absolute;top:62px;left:10px;right:10px;bottom:auto;max-height:calc(100% - 72px);width:auto;z-index:1001;overflow-y:auto;margin:0;box-sizing:border-box;background:var(--panel);color:var(--ink);box-shadow:0 4px 18px #0005;padding:12px 14px}
 #mapWrap .mar-card.mar-minimizada{bottom:auto;overflow:hidden}#mapWrap .mar-card.mar-minimizada>:not(.mar-cab){display:none}
 #mapWrap.mar-abierto .uv-panel{right:calc(min(560px,52%) + 20px)}
 .mar-cab{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}.mar-cab h2{margin:0;font-size:17px}
@@ -35,8 +35,8 @@
 .mar-ayuda,.mar-nota{color:var(--muted);font-size:12px;margin:4px 0}.mar-nota-av{color:#1f6fb2}
 .mar-crit{font-size:12px;margin-top:8px;border-top:1px solid var(--line);padding-top:6px}.mar-crit summary{cursor:pointer;font-weight:600}
 .mar-crit ul{margin:2px 0 6px;padding-left:18px}.mar-crit p{margin:6px 0 2px}
-@media (max-width:1050px){#mapWrap .mar-card{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:62%}#mapWrap .mar-card.mar-minimizada{top:auto;bottom:8px}#mapWrap.mar-abierto .uv-panel{right:10px;bottom:calc(62% + 16px)}}
-@media (max-width:600px){.mar-c{height:44px}.mar-tabla{font-size:10.5px}.mar-tabla thead tr:first-child th{font-size:9px;letter-spacing:0}}
+@media (max-width:1050px){#mapWrap .mar-card{top:8px;left:8px;right:8px;bottom:auto;max-height:calc(100% - 16px);width:auto}#mapWrap .mar-card.mar-minimizada{top:auto;bottom:8px}#mapWrap.mar-abierto .uv-panel{right:10px;bottom:calc(62% + 16px)}}
+@media (max-width:600px){.mar-c{height:44px}.mar-tabla{font-size:10.5px;min-width:660px;table-layout:auto}.mar-tabla thead tr:first-child th{font-size:9px;letter-spacing:0}}
 /* Rango del día dentro de cada celda (oleaje en m o viento en kt) */
 .mar-c{height:36px}.mar-c b{font-size:11px;line-height:1}
 .mar-c small.mar-rg{font-size:9.5px;font-weight:600;opacity:1;line-height:1.05;letter-spacing:-.2px;white-space:nowrap;color:inherit}
