@@ -6,7 +6,7 @@ function crearAlertaMarejadas(L, map, h) {
   const escH = h.escH;
   const CAT = [
     { txt: 'Sin marejadas', corto: '', cls: 'm0' },
-    { txt: 'Marejadas', corto: 'M', cls: 'm1', color: '#f2a900' },
+    { txt: 'Marejadas', corto: 'M', cls: 'm1', color: '#f5b83d' },
     { txt: 'Marejadas anormales', corto: 'MA', cls: 'm2', color: '#c62828' }
   ];
   const ROSA = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
@@ -15,36 +15,71 @@ function crearAlertaMarejadas(L, map, h) {
   const escala = hs => hs == null ? '' : hs < 0.5 ? 'rizada' : hs < 1.25 ? 'marejadilla' : hs < 2.5 ? 'marejada' : hs < 4 ? 'gruesa' : hs <= 6 ? 'muy gruesa' : 'sobre 6 m';
   const num = (v, d = 1) => v == null ? '–' : Number(v).toFixed(d).replace('.', ',');
   const m05 = v => Number.isInteger(+v) ? String(v) : String(v).replace('.', ',');   // 2 · 2,5
-  const rangoTxt = c => c.rango ? `${m05(c.rango[0])}/${m05(c.rango[1])}` : '';
+  const rangoTxt = c => c.rango ? `${m05(c.rango[0])}–${m05(c.rango[1])}` : '';
   const dm = (v, pos, neg) => {
     const t = Math.round(Math.abs(v) * 60), g = Math.floor(t / 60), mi = t - g * 60;
     return `${g}°${String(mi).padStart(2, '0')}′ ${v < 0 ? neg : pos}`;
   };
-  const fechaCorta = f => { const d = new Date(f + 'T12:00:00Z'); return `${d.toLocaleDateString('es-CL', { weekday: 'short', timeZone: 'UTC' }).replace('.', '').slice(0, 2)}<br>${d.getUTCDate()}`; };
+  const utc = (f, o) => new Date(f + 'T12:00:00Z').toLocaleDateString('es-CL', { ...o, timeZone: 'UTC' }).replace(/\./g, '');
+  const diaMes = f => `${+f.slice(8, 10)} ${utc(f, { month: 'short' }).slice(0, 3)}`;   // 24 dic
+  const diaSem = f => utc(f, { weekday: 'short' }).slice(0, 3);                          // jue
+  const nombreCorto = n => n.replace(/^Archipiélago /, '');
+  const OLA = '<svg class="mar-ola" viewBox="0 0 48 32" aria-hidden="true" fill="none" stroke-linecap="round" stroke-width="3"><path d="M3 22C11 22 12 5 26 5c8 0 13 5 13 10 0 4-3 6-6 6s-5-2-5-4 2-3 3-3"/><path d="M12 22c4 0 5-9 12-10"/><path d="M3 28c5 0 5-2 9-2s5 2 9 2 5-2 9-2 5 2 9 2 4-1 6-1"/></svg>';
   const fechaLarga = f => new Date(f + 'T12:00:00Z').toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   const horaChile = iso => new Date(iso).toLocaleString('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '');
   const hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
 
   const card = document.createElement('section');
   card.className = 'card mar-card'; card.id = 'alertaMar'; card.hidden = true;
-  card.innerHTML = `<div class="mar-cab"><h2>Marejadas · perspectiva a 10 días</h2><span class="mar-etq">Estimación automática · no constituye aviso</span>
+  card.innerHTML = `<div class="mar-cab">${OLA}<h2>Marejadas · Perspectiva a 10 días</h2><span class="mar-etq">Estimación automática · No constituye aviso oficial</span>
       <button type="button" class="mar-min" aria-label="Minimizar panel" title="Minimizar / ampliar">▾</button><button type="button" class="mar-cerrar" aria-label="Cerrar panel">✕</button></div>
+    <div class="mar-ley"><span><i></i>Sin marejadas</span><span><i class="m1"></i>Marejadas</span><span><i class="m2"></i>Marejadas anormales</span><span><i class="mav"></i>Aviso oficial vigente</span><span><b class="mar-sic">☾</b> Sicigias (±1 día)</span></div>
     <p class="mar-sub" aria-live="polite">Cargando…</p>
     <div class="mar-tabla-wrap"></div>
-    <div class="mar-ley"><span><i class="m1"></i>Marejadas</span><span><i class="m2"></i>Marejadas anormales</span><span><i class="mav"></i>Aviso oficial vigente</span><span><b>☾</b> Sicigias (±1 día)</span><span><b>0,7 m · 20 s NW</b> tren más largo del día (un solo sistema)</span><span><b>2/3</b> altura combinada de todo el mar (m)</span></div>
-    <div class="mar-det" aria-live="polite"><p class="mar-ayuda">Selecciona un día para ver el oleaje que lo determina y los puntos evaluados en el mapa.</p></div>
+    <p class="mar-lectura"><span><b>2–2,5</b> altura significativa combinada de todo el mar (m)</span><span><b>0,7 m · 20 s · NW</b> altura, período y procedencia del tren más largo del día</span></p>
+    <p class="mar-mapa" aria-live="polite"></p>
+    <div class="mar-det" aria-live="polite"><p class="mar-ayuda">Selecciona una celda para ver el oleaje que la determina, o una fecha para verla en el mapa.</p></div>
     <details class="mar-crit"><summary>Criterios y fuentes</summary><div></div></details>`;
   const wrap = document.getElementById('mapWrap');
   wrap.appendChild(card);
   L.DomEvent.disableClickPropagation(card); L.DomEvent.disableScrollPropagation(card);
-  const sub = card.querySelector('.mar-sub'), tablaWrap = card.querySelector('.mar-tabla-wrap'), det = card.querySelector('.mar-det'), crit = card.querySelector('.mar-crit div');
+  const sub = card.querySelector('.mar-sub'), tablaWrap = card.querySelector('.mar-tabla-wrap'), det = card.querySelector('.mar-det'), crit = card.querySelector('.mar-crit div'), pieMapa = card.querySelector('.mar-mapa'), boton = document.getElementById('btnAlertaMar');
   const grupo = L.layerGroup();
-  let datos = null, sel = null, cargado = 0;
+  let datos = null, sel = null, cargado = 0, diaMapa = null, encuadrado = false;
 
   card.querySelector('.mar-cerrar').onclick = () => cerrar();
   card.querySelector('.mar-min').onclick = () => card.classList.toggle('mar-minimizada');
 
-  function cerrar() { card.hidden = true; wrap.classList.remove('mar-abierto'); map.removeLayer(grupo); }
+  function cerrar() { card.hidden = true; wrap.classList.remove('mar-abierto'); if (boton) boton.classList.remove('on'); map.removeLayer(grupo); }
+
+  // Parte del mapa que queda libre: a la derecha del panel en pantalla ancha, debajo en tableta y teléfono
+  function encuadrar(puntos, maxZoom) {
+    if (!puntos.length) return;
+    const W = wrap.clientWidth, H = wrap.clientHeight, w = card.offsetLeft + card.offsetWidth, a = card.offsetTop + card.offsetHeight;
+    const izq = W - w > 200 ? w + 10 : 0, arr = !izq && H - a > 180 ? a + 10 : 0;
+    map.fitBounds(L.latLngBounds(puntos).pad(0.06), { maxZoom, paddingTopLeft: [izq, arr], paddingBottomRight: [10, 10] });
+  }
+
+  // Zonas en el mapa: celdas de 0,25° del modelo evaluadas en cada zona, con la categoría del día elegido
+  function pintarMapa() {
+    grupo.clearLayers();
+    if (!datos || diaMapa == null) { pieMapa.textContent = ''; return; }
+    datos.zonas.forEach((z, zi) => {
+      if (!z.puntos.length) return;
+      const c = z.celdas[diaMapa], k = CAT[c.cat] || CAT[0], esSel = sel && sel[0] === zi;
+      const forma = L.polygon(z.puntos.map(([la, lo]) => [[la - .125, lo - .125], [la - .125, lo + .125], [la + .125, lo + .125], [la + .125, lo - .125]]),
+        { stroke: true, weight: esSel ? 2.5 : 1, color: k.color || '#5fb0ff', fillColor: k.color || '#5fb0ff', fillOpacity: esSel ? .85 : .6 });
+      forma.bindTooltip(`${escH(z.id)} · ${escH(z.nombre)}<br>${escH(diaMes(c.fecha))}: ${k.txt}${c.rango ? ` · ${rangoTxt(c)} m` : ''}`, { sticky: true });
+      forma.on('click', () => elegir(zi, diaMapa)); forma.addTo(grupo);
+      // Etiqueta al oeste de la zona, a la altura de su punto medio
+      const la = z.puntos.reduce((s, q) => s + q[0], 0) / z.puntos.length;
+      const cerca = z.puntos.filter(q => Math.abs(q[0] - la) < .5), lo = Math.min(...(cerca.length ? cerca : z.puntos).map(q => q[1]));
+      L.marker([la, lo], { interactive: false, keyboard: false, icon: L.divIcon({ className: 'mar-pin', iconSize: [34, 24], iconAnchor: [38, 12], html: `<b class="${k.cls}">${escH(z.id)}</b>` }) }).addTo(grupo);
+    });
+    pieMapa.innerHTML = `Mapa: condición estimada del <b>${escH(fechaLarga(datos.fechas[diaMapa]))}</b> en las celdas evaluadas de cada zona.`;
+    tablaWrap.querySelectorAll('.mar-dia').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === diaMapa)));
+    if (!card.hidden && !map.hasLayer(grupo)) grupo.addTo(map);
+  }
 
   async function cargar() {
     try {
@@ -63,8 +98,9 @@ function crearAlertaMarejadas(L, map, h) {
     const d = datos, h0 = hoy();
     const idxs = d.fechas.map((f, i) => [f, i]).filter(([f]) => f >= h0);
     const gen = new Date(d.generado), viejo = Date.now() - gen > 18 * 3600e3;
-    sub.innerHTML = `Corrida ${escH(d.corrida.replace('T', ' ').replace('Z', ' UTC'))} · ${escH(d.fuente)} · procesada ${escH(horaChile(d.generado))} (hora Chile).`
-      + ` Costa continental hasta ${d.zona_contigua_mn} mn (zona contigua) y alrededor de cada isla.`
+    const anio = f => f.slice(0, 4), f0 = d.fechas[0], f1 = d.fechas[d.fechas.length - 1], fCor = d.corrida.slice(0, 10);
+    sub.innerHTML = `${escH(d.fuente)} · Corrida: <b>${escH(diaMes(fCor))} ${anio(fCor)}, ${escH(d.corrida.slice(11, 13))} UTC</b> · Válido: ${escH(diaMes(f0))} ${anio(f0)} – ${escH(diaMes(f1))} ${anio(f1)} · Procesada: ${escH(horaChile(d.generado))} (hora Chile).`
+      + ` Costa hasta ${d.zona_contigua_mn} mn y alrededor de cada isla.`
       + (viejo ? ' <b class="mar-viejo">Datos con más de 18 h: la corrida no se ha actualizado.</b>' : '');
     const sic = new Set(d.dias_sicigia || []);
     // Encabezado de plazos: ≤ 48 h, alerta preventiva (2 a 4 días) y perspectiva (5 a 9 días)
@@ -72,27 +108,31 @@ function crearAlertaMarejadas(L, map, h) {
     const tramos = [];
     idxs.forEach(([, i]) => { const g = grupoDe(i); if (!tramos.length || tramos[tramos.length - 1].g !== g) tramos.push({ g, n: 1 }); else tramos[tramos.length - 1].n++; });
     const nombresG = ['≤ 48 h', 'Alerta preventiva', 'Perspectiva'];
-    let html = `<table class="mar-tabla"><thead><tr><th></th>${tramos.map(t => `<th colspan="${t.n}" class="mar-g${t.g}">${nombresG[t.g]}</th>`).join('')}</tr>`
-      + `<tr><th class="mar-z">Zona</th>${idxs.map(([f]) => `<th title="${escH(fechaLarga(f))}${sic.has(f) ? ' · sicigias' : ''}">${fechaCorta(f)}${sic.has(f) ? '<b class="mar-sic">☾</b>' : ''}</th>`).join('')}</tr></thead><tbody>`;
+    let html = `<table class="mar-tabla"><thead><tr><th></th>${tramos.map(t => `<th colspan="${t.n}" class="mar-g${t.g}"><span>${nombresG[t.g]}</span></th>`).join('')}</tr>`
+      + `<tr><th class="mar-z">Zona</th>${idxs.map(([f, i]) => `<th><button type="button" class="mar-dia" data-i="${i}" aria-pressed="false" title="Ver en el mapa: ${escH(fechaLarga(f))}${sic.has(f) ? ' · sicigias' : ''}"><b>${escH(diaMes(f))}</b><span>${escH(diaSem(f))}</span>${sic.has(f) ? '<i class="mar-sic">☾</i>' : ''}</button></th>`).join('')}</tr></thead><tbody>`;
     d.zonas.forEach((z, zi) => {
-      html += `<tr><th class="mar-z" title="${escH(z.nombre)}">${escH(z.id)}</th>`;
+      html += `<tr><th class="mar-z" title="${escH(z.nombre)}"><div><b>${escH(z.id)}</b><span>${escH(nombreCorto(z.nombre))}</span></div></th>`;
       idxs.forEach(([f, i]) => {
         const c = z.celdas[i], k = CAT[c.cat] || CAT[0], p = c.persistencia || [0, 0];
         const esSel = sel && sel[0] === zi && sel[1] === i;
         const tit = `${z.nombre} · ${fechaLarga(f)}: ${c.aviso ? 'AVISO OFICIAL VIGENTE · ' : ''}${k.txt}${c.cat ? ` (${num(c.hs)} m, ${c.origen})` : ''}${c.rango ? ` · oleaje ${rangoTxt(c)} m` : ''}${c.tp_largo ? ` · tren más largo ${c.hs_largo == null ? '' : num(c.hs_largo) + ' m, '}${Math.round(c.tp_largo)} s${c.dir_largo == null ? '' : ' del ' + rosa(c.dir_largo)}` : ''}${c.cat && p[1] > 1 ? ` · ${p[0]} de ${p[1]} corridas` : ''}${c.aviso ? ' · aviso oficial vigente' : ''}`;
         html += `<td><button type="button" class="mar-c ${k.cls}${c.aviso ? ' mav' : ''}${esSel ? ' sel' : ''}" data-z="${zi}" data-i="${i}" title="${escH(tit)}" aria-label="${escH(tit)}">`
-          + `${k.corto ? `<b>${k.corto}</b>` : ''}${c.rango ? `<small class="mar-rg">${rangoTxt(c)}</small>` : ''}${c.tp_largo ? `<small class="mar-tp${c.tp_largo >= 14 ? ' largo' : ''}">${c.hs_largo == null ? '' : num(c.hs_largo) + ' m · '}${Math.round(c.tp_largo)} s${c.dir_largo == null ? '' : ' ' + rosa(c.dir_largo)}</small>` : ''}</button></td>`;
+          + `${c.rango ? `<b>${rangoTxt(c)}<u> m</u></b>` : '<b>–</b>'}${c.tp_largo ? `<small${c.tp_largo >= 14 ? ' class="largo"' : ''}>${c.hs_largo == null ? '' : `<span>${num(c.hs_largo)} m</span><i>·</i>`}<span>${Math.round(c.tp_largo)} s${c.dir_largo == null ? '' : '<i>·</i><em> </em>' + rosa(c.dir_largo)}</span></small>` : ''}</button></td>`;
       });
       html += '</tr>';
     });
-    tablaWrap.innerHTML = html + '</tbody></table><p class="mar-zonas">' + d.zonas.map(z => `<b>${escH(z.id)}</b> ${escH(z.nombre)}`).join(' · ') + '</p>';
+    tablaWrap.innerHTML = html + '</tbody></table>';
+    tablaWrap.querySelectorAll('.mar-dia').forEach(b => b.onclick = () => { if (sel) elegir(sel[0], +b.dataset.i, true); else { diaMapa = +b.dataset.i; pintarMapa(); } });
     tablaWrap.querySelectorAll('.mar-c').forEach(b => b.onclick = () => elegir(+b.dataset.z, +b.dataset.i));
     const cr = d.criterios || {};
     crit.innerHTML = `<p><b>Marejadas:</b></p><ul>${(cr.marejadas || []).map(x => `<li>${escH(x)}</li>`).join('')}</ul>`
       + `<p><b>Marejadas anormales:</b></p><ul>${(cr.anormales || []).map(x => `<li>${escH(x)}</li>`).join('')}</ul>`
       + `<p><b>Notas:</b></p><ul>${(cr.notas || []).map(x => `<li>${escH(x)}</li>`).join('')}</ul>`
       + `<p>La confianza se indica como el número de corridas recientes (hasta 4) que muestran marejadas ese día. Fuente de los criterios: ${escH(cr.fuente || '')}. Modelo: ${escH(d.fuente)}. Fases lunares calculadas con las fórmulas de Meeus (precisión de minutos).</p>`;
-    if (sel) elegir(sel[0], sel[1], true);
+    if (sel && !idxs.some(([, i]) => i === sel[1])) sel = null;
+    if (!sel && !idxs.some(([, i]) => i === diaMapa)) diaMapa = idxs.length ? idxs[0][1] : null;
+    if (sel) elegir(sel[0], sel[1], true); else pintarMapa();
+    if (!encuadrado && !card.hidden) { encuadrado = true; encuadrar(d.zonas.filter(z => z.id !== 'RN').flatMap(z => z.puntos), 8); }
   }
 
   function elegir(zi, i, sinZoom) {
@@ -124,22 +164,25 @@ function crearAlertaMarejadas(L, map, h) {
     const plazo = i < 2 ? 'Plazo menor que las 48 h de antelación que exige la O.P.I. para emitir el aviso.' : i < 5 ? 'Alerta preventiva: plazo de 2 a 4 días.' : 'Perspectiva: plazo de 5 a 9 días; la confianza disminuye con el plazo.';
     t += `<p class="mar-nota">${plazo}</p>`;
     det.innerHTML = t;
-    // Mapa: puntos evaluados de la zona y el punto del máximo
-    grupo.clearLayers();
-    z.puntos.forEach(pt => L.circleMarker(pt, { radius: 3, weight: 1, color: '#1f6fb2', fillColor: '#5fb0ff', fillOpacity: .7, interactive: false }).addTo(grupo));
+    // Mapa: todas las zonas en el día elegido y el punto del máximo de la zona seleccionada
+    diaMapa = i; pintarMapa();
     if (c.cat && c.lat != null) {
       L.circleMarker([c.lat, c.lon], { radius: 9, weight: 3, color: '#fff', fillColor: k.color, fillOpacity: 1 })
         .bindTooltip(`${k.txt}: ${num(c.hs)} m · ${c.origen}`, { direction: 'top' }).addTo(grupo);
     }
-    if (!map.hasLayer(grupo)) grupo.addTo(map);
-    if (!sinZoom && z.puntos.length) map.fitBounds(L.latLngBounds(z.puntos).pad(0.25), { maxZoom: 8, paddingBottomRight: matchMedia('(max-width:1050px)').matches ? [0, 0] : [Math.min(520, wrap.clientWidth * .5), 0] });
+    if (!sinZoom) {
+      encuadrar(z.puntos, 8);
+      // El detalle queda bajo la tabla: el panel se desplaza lo justo para mostrarlo
+      const falta = Math.min(det.offsetTop + det.offsetHeight + 12 - card.clientHeight, det.offsetTop - 60);
+      if (falta > card.scrollTop) card.scrollTo({ top: falta, behavior: 'smooth' });
+    }
   }
 
   return {
     abrir() {
-      card.hidden = false; card.classList.remove('mar-minimizada'); wrap.classList.add('mar-abierto');
-      if (sel) grupo.addTo(map);
-      if (!datos || Date.now() - cargado > 10 * 60e3) cargar();
+      card.hidden = false; card.classList.remove('mar-minimizada'); wrap.classList.add('mar-abierto'); if (boton) boton.classList.add('on');
+      encuadrado = false;
+      if (!datos || Date.now() - cargado > 10 * 60e3) cargar(); else pintar();
     },
     cerrar,
     get abierto() { return !card.hidden; }
