@@ -79,7 +79,7 @@ function crearAlertaMarejadas(L, map, h) {
       idxs.forEach(([f, i]) => {
         const c = z.celdas[i], k = CAT[c.cat] || CAT[0], p = c.persistencia || [0, 0];
         const esSel = sel && sel[0] === zi && sel[1] === i;
-        const tit = `${z.nombre} · ${fechaLarga(f)}: ${k.txt}${c.cat ? ` (${num(c.hs)} m, ${c.origen})` : ''}${c.rango ? ` · oleaje ${rangoTxt(c)} m` : ''}${c.tp_largo ? ` · tren más largo ${Math.round(c.tp_largo)} s` : ''}${c.cat && p[1] > 1 ? ` · ${p[0]} de ${p[1]} corridas` : ''}${c.aviso ? ' · aviso oficial vigente' : ''}`;
+        const tit = `${z.nombre} · ${fechaLarga(f)}: ${c.aviso ? 'AVISO OFICIAL VIGENTE · ' : ''}${k.txt}${c.cat ? ` (${num(c.hs)} m, ${c.origen})` : ''}${c.rango ? ` · oleaje ${rangoTxt(c)} m` : ''}${c.tp_largo ? ` · tren más largo ${Math.round(c.tp_largo)} s` : ''}${c.cat && p[1] > 1 ? ` · ${p[0]} de ${p[1]} corridas` : ''}`;
         html += `<td><button type="button" class="mar-c ${k.cls}${c.aviso ? ' mav' : ''}${esSel ? ' sel' : ''}" data-z="${zi}" data-i="${i}" title="${escH(tit)}" aria-label="${escH(tit)}">`
           + `${k.corto ? `<b>${k.corto}</b>` : ''}${c.rango ? `<small class="mar-rg">${rangoTxt(c)}</small>` : ''}${c.tp_largo ? `<small class="mar-tp${c.tp_largo >= 14 ? ' largo' : ''}">${Math.round(c.tp_largo)} s</small>` : ''}</button></td>`;
       });
@@ -101,7 +101,12 @@ function crearAlertaMarejadas(L, map, h) {
     const btn = tablaWrap.querySelector(`.mar-c[data-z="${zi}"][data-i="${i}"]`); if (btn) btn.classList.add('sel');
     const z = datos.zonas[zi], c = z.celdas[i], k = CAT[c.cat] || CAT[0], p = c.persistencia || [0, 0];
     const sic = (datos.dias_sicigia || []).includes(c.fecha);
-    let t = `<h3>${escH(z.nombre)} · ${escH(fechaLarga(c.fecha))}</h3><p class="mar-cat ${k.cls}">${escH(k.txt)}</p>`;
+    let t = `<h3>${escH(z.nombre)} · ${escH(fechaLarga(c.fecha))}</h3>`;
+    t += c.aviso
+      ? `<div class="mar-oficial"><b>Aviso oficial vigente</b><span>${escH(c.aviso)} · Autoridad Marítima</span></div>`
+      : `<p class="mar-nota mar-sinav">Sin aviso oficial vigente para esta zona y día.</p>`;
+    t += `<p class="mar-rotulo">Estimación automática · WAVEWATCH III</p><p class="mar-cat ${k.cls}">${escH(k.txt)}</p>`;
+    if (c.aviso && !c.cat) t += '<p class="mar-nota mar-prevalece">El criterio automático no se activó en esta zona y día. El aviso oficial sigue vigente y prevalece sobre esta estimación.</p>';
     if (c.cat) {
       t += `<dl><dt>Origen</dt><dd>${escH(c.origen)}</dd>`
         + `<dt>Altura significativa</dt><dd>${num(c.hs)} m (${escH(escala(c.hs))})</dd>`
@@ -116,7 +121,6 @@ function crearAlertaMarejadas(L, map, h) {
       t += `<p>${c.rango ? `Oleaje en la zona: ${rangoTxt(c)} m (${escH(escala(c.rango[0]))} a ${escH(escala(c.rango[1]))}). ` : ''}Mayor altura de mar de fondo o de viento: ${num(c.hs)} m, bajo los criterios de emisión.</p>`;
     }
     if (sic) t += '<p class="mar-nota">Día a ±1 día de sicigias (luna nueva o llena): la O.P.I. pide considerarlo al evaluar marejadas anormales.</p>';
-    if (c.aviso) t += `<p class="mar-nota mar-nota-av">Aviso oficial de marejadas vigente: ${escH(c.aviso)}.</p>`;
     const plazo = i < 2 ? 'Plazo menor que las 48 h de antelación que exige la O.P.I. para emitir el aviso.' : i < 5 ? 'Alerta preventiva: plazo de 2 a 4 días.' : 'Perspectiva: plazo de 5 a 9 días; la confianza disminuye con el plazo.';
     t += `<p class="mar-nota">${plazo}</p>`;
     det.innerHTML = t;
