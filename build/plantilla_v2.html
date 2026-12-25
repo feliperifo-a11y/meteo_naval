@@ -22,6 +22,25 @@
   background:#f0a030;color:#2b1a00;font-size:9.5px;letter-spacing:.3px;padding:2px 7px;
   white-space:nowrap;animation:none}
 @media (max-width:760px){.nav a .badge.mantTag{font-size:8.5px;padding:2px 5px;letter-spacing:.1px}}
+
+/* Saludo de fiestas. Aparece solo dentro de la ventana de fechas y no desplaza nada cuando esta apagado. */
+.guirnalda{position:fixed;top:0;left:0;width:100%;height:34px;z-index:60;pointer-events:none}
+.guirnalda[hidden]{display:none}
+.gu-cable{fill:none;stroke:rgba(214,158,46,.55);stroke-width:1.4}
+.gu-luces circle{fill:#f2c45f;animation:guLuz 2.8s ease-in-out infinite}
+@keyframes guLuz{0%,100%{opacity:.35}50%{opacity:1}}
+.fiestas{display:flex;align-items:center;gap:10px;margin-left:14px;margin-right:84px}
+.fiestas[hidden]{display:none}
+.fiestas-arbol{width:46px;height:52px;flex:none}
+.fa-estrella{fill:#f7d679;animation:guLuz 3.4s ease-in-out infinite}
+.fa-ramas,.fa-tronco{fill:none;stroke:#e2b457;stroke-width:2.2;stroke-linecap:round}
+.fa-chispa{fill:#f7d679;opacity:.8}
+.fiestas-txt{display:flex;flex-direction:column;line-height:1.18}
+.fiestas-t1{color:#f2c45f;font-size:17px;font-weight:800;letter-spacing:.2px}
+.fiestas-t2{color:#dbe7f2;font-size:12.5px}
+@media (prefers-reduced-motion:reduce){.gu-luces circle,.fa-estrella{animation:none;opacity:1}}
+@media (max-width:620px){.fiestas{margin-left:8px;margin-right:0;gap:7px}.fiestas-arbol{width:34px;height:40px}
+  .fiestas-t1{font-size:14px}.fiestas-t2{font-size:11px}}
 </style>
 <style>
 :root{--bg:#06121f;--bg2:#0a1a2c;--card:#0e2136;--card2:#12294292;--line:#1d3a58;--ink:#e8f1fa;--muted:#8fa7bf;--acc:#2f8cff;--acc2:#5fb0ff;--am:#f2c230;--rj:#e53935;--ok:#34c26b;--ret:#f0a030;--no:#e5534b}
@@ -158,8 +177,24 @@ a{color:var(--acc2)}
 </style>
 </head>
 <body>
+<svg class="guirnalda" viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden="true" focusable="false" hidden>
+  <path class="gu-cable" d="M0 6q150 26 300 10T600 8t300 10 300-10"/>
+  <g class="gu-luces"></g>
+</svg>
 <div class="top">
   <a class="logo" href="./" title="MeteoIA"><span class="mk"><img src="app/logo-meteoia.png" alt=""></span><span><span>Inteligencia artificial para decisiones marítimas más seguras</span></span></a>
+  <div class="fiestas" hidden>
+    <svg class="fiestas-arbol" viewBox="0 0 64 72" aria-hidden="true" focusable="false">
+      <path class="fa-estrella" d="M32 2l2.1 6.4L40.6 10l-6.5 1.6L32 18l-2.1-6.4L23.4 10l6.5-1.6z"/>
+      <path class="fa-ramas" d="M32 14c-5 4-9 8.2-9 11.4 0 2.3 3 2.6 8 2.6M32 14c5 4 9 8.2 9 11.4 0 2.3-3 2.6-8 2.6
+        M31 28c-7 4.4-12.5 9.4-12.5 13 0 2.6 4.4 3 12.5 3M33 28c7 4.4 12.5 9.4 12.5 13 0 2.6-4.4 3-12.5 3
+        M30 44c-9 4.8-16 10.4-16 14.2 0 2.8 5.8 3.3 18 3.3M34 44c9 4.8 16 10.4 16 14.2 0 2.8-5.8 3.3-18 3.3"/>
+      <path class="fa-tronco" d="M28 66h8"/>
+      <circle class="fa-chispa" cx="12" cy="20" r="1.5"/><circle class="fa-chispa" cx="52" cy="26" r="1.2"/>
+      <circle class="fa-chispa" cx="9" cy="44" r="1.1"/>
+    </svg>
+    <span class="fiestas-txt"><b class="fiestas-t1"></b><span class="fiestas-t2">Buenos vientos y buena mar</span></span>
+  </div>
   <div class="reloj"><div class="h"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="hora">–</span></div><div class="s"><span id="estadoDatos">Cargando datos…</span><span class="visitas" id="visitas" title="Visitas registradas por GoatCounter (se actualiza con hasta 4 horas de retraso). Estadísticas anónimas: no se usan cookies ni datos personales." hidden><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg><span></span></span></div><a class="btnCab" href="dashboard.html" title="Desarrollo: tableros internos, control de calidad de estaciones y capas en prueba">Desarrollo →</a></div>
 </div>
 <nav class="nav"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -991,6 +1026,29 @@ async function contarVisita(nueva) {
       a.prepend(s);
     });
   } catch (e) {}
+})();
+
+// Saludo de fiestas: se enciende y se apaga solo, en fecha de Chile, para que nadie tenga que acordarse
+// de sacarlo en enero.
+(function fiestas() {
+  const hoy = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Santiago' }));
+  const m = hoy.getMonth() + 1, d = hoy.getDate();
+  const saludo = (m === 12 && d >= 24 && d <= 26) ? '¡Feliz Navidad!'
+    : ((m === 12 && d >= 30) || (m === 1 && d === 1)) ? '¡Feliz año nuevo!' : null;
+  if (!saludo) return;
+  const caja = document.querySelector('.fiestas'); const gui = document.querySelector('.guirnalda');
+  if (caja) { caja.querySelector('.fiestas-t1').textContent = saludo; caja.hidden = false; }
+  if (gui) {
+    const g = gui.querySelector('.gu-luces');
+    for (let x = 20; x < 1200; x += 40) {
+      const y = 6 + 26 * Math.sin((x / 300) * Math.PI) * (x < 600 ? 1 : -1) * 0 + (x < 600 ? 16 * Math.sin(x / 191) : 16 * Math.sin((1200 - x) / 191));
+      const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      c.setAttribute('cx', x); c.setAttribute('cy', (y + 4).toFixed(1)); c.setAttribute('r', 2.6);
+      c.style.animationDelay = ((x % 240) / 240 * 2.8).toFixed(2) + 's';
+      g.appendChild(c);
+    }
+    gui.removeAttribute('hidden');
+  }
 })();
 </script>
 </body>
