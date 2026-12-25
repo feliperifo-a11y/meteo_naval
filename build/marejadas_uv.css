@@ -51,6 +51,10 @@
 .sar-pos{font-size:15px!important;font-weight:700}
 .sar-pill{font-size:11px;border-radius:9px;padding:1px 7px;color:#fff}.sar-V{background:#d32f2f}.sar-P{background:#1f6fb2}
 .sar-error{color:#b3261e;font-weight:600}.sar-cargando{color:var(--muted)}
+.sar-der-in.sar-falta{border-color:#e8a33d;background:#fff8ec;box-shadow:0 0 0 2px rgba(232,163,61,.2)}
+.sar-der-in.sar-falta:focus{border-color:#b3261e;box-shadow:0 0 0 2px rgba(179,38,30,.22)}
+.sar-ens-ir-factor{border:1px solid var(--line);background:#fff;border-radius:6px;padding:2px 9px;font-size:11.5px;font-weight:600;cursor:pointer}
+.sar-ens-ir-factor:hover{background:#f2f6fa}
 .sar-ventanas{margin-top:14px}.sar-tabla-scroll{overflow-x:auto}
 .sar-tabla{border-collapse:separate;border-spacing:2px;font-size:11px}.sar-tabla th{font-weight:500;color:var(--muted);text-align:center;min-width:22px;vertical-align:bottom;position:relative}
 .sar-tabla thead th{padding-top:18px}.sar-tabla thead th .dia{position:absolute;top:0;left:0;font-weight:700;color:var(--ink);white-space:nowrap;text-align:left}

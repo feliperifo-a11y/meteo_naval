@@ -530,7 +530,7 @@ function crearCasoSAR(L, map, ctx) {
     const num = v => v == null ? '' : String(v).replace('.', ',');
     let html = `<div class="sar-blq sar-deriva"><h3>Deriva y dátum</h3>
       <div class="sar-der-form"><label>Objeto de la búsqueda<select class="sar-der-in" data-k="objeto">${opts}</select></label>
-      ${d.objeto === 'otro' ? `<label>Abatimiento (% del viento)<input class="sar-der-in" data-k="factor" inputmode="decimal" value="${num(c.factor)}"></label>` : ''}
+      ${d.objeto === 'otro' ? `<label>Abatimiento (% del viento)<input class="sar-der-in${c.factor == null ? ' sar-falta' : ''}" data-k="factor" id="sarFactor" inputmode="decimal" value="${num(c.factor)}" placeholder="ej. 3"></label>` : ''}
       <label>Dátum para<select class="sar-der-in" data-k="plazo">${plazos}</select></label>
       <label>Error posición inicial X (mn)<input class="sar-der-in" data-k="errX" inputmode="decimal" value="${num(d.X)}"></label>
       <label>Error medio de búsqueda Y (mn)<input class="sar-der-in" data-k="errY" inputmode="decimal" value="${num(d.Y)}"></label></div>`;
@@ -835,7 +835,13 @@ function crearCasoSAR(L, map, ctx) {
       <div class="sar-der-form"><label>1. ¿Qué se busca? (categoría del objeto)<select class="sar-der-in sar-ens-cat" data-k="leeway">${opts}</select></label>
       <label>2. Margen de duda de la hora del incidente (± horas)<input class="sar-der-in" data-k="errT" inputmode="decimal" placeholder="0" value="${num(c.errT ?? 0)}"></label></div>
       <p class="sar-ayuda sar-ens-ventana">Es una <b>cantidad de horas</b>, no una hora del día. Escribe 0 si la hora es exacta; 2 si el incidente pudo ocurrir hasta 2 horas antes o después de la hora indicada; 0,5 para media hora. ${ventana}</p>`;
-    if (!d || !d.ok) return html + `<p class="sar-nota">${d && d.motivo ? d.motivo : 'Completa los datos de la deriva para calcular el área de búsqueda.'}</p></div>`;
+    if (!d || !d.ok) {
+      const faltaFactor = d && d.objeto === 'otro' && d.k == null;
+      return html + `<p class="sar-nota">${d && d.motivo ? d.motivo : 'Completa los datos de la deriva para calcular el área de búsqueda.'}`
+        + (faltaFactor ? ' El objeto elegido es “Otro”, que no trae abatimiento propio: escríbelo en el bloque <b>Deriva y dátum</b>, más arriba. '
+            + '<button type="button" class="sar-ens-ir-factor">Ir al campo</button>' : '')
+        + '</p></div>';
+    }
     if (errT > 24) html += `<p class="sar-error">Un margen de ${fmtH(errT)} es muy amplio: significa que no se sabe en qué día ocurrió el incidente. Lo habitual es entre 0 y 6 horas.</p>`;
     const tDat = new Date(d.hora) / 1000;
     if (t0 != null && !(tDat > t0)) return html + `<p class="sar-error">No hay tiempo de deriva: la hora del incidente (${horaChile(t0)} h) no es anterior a la hora del dátum (${horaChile(tDat)} h).</p>
@@ -916,6 +922,9 @@ function crearCasoSAR(L, map, ctx) {
   }
   function enlazarEnsemble(lat, lon, d) {
     const c = caso() || borrador || {}, vigente = ens && d && d.ok && ens.clave === claveEns(lat, lon, d, c);
+    const bf = res.querySelector('.sar-ens-ir-factor');
+    if (bf) bf.onclick = () => { const i = document.getElementById('sarFactor'); if (!i) return;
+      i.scrollIntoView({ block: 'center', behavior: 'smooth' }); i.focus({ preventScroll: true }); };
     const bc = res.querySelector('.sar-ens-calc'); if (bc) bc.onclick = () => calcularEnsemble(lat, lon, d);
     const ba = res.querySelector('.sar-ens-ayuda-btn'); if (ba) ba.onclick = () => { ayudaEns = !ayudaEns; pintar(); const b = res.querySelector('.sar-ens-ayuda-btn'); if (b) b.focus(); };
     if (!vigente || ens.estado !== 'ok') { if (!vigente || ens.estado === 'error') grupoEns.clearLayers(); return; }
