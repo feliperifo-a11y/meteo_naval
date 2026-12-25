@@ -163,12 +163,13 @@ function crearAlertaMarejadas(L, map, h) {
     }
     if (!c.cat && c.cerca && Object.keys(c.cerca).length) {
       const U = Object.assign({}, datos.umbrales || {}, (datos.umbrales_zona || {})[z.id] || {});
+      const c2 = Object.assign({}, c.cerca); if (c2.viento_sw != null && c2.viento_ssw == null) { c2.viento_ssw = c2.viento_sw; }
       const CER = [['fondo_sw', 'Mar de fondo del SW/W', U.fondo_sw_marejadas],
                    ['fondo_nw', 'Mar de fondo del NW/W', U.fondo_nw_marejadas],
                    ['viento_nw', 'Mar de viento del NW/W', U.viento_nw_anormales],
                    ['viento_ssw', 'Mar de viento del S/SW', U.viento_ssw_marejadas]];
-      const fil = CER.filter(([g, , u]) => c.cerca[g] != null && u != null)
-        .map(([g, nom, u]) => `<dt>${nom}</dt><dd>${num(c.cerca[g])} m · faltan ${num(Math.max(0, u - c.cerca[g]))} m para los ${num(u)} m del umbral</dd>`);
+      const fil = CER.filter(([g, , u]) => c2[g] != null && u != null)
+        .map(([g, nom, u]) => `<dt>${nom}</dt><dd>${num(c2[g])} m · faltan ${num(Math.max(0, u - c2[g]))} m para los ${num(u)} m del umbral</dd>`);
       if (fil.length) t += `<p class="mar-rotulo">Por qué no se activó</p><dl class="mar-cerca">${fil.join('')}</dl>`
         + `<p class="mar-nota">Mayor altura de cada sector en la zona durante el día. ${c.cobertura ? `${c.cobertura[0]} de ${c.cobertura[1]} puntos cumplen algún criterio.` : ''}</p>`;
     }
