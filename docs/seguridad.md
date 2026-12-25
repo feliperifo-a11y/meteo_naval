@@ -3,20 +3,24 @@
 GitHub Pages no permite definir cabeceras HTTP. Como el dominio pasa por Cloudflare, las cabeceras se agregan allí.
 Esta guía reúne la configuración y el orden en que conviene aplicarla.
 
-## Estado aplicado (10 de diciembre de 2026)
+## Estado aplicado (17 de diciembre de 2026)
 
 | Ajuste | Estado |
 |---|---|
-| Regla de cabeceras "Cabeceras de seguridad MeteoIA" (meteoia.cl y www) | Aplicada, CSP en modo Report-Only |
+| Regla de cabeceras "Cabeceras de seguridad MeteoIA" (meteoia.cl y www) | Aplicada, CSP en modo bloqueo desde el 17-dic-2026 |
 | SSL/TLS | Full (strict) |
 | Always Use HTTPS | Activado |
 | TLS mínimo | 1.2 |
 | HSTS | 6 meses, *Include subdomains*, sin *Preload* |
 | DNSSEC | Pendiente (requiere registro DS en NIC Chile) |
-| CSP en modo bloqueo | Pendiente, tras unos días sin avisos en la consola |
+| CSP en modo bloqueo | Activa (17-dic-2026), con `upgrade-insecure-requests` |
 
 Revisión con navegador automático después de aplicar la CSP: portada, IA, Pronósticos, Hielos, MONAN, Rutas, Carta
 y Desarrollo cargan sin avisos de la política.
+
+El 17 de diciembre de 2026, tras una semana en Report-Only, se revisaron portada, IA, Pronósticos, Hielos, Carta,
+CASO SAR, Rutas, WRF + IA, MONAN, Desarrollo y Minera José Ignacio sin ninguna violación, y la política pasó a modo
+bloqueo. Para volver atrás basta con renombrar la cabecera a `Content-Security-Policy-Report-Only` en la misma regla.
 
 ## 1. Cabeceras de seguridad (Cloudflare)
 
@@ -32,7 +36,7 @@ Panel de Cloudflare → meteoia.cl → **Rules → Transform Rules → Modify Re
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `X-Frame-Options` | `DENY` |
 | `Permissions-Policy` | `geolocation=(self), camera=(), microphone=(), payment=(), usb=()` |
-| `Content-Security-Policy-Report-Only` | *(ver sección 2; en la etapa de prueba)* |
+| `Content-Security-Policy` | *(ver sección 2)* |
 
 `X-Frame-Options: DENY` impide que otro sitio muestre MeteoIA dentro de un marco. No afecta a `app/mia_embed.js`
 en trombasmarinas.cl, que se carga como script y no como marco.
@@ -47,7 +51,7 @@ inyectar código en la página, el navegador no lo dejaría enviar información 
 Valor (una sola línea en Cloudflare):
 
 ```
-default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com https://*.tile.openstreetmap.org https://gibs.earthdata.nasa.gov https://meteoia.goatcounter.com; connect-src 'self' https://api.open-meteo.com https://marine-api.open-meteo.com https://ensemble-api.open-meteo.com https://gibs.earthdata.nasa.gov https://orion.directemar.cl https://www.shoa.cl https://asistente.meteoia.cl https://trombasmarinas.cl https://meteoia.goatcounter.com https://abacus.jasoncameron.dev https://cloudflareinsights.com https://static.cloudflareinsights.com; media-src 'self'; font-src 'self' data:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com https://*.tile.openstreetmap.org https://gibs.earthdata.nasa.gov https://meteoia.goatcounter.com; connect-src 'self' https://api.open-meteo.com https://marine-api.open-meteo.com https://ensemble-api.open-meteo.com https://gibs.earthdata.nasa.gov https://orion.directemar.cl https://www.shoa.cl https://asistente.meteoia.cl https://trombasmarinas.cl https://meteoia.goatcounter.com https://abacus.jasoncameron.dev https://cloudflareinsights.com https://static.cloudflareinsights.com; media-src 'self'; font-src 'self' data:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 ```
 
 Origen de cada dominio (revisado en `build/` el 9 de diciembre de 2026 y en el sitio en vivo el 10 de diciembre):
