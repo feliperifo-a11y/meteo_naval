@@ -42,7 +42,7 @@ SALIDA = DATA / "marejadas_alerta.json"
 CAB = {"User-Agent": "dashboard-meteo-publico/1.0 (alerta de marejadas)"}
 TZ = ZoneInfo("America/Santiago")
 VERSION = 4     # criterios (la persistencia solo compara corridas con la misma versión)
-FORMATO = 7     # contenido del archivo; si cambia, se recalcula aunque la corrida sea la misma
+FORMATO = 8     # contenido del archivo; si cambia, se recalcula aunque la corrida sea la misma
 PLAZOS = list(range(0, 241, 6))
 DIAS = 10
 CORRIDAS_HISTORIAL = 4
@@ -436,8 +436,11 @@ def procesar(corrida):
                     if not (math.isfinite(hp) and math.isfinite(dd)):
                         continue
                     s = sector(dd)
-                    g = (clave + "_sw" if s == "SW" else clave + "_nw" if s in ("W", "NW")
-                         else clave + "_ssw" if clave == "viento" and 157.5 <= dd % 360 < 247.5 else None)
+                    if clave == "viento":
+                        g = ("viento_ssw" if 157.5 <= dd % 360 < 247.5
+                             else "viento_nw" if s in ("W", "NW") else None)
+                    else:
+                        g = "fondo_sw" if s == "SW" else "fondo_nw" if s in ("W", "NW") else None
                     if g and hp > cerca[f].get(g, 0):
                         cerca[f][g] = hp
                 if not cat:
