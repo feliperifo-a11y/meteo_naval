@@ -167,7 +167,7 @@ def con_idioma(h):
 
 
 html_ia = (leer(B / "plantilla_ia.html").replace("/*LEAFLET_CSS*/", leer(B / "leaflet.css")).replace("/*LEAFLET_JS*/", leer(B / "leaflet.js"))
-           .replace("/*DATA*/", datos_ia).replace("/*IA_COMUN*/", leer(B / "ia_comun.js")).replace("/*MALLA1KM*/", leer(B / "malla1km.js")).replace("/*METEOGRAMA*/", leer(B / "meteograma.js", "")).replace("/*INSTALAR*/", leer(B / "instalar.js") + "\n" + leer(B / "estadisticas.js")))
+           .replace("/*DATA*/", datos_ia).replace("/*IA_COMUN*/", leer(B / "ia_comun.js")).replace("/*MALLA1KM*/", leer(B / "malla1km.js")).replace("/*INSTALAR*/", leer(B / "instalar.js") + "\n" + leer(B / "estadisticas.js")))
 (R / "ia.html").write_text(con_meta(preparar_app(con_idioma(html_ia)), "ia.html", "Pronóstico por bahía del modelo WRF para la costa de Chile y la Península Antártica: viento, temperatura y oleaje."), encoding="utf-8")
 print(f"ia.html: {len(html_ia) / 1024:.0f} KB")
 
@@ -180,7 +180,7 @@ print(f"movil.html: {len(html_movil) / 1024:.0f} KB")
 
 # Página WRF + IA: pronósticos de bahía redactados con IA sobre el mapa.
 html_wrfia = (leer(B / "plantilla_wrfia.html").replace("/*LEAFLET_CSS*/", leer(B / "leaflet.css")).replace("/*LEAFLET_JS*/", leer(B / "leaflet.js"))
-              .replace("/*DATA*/", datos_ia).replace("/*MALLA1KM*/", leer(B / "malla1km.js")).replace("/*INSTALAR*/", leer(B / "instalar.js") + "\n" + leer(B / "estadisticas.js")))
+              .replace("/*DATA*/", datos_ia).replace("/*MALLA1KM*/", leer(B / "malla1km.js")).replace("/*METEOGRAMA*/", leer(B / "meteograma.js", "")).replace("/*INSTALAR*/", leer(B / "instalar.js") + "\n" + leer(B / "estadisticas.js")))
 (R / "wrfia.html").write_text(con_meta(preparar_app(con_idioma(html_wrfia)), "wrfia.html", "Pronósticos de bahía redactados con inteligencia artificial a partir del modelo WRF, comparados con el boletín oficial y verificados contra las estaciones."), encoding="utf-8")
 print(f"wrfia.html: {len(html_wrfia) / 1024:.0f} KB")
 

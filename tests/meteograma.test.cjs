@@ -104,23 +104,30 @@ test('el pie declara modelo, corrida, punto y huso', () => {
   assert.match(pie, /hora de Chile continental/);
 });
 
-test('la página arma el meteograma y el workflow exporta la serie', () => {
-  const plantilla = fs.readFileSync(path.join(root, 'build/plantilla_ia.html'), 'utf8');
-  assert.match(plantilla, /\/\*METEOGRAMA\*\//, 'hueco para el módulo en la plantilla');
-  assert.match(plantilla, /id="mgCard"/);
-  assert.match(plantilla, /pintarMeteograma\(b\)/, 'se llama al pintar el detalle');
+test('el meteograma vive en la página WRF + IA y el workflow exporta la serie', () => {
+  const wrfia = fs.readFileSync(path.join(root, 'build/plantilla_wrfia.html'), 'utf8');
+  assert.match(wrfia, /\/\*METEOGRAMA\*\//, 'hueco para el módulo en la plantilla');
+  assert.match(wrfia, /id="mgCard"/);
+  assert.match(wrfia, /pintarMeteograma\(b\)/, 'se llama al pintar el panel de la bahía');
+
+  // y no en la página de pronósticos WRF, que no lo inyecta
+  const ia = fs.readFileSync(path.join(root, 'build/plantilla_ia.html'), 'utf8');
+  assert.doesNotMatch(ia, /METEOGRAMA|mgCard/);
 
   const constructor = fs.readFileSync(path.join(root, 'scripts/construir_index.py'), 'utf8');
-  assert.match(constructor, /replace\("\/\*METEOGRAMA\*\/", leer\(B \/ "meteograma\.js", ""\)\)/);
+  const linea = constructor.split('\n').find(l => l.includes('/*METEOGRAMA*/'));
+  assert.ok(linea, 'el constructor reemplaza el hueco');
+  assert.match(constructor, /html_wrfia = [\s\S]*?\/\*METEOGRAMA\*\//,
+    'se inyecta al armar wrfia.html');
   assert.match(constructor, /leer\(B \/ "meteograma\.js", ""\) \+ leer\(B \/ "i18n\.js", ""\)/,
     'entra en el hash de versión para que el service worker renueve la caché');
 
   const flujo = fs.readFileSync(path.join(root, '.github/workflows/actualizar.yml'), 'utf8');
   assert.match(flujo, /python scripts\/exportar_horario\.py/);
 
-  const ia = path.join(root, 'ia.html');
-  if (fs.existsSync(ia)) {
-    const html = fs.readFileSync(ia, 'utf8');
+  const salida = path.join(root, 'wrfia.html');
+  if (fs.existsSync(salida)) {
+    const html = fs.readFileSync(salida, 'utf8');
     assert.doesNotMatch(html, /\/\*METEOGRAMA\*\//, 'el hueco quedó reemplazado al construir');
     assert.match(html, /global\.Meteograma = \{/, 'el módulo quedó incrustado en la página');
   }
