@@ -294,6 +294,7 @@ jobs:
           python scripts/sanear_datos.py
           python scripts/vigencia_datos.py verificar
           python scripts/construir_index.py
+          python scripts/exportar_horario.py
           mkdir -p _site/data/geo
           cp index.html movil.html dashboard.html carta.html rutas.html casosar.html ia.html wrfia.html monan.html minera.html rapanui.html pronosticos.html hielos.html nuevo.html sitemap.xml robots.txt version.txt sw.js sw-app.js favicon.ico apple-touch-icon.png apple-touch-icon-precomposed.png _site/
           cp -r app _site/

@@ -72,6 +72,21 @@ main{flex:1;display:flex;min-height:0}
 .como summary::after{content:'Ver ▾';font-size:12px;color:#7fb8ff;font-weight:600}.como[open] summary::after{content:'Ocultar ▴'}
 .como ol{margin:8px 0 0;padding-left:20px;font-size:12.8px}.como li{margin:0 0 8px}.como li b{color:#fff}.como .ej{display:block;margin-top:3px;font-size:12px;color:var(--mut);border-left:2px solid var(--ia);padding-left:8px}
 .pie{font-size:11.5px;color:var(--mut);margin-top:8px}
+/* Meteograma del WRF propio (build/meteograma.js). El lienzo mide 360 unidades:
+   pasado ese ancho el dibujo crece y la letra con él, así que se limita y se centra. */
+.mg{display:block;width:100%;max-width:560px;margin:0 auto;height:auto;border-radius:8px;background:#081626;border:1px solid var(--line)}
+.mg-dia{fill:#cfe0f0;font:600 9px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.mg-dia.fin{fill:#ffc48a}
+.mg-ejeY{fill:#7f97ae;font:7.5px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.mg-ejeX,.mg-rot{fill:#7f97ae;font:7px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.mg-rej{stroke:#1e3a58;stroke-width:.5}
+.mg-mx{fill:#ffb0a0;font:700 8px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.mg-mn{fill:#9fd0ff;font:700 8px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.mg-ley{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:7px;font-size:10.5px;color:var(--mut)}
+.mg-ley b{display:inline-flex;align-items:center;gap:5px;font-weight:500}
+.mg-ley i{width:13px;height:3px;border-radius:2px;display:inline-block;flex:none}
+.mg-pie{font-size:10px;color:var(--mut);line-height:1.5;margin-top:6px}
+.mg-vacio,.mg-carga{font-size:12.5px;color:var(--mut);margin:0;padding:14px 0;text-align:center}
 @media (max-width:900px){
   body{overflow:auto;display:block}main{display:block}.mapa{height:58vh}.panel{width:auto;border-left:0;border-top:1px solid var(--line)}
   header{gap:8px 10px;padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 8px}.marca img{height:34px}.tit{border:0;padding:0}.tit h1{font-size:16px}
@@ -104,6 +119,7 @@ main{flex:1;display:flex;min-height:0}
 <script>
 /*DATA*/
 /*MALLA1KM*/
+/*METEOGRAMA*/
 const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = (v, d = 0) => (v == null || isNaN(v)) ? '–' : Number(v).toFixed(d).replace('.', ',');
 const sg = (v, d = 1) => v == null ? '–' : (v > 0 ? '+' : '') + nf(v, d);
@@ -211,10 +227,35 @@ function pintarPanel() {
   const abierto = (document.getElementById('como') || {}).open;
   panel.innerHTML = tabs + COMO + acierto
     + `<div class="card"><h3>Pronóstico de bahía · ${escH(b.nombre)}</h3>${(b.periodos || []).map(per).join('')}</div>`
+    + `<div class="card" id="mgCard" hidden><h3>Meteograma del WRF · ${escH(b.nombre)}</h3><div id="mgCuerpo"><p class="mg-carga">Cargando la serie horaria…</p></div></div>`
     + (b.nota ? `<div class="card"><h3>Criterio aplicado por la IA</h3><p class="nota" style="color:var(--ink)">${escH(b.nota)}</p></div>` : '')
     + `<p class="pie">Redactado con Claude (Anthropic) a partir del WRF, el oleaje WW3 y los boletines archivados del especialista. Producto experimental de apoyo; no reemplaza el pronóstico oficial.</p>`;
   if (abierto) document.getElementById('como').open = true;
   panel.querySelectorAll('.tabs button').forEach(x => x.onclick = () => seleccionar(x.dataset.c));
+  pintarMeteograma(b);
+}
+// Serie horaria del WRF propio, debajo del pronóstico redactado: son los números que
+// la IA leyó para escribirlo. Se carga aparte porque es un archivo por bahía; si esa
+// bahía no viene en la corrida, la tarjeta sencillamente no aparece.
+const MG_LEYENDA = '<div class="mg-ley">' +
+  '<b><i style="background:#ffb46b"></i>Temperatura</b>' +
+  '<b><i style="background:#dbe8f5"></i>Nubosidad alta, media y baja</b>' +
+  '<b><i style="background:#4aa3ff"></i>Precipitación (mm/h)</b>' +
+  '<b><i style="background:#2f8cff"></i>Viento (kt)</b>' +
+  '<b><i style="background:#7fd0ff"></i>Racha (kt)</b>' +
+  '<b><i style="background:#030c16;border:1px solid #355a80"></i>Noche</b></div>';
+async function pintarMeteograma(b) {
+  if (!window.Meteograma || !b) return;
+  const cod = b.codigo;
+  let d = null;
+  try { d = await Meteograma.cargar(b.nombre); } catch (e) { d = null; }
+  if (cod !== SEL) return;                     // el usuario ya cambió de bahía
+  const card = document.getElementById('mgCard'), cuerpo = document.getElementById('mgCuerpo');
+  if (!card || !cuerpo) return;
+  if (!d) { card.hidden = true; return; }
+  cuerpo.innerHTML = Meteograma.dibujar(d, Date.now()) + MG_LEYENDA +
+    `<div class="mg-pie">${Meteograma.pie(d)}</div>`;
+  card.hidden = false;
 }
 function seleccionar(cod) { SEL = cod; pintarMapa(); pintarPanel(); const i = BAHIAS[cod]; if (i && map.getZoom() > 6) map.panTo(i.pos); }
 
