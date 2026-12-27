@@ -135,7 +135,10 @@ function decodePolyline6(str) {
 
 // Posición de cada bahía (puerto) y código de la estación con la que se evalúa
 const BAHIAS = { arica: { pos: [-18.475, -70.325], id: 'ARI' }, iquique: { pos: [-20.21, -70.16], id: 'IQQ' }, caldera: { pos: [-27.065, -70.83], id: 'CAL' }, quintero: { pos: [-32.775, -71.51], id: 'QTO', dy: -36 },
-  valparaiso: { pos: [-33.03, -71.63], id: 'VAL', dy: 10 }, talcahuano: { pos: [-36.71, -73.11], id: 'TAL' }, corral: { pos: [-39.87, -73.43], id: 'COR' }, natales: { pos: [-51.73, -72.51], id: 'NAT' } };
+  valparaiso: { pos: [-33.03, -71.63], id: 'VAL', dy: 10 }, constitucion: { pos: [-35.33, -72.42], id: 'CNS' },
+  lirquen: { pos: [-36.71, -72.975], id: 'LIR' }, talcahuano: { pos: [-36.71, -73.11], id: 'TAL' },
+  coronel: { pos: [-37.03, -73.16], id: 'CNL' }, lota: { pos: [-37.09, -73.16], id: 'LOT' },
+  lebu: { pos: [-37.605, -73.66], id: 'LEB' }, corral: { pos: [-39.87, -73.43], id: 'COR' }, natales: { pos: [-51.73, -72.51], id: 'NAT' } };
 
 // ---- Mapa
 const map = L.map('map', { minZoom: 3, maxZoom: 13, zoomSnap: 0.25, zoomControl: false, maxBounds: [[-75, -150], [5, -30]], maxBoundsViscosity: 0.8 });
@@ -169,10 +172,58 @@ function pintarMapa() {
   capaBah.clearLayers();
   for (const b of BOR.bahias) { const info = BAHIAS[b.codigo]; if (!info) continue;
     const t3 = promedio(b.codigo).comun, pr = t3 && t3.n ? { n: t3.n, puntaje: t3.borr } : null;   // mismo dato que la tarjeta: días comunes
-    L.marker(info.pos, { pane: 'bahPane', icon: L.divIcon({ className: 'bLbl' + (b.codigo === SEL ? ' sel' : ''), html: `<div style="margin-top:${info.dy || 0}px">● ${escH(b.nombre)}${pr && pr.n ? `<em>${nf(pr.puntaje)} %</em>` : ''}</div>`, iconSize: [0, 0] }) })
+    L.marker(info.pos, { pane: 'bahPane', icon: L.divIcon({ className: 'bLbl' + (b.codigo === SEL ? ' sel' : ''), html: `<div data-dy="${info.dy || 0}" style="transform:translate(-50%,-50%) translateY(${info.dy || 0}px)">● ${escH(b.nombre)}${pr && pr.n ? `<em>${nf(pr.puntaje)} %</em>` : ''}</div>`, iconSize: [0, 0] }) })
       .on('click', () => seleccionar(b.codigo)).addTo(capaBah);
   }
+  // Un cuadro después: recién ahí las etiquetas tienen su tamaño definitivo y se pueden medir.
+  requestAnimationFrame(separarEtiquetas);
 }
+
+// Cinco bahías del Biobío caben en veinte píxeles a la escala del país, así que las
+// etiquetas se pisan. En vez de ajustar desplazamientos a mano bahía por bahía —que se
+// rompen al cambiar el zoom y al agregar una más—, se separan en pantalla: se ordenan de
+// norte a sur y la que choca con la anterior baja lo justo; después el grupo se recentra
+// para que no se descuelgue entero hacia el sur. El `dy` de BAHIAS queda como sesgo inicial.
+const SEPARACION = 3;   // píxeles libres entre etiquetas
+const DESPLAZAR = dy => `translate(-50%,-50%) translateY(${dy}px)`;
+function separarEtiquetas() {
+  const cajas = [];
+  capaBah.eachLayer(m => {
+    const el = m.getElement && m.getElement(), caja = el && el.firstElementChild;
+    // El CSS centra la etiqueta con translate(-50%,-50%); el desplazamiento se compone con ese
+    // mismo transform, porque un margin sobre un inline-flex así no la mueve de forma fiable.
+    if (caja) { caja.style.transform = DESPLAZAR(+(caja.dataset.dy || 0)); cajas.push({ caja }); }
+  });
+  if (cajas.length < 2) return 0;
+  for (const c of cajas) {
+    const r = c.caja.getBoundingClientRect();
+    c.y = r.top; c.h = r.height; c.x = r.left; c.w = r.width;
+    c.dy0 = +(c.caja.dataset.dy || 0);
+  }
+  cajas.sort((a, b) => a.y - b.y || a.x - b.x);
+  // Cada etiqueta baja hasta quedar libre de TODAS las anteriores con las que se cruza en
+  // horizontal, no solo de la inmediatamente anterior: con cuatro bahías en veinte píxeles,
+  // mirar únicamente a la vecina deja pares pisados. Solo se baja, nunca se sube, para que
+  // el orden norte-sur en pantalla siga el de la costa.
+  let movidas = 0;
+  for (let i = 1; i < cajas.length; i++) {
+    const c = cajas[i];
+    let piso = c.y;
+    for (let k = 0; k < i; k++) {
+      const a = cajas[k];
+      if (a.x < c.x + c.w && c.x < a.x + a.w) piso = Math.max(piso, a.y + a.h + SEPARACION);
+    }
+    if (piso > c.y) {
+      c.caja.style.transform = DESPLAZAR(c.dy0 + piso - c.y);
+      c.y = piso;
+      movidas++;
+    }
+  }
+  return movidas;
+}
+map.on('zoomend moveend', () => requestAnimationFrame(separarEtiquetas));
+addEventListener('resize', () => requestAnimationFrame(separarEtiquetas));
+
 function celdaAc(clase, nombre, a) { return `<div class="${clase}"><b>${a && a.n ? nf(a.puntaje) + ' %' : '–'}</b><span>${nombre}${a && a.n ? ` · ${a.n} d` : ''}</span></div>`; }
 // Comparación en las mismas fechas para WRF + IA, especialista y WRF MIA (resumen.comun); las series completas van como detalle.
 // WRF MIA es el WRF que corre el equipo local; el «WRF» de la página Desarrollo sale de la imagen del meteograma del servicio.
@@ -185,13 +236,15 @@ function textoDif(d, contra) {
     + (d.concluyente ? (d.media > 0 ? 'La diferencia se mantiene con este número de días.' : 'La diferencia es desfavorable a WRF + IA con este número de días.')
                      : '<b>No concluyente</b>: con estos días la diferencia puede deberse al azar y no basta para atribuir una mejora a la IA.') + '</li>';
 }
-function tarjetaAcierto(r, ult) {
+function tarjetaAcierto(r, ult, sinOficial, sinArchivo) {
   const t = r.comun || {}, det = k => (t[k + '_det'] && t[k + '_det'].n ? t[k + '_det'] : (t.n ? { n: t.n, puntaje: t[k] } : null));
   const sCompleta = (nom, a) => a && a.n ? `${nom} ${nf(a.puntaje)} % (${a.n} d)` : `${nom} sin días`;
   const fc = f => new Date(f + 'T12:00:00').toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }).replace('.', '');
   const rango = t.desde ? ` (del ${escH(fc(t.desde))} al ${escH(fc(t.hasta))})` : '';
   return `<div class="card"><h3>Acierto contra lo observado</h3>`
-    + (t.n ? `<p class="comun">✓ Mismos ${t.n} días para los tres pronósticos${rango}</p>` : `<p class="comun no">Todavía no hay días con las tres fuentes evaluadas.</p>`)
+    + (t.n ? `<p class="comun">✓ Mismos ${t.n} días para los tres pronósticos${rango}</p>` : (sinOficial ? `<p class="comun no">Sin boletín oficial para esta bahía: el borrador se compara con el WRF MIA y con la estación de capitanía, no con un especialista.</p>`
+        : sinArchivo ? `<p class="comun no">Bahía recién incorporada: el boletín del especialista se empieza a archivar desde hoy, así que la comparación tarda unos días en tener sentido.</p>`
+        : `<p class="comun no">Todavía no hay días con las tres fuentes evaluadas.</p>`))
     + `<div class="ac">${celdaAc('ia', 'WRF + IA', det('borr'))}${celdaAc('of', 'Especialista', det('prof'))}${celdaAc('wrf', 'WRF MIA', det('mia'))}</div>`
     + (t.n ? `<ul class="difs">${textoDif(t.dif_ia_modelo, 'WRF MIA')}${textoDif(t.dif_ia_prof, 'especialista')}</ul>` : '')
     + (t.n && t.n < 15 ? `<p class="nota">Pocos días en común todavía: WRF MIA se evalúa desde que se publica en el sitio (diciembre de 2026). La comparación gana solidez a medida que se suman días.</p>` : '')
@@ -213,7 +266,12 @@ function pintarPanel() {
   if (!b) { panel.innerHTML = tabs; return; }
   const r = promedio(b.codigo);
   const ult = VER && (VER.dias || []).find(x => x.bahia === (BAHIAS[b.codigo] || {}).id && x.borr && x.borr.pauta);
-  const acierto = tarjetaAcierto(r, ult);
+  // La Armada no emite boletín de bahía para todas: donde no lo hay, se dice, en vez de
+  // dejar el casillero esperando las 16:00 de un boletín que no va a llegar.
+  const conOficial = ((VER && VER.bahias) || []).find(x => x.prof === b.codigo);
+  const sinOficial = conOficial ? conOficial.boletin_oficial === false : false;
+  const sinArchivo = !!conOficial && conOficial.boletin_oficial !== false && !conOficial.boletines_archivados;
+  const acierto = tarjetaAcierto(r, ult, sinOficial, sinArchivo);
   const o = OFI[b.codigo], oDeHoy = o && (o.emitido || '').slice(0, 10) === BOR.fecha_base;
   const per = p => {
     const op = oDeHoy ? (o.periodos || []).find(q => q.fecha === p.fecha && ((q.horario || '').startsWith('20:00') ? 'noche' : (q.horario ? 'dia' : q.tipo)) === p.tipo) : null;
@@ -222,7 +280,7 @@ function pintarPanel() {
     const to = op ? `${pref(op)}${op.texto || ''}${op.tmin != null || op.tmax != null ? ` · T ${op.tmin ?? '–'}/${op.tmax ?? '–'} °C` : ''}` : null;
     return `<div class="per"><h4>${escH(fecha(p.fecha))} · ${p.tipo === 'noche' ? 'noche 20:00–08:00' : 'día 08:00–20:00'}</h4>`
       + `<div class="f"><span class="et ia">WRF + IA</span><p>${escH(t)}</p></div>`
-      + `<div class="f"><span class="et of">Boletín oficial</span><p>${to ? escH(to) : `<span class="vac">${oDeHoy ? 'sin este período' : 'se publica a las 16:00'}</span>`}</p></div></div>`;
+      + `<div class="f"><span class="et of">Boletín oficial</span><p>${to ? escH(to) : `<span class="vac">${sinOficial ? 'la Armada no emite boletín para esta bahía' : oDeHoy ? 'sin este período' : 'se publica a las 16:00'}</span>`}</p></div></div>`;
   };
   const abierto = (document.getElementById('como') || {}).open;
   panel.innerHTML = tabs + COMO + acierto

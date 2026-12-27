@@ -38,7 +38,15 @@ BAHIAS = [  # código del boletín, nombre, código WRF + IA, posición
     ("quintero", "Quintero", "QUINTERO_centro_d08", (-32.775, -71.51)),
     ("corral", "Corral", "CORRAL_centro_d10", (-39.87, -73.43)),
     ("natales", "Puerto Natales", "PUERTONATALES_sur_d11", (-51.73, -72.51)),
-]   # 04-nov: se agregan Arica, Caldera, Quintero, Corral y Puerto Natales. Puerto Montt y Punta Arenas se quitaron del borrador (31-oct); sus boletines se siguen archivando en pares.jsonl
+    ("constitucion", "Constitución", "CONSTITUCION_centro_d06", (-35.33, -72.42)),
+    ("lirquen", "Lirquén", "LIRQUEN_centro_d09", (-36.71, -72.975)),
+    ("coronel", "Coronel", "CORONEL_centro_d09", (-37.03, -73.16)),
+    ("lota", "Lota", "LOTA_centro_d09", (-37.09, -73.16)),
+    ("lebu", "Lebu", "LEBU_centro_d09", (-37.605, -73.66)),
+]   # 04-nov: se agregan Arica, Caldera, Quintero, Corral y Puerto Natales. Puerto Montt y Punta Arenas se quitaron del borrador (31-oct); sus boletines se siguen archivando en pares.jsonl.
+# 27-dic: entran cinco bahías de Constitución a Corral, las mismas que publica la página de trombas.
+# Ninguna tiene boletín oficial de la Armada, así que ejemplos() les devuelve una lista vacía y el
+# redactor toma el estilo de las otras bahías, como ya dice su instrucción
 MAX_EJEMPLOS = 5
 
 

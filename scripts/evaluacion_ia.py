@@ -59,6 +59,15 @@ BAHIAS = [  # id, nombre, código WRF + IA, código del boletín profesional, c�
     {"id": "QTO", "nombre": "Quintero", "wrf": "QUINTERO_centro_d08", "prof": "quintero", "est": "QUINTERO", "est_nombre": "CP Quintero"},
     {"id": "COR", "nombre": "Corral", "wrf": "CORRAL_centro_d10", "prof": "corral", "est": "CORRAL", "est_nombre": "CP Corral"},
     {"id": "NAT", "nombre": "Puerto Natales", "wrf": "PUERTONATALES_sur_d11", "prof": "natales", "est": "NATALES", "est_nombre": "CP Puerto Natales"},
+    # 27-12-2026: cinco bahías de la página de trombas, de Constitución a Corral. La Armada no
+    # emite boletín de bahía para ninguna de ellas, así que no hay columna de especialista: el
+    # borrador se compara solo con el WRF MIA y con la estación de capitanía. San Vicente, Puerto
+    # Saavedra y Mehuín quedan fuera por ahora porque no tienen estación con que verificarlas.
+    {"id": "CNS", "nombre": "Constitución", "wrf": "CONSTITUCION_centro_d06", "prof": "constitucion", "est": "CONSTITUCION", "est_nombre": "CP Constitución"},
+    {"id": "LIR", "nombre": "Lirquén", "wrf": "LIRQUEN_centro_d09", "prof": "lirquen", "est": "LIRQUEN", "est_nombre": "CP Lirquén"},
+    {"id": "CNL", "nombre": "Coronel", "wrf": "CORONEL_centro_d09", "prof": "coronel", "est": "CORONEL", "est_nombre": "CP Coronel"},
+    {"id": "LOT", "nombre": "Lota", "wrf": "LOTA_centro_d09", "prof": "lota", "est": "LOTA", "est_nombre": "CP Lota"},
+    {"id": "LEB", "nombre": "Lebu", "wrf": "LEBU_centro_d09", "prof": "lebu", "est": "LEBU", "est_nombre": "CP Lebu"},
 ]
 PESOS = {"direccion": 0.30, "intensidad": 0.30, "temperatura": 0.05}   # O.P.I. N° 1104, III (sin nubosidad, visibilidad ni mar)
 RUMBOS = {"N": 0, "NNE": 22.5, "NE": 45, "ENE": 67.5, "E": 90, "ESE": 112.5, "SE": 135, "SSE": 157.5, "S": 180,
@@ -500,6 +509,11 @@ def main():
     wrf = versiones_wrf()
     mia = versiones_mia()
     prof = boletines()
+    # ¿La Armada emite boletín para esta bahía? Se mira el pliego vigente, no el archivo:
+    # una bahía recién agregada aún no tiene historia archivada y no por eso deja de tener boletín.
+    # Sin el pliego a mano queda en None: la página no afirma nada en ese caso.
+    vigentes = {it.get("codigo") for it in leer(DATA / "pronosticos.json", {}).get("items", []) if it.get("codigo")}
+    emite = {b["prof"]: (b["prof"] in vigentes if vigentes else None) for b in BAHIAS}
     huellas, dias_out = {}, []
     versiones = {}
     d = DESDE
@@ -593,7 +607,8 @@ def main():
     res = {
         "formato": FORMATO, "pauta": PAUTA, "borradores_n": n_borr, "generado": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "desde": DESDE.isoformat(), "hasta": ayer.isoformat(),
-        "bahias": [{k: b[k] for k in ("id", "nombre", "est_nombre", "prof")} for b in BAHIAS],
+        "bahias": [dict({k: b[k] for k in ("id", "nombre", "est_nombre", "prof")},
+                   boletin_oficial=emite.get(b["prof"]), boletines_archivados=len(prof.get(b["prof"], []))) for b in BAHIAS],
         "pesos": PESOS, "resumen": resumen,
         "versiones": dict(sorted(versiones.items(), key=lambda kv: kv[1]["desde"])),
         "dias": sorted(dias_out, key=lambda f: (f["fecha"], f["bahia"]), reverse=True),
