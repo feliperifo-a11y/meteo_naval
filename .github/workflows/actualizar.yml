@@ -295,6 +295,9 @@ jobs:
           python scripts/vigencia_datos.py verificar
           python scripts/construir_index.py
           python scripts/exportar_horario.py
+          # El meteograma se sirve suelto para que otros sitios propios lo carguen
+          # sin copiar el código: trombasmarinas.cl lo usa con Meteograma.base.
+          mkdir -p _site/assets && cp build/meteograma.js _site/assets/meteograma.js
           mkdir -p _site/data/geo
           cp index.html movil.html dashboard.html carta.html rutas.html casosar.html ia.html wrfia.html monan.html minera.html rapanui.html pronosticos.html hielos.html nuevo.html sitemap.xml robots.txt version.txt sw.js sw-app.js favicon.ico apple-touch-icon.png apple-touch-icon-precomposed.png _site/
           cp -r app _site/

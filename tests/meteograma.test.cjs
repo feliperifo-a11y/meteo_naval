@@ -29,6 +29,14 @@ const datos = {
   },
 };
 
+test('otro sitio puede leer los datos desde meteoia con Meteograma.base', () => {
+  assert.equal(MG.base, '', 'por omisión las rutas son relativas');
+  assert.match(fuente, /function raiz\(\)/);
+  // las dos lecturas de datos pasan por la raíz
+  assert.equal((fuente.match(/fetch\(raiz\(\) \+ 'data\/horario\//g) || []).length, 2);
+  assert.doesNotMatch(fuente, /fetch\('data\/horario\//, 'ninguna ruta se salta la raíz');
+});
+
 test('la clave de archivo quita tildes, espacios y signos', () => {
   assert.equal(MG.clave('Valparaíso'), 'valparaiso');
   assert.equal(MG.clave('Juan Fernández'), 'juan_fernandez');
@@ -124,6 +132,9 @@ test('el meteograma vive en la página WRF + IA y el workflow exporta la serie',
 
   const flujo = fs.readFileSync(path.join(root, '.github/workflows/actualizar.yml'), 'utf8');
   assert.match(flujo, /python scripts\/exportar_horario\.py/);
+  // trombasmarinas.cl carga este módulo desde aquí: si deja de publicarse, allá
+  // desaparece el meteograma sin que nada en este repositorio falle.
+  assert.match(flujo, /cp build\/meteograma\.js _site\/assets\/meteograma\.js/);
 
   const salida = path.join(root, 'wrfia.html');
   if (fs.existsSync(salida)) {
