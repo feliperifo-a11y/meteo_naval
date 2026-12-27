@@ -286,9 +286,12 @@
 
   /* --- carga -------------------------------------------------------------- */
   var indice;   // promesa; se pide una sola vez por sesión
+  // Otro sitio puede cargar este módulo y leer los datos desde meteoia.cl: basta con
+  // fijar Meteograma.base antes de pedir una bahía (trombasmarinas.cl lo hace así).
+  function raiz() { return (global.Meteograma && global.Meteograma.base) || ''; }
   function catalogo() {
     if (!indice) {
-      indice = fetch('data/horario/indice.json?t=' + Date.now(), { cache: 'no-store' })
+      indice = fetch(raiz() + 'data/horario/indice.json?t=' + Date.now(), { cache: 'no-store' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .catch(function () { return null; });
     }
@@ -303,7 +306,7 @@
     var cat = await catalogo();
     if (cat && cat.bahias && !cat.bahias[k]) { cache[k] = null; return null; }
     try {
-      var r = await fetch('data/horario/' + k + '.json?t=' + Date.now(), { cache: 'no-store' });
+      var r = await fetch(raiz() + 'data/horario/' + k + '.json?t=' + Date.now(), { cache: 'no-store' });
       cache[k] = r.ok ? await r.json() : null;
     } catch (e) { cache[k] = null; }
     return cache[k];
@@ -317,5 +320,5 @@
       ' · horas en hora de Chile continental';
   }
 
-  global.Meteograma = { cargar: cargar, dibujar: dibujar, pie: pie, clave: clave };
+  global.Meteograma = { cargar: cargar, dibujar: dibujar, pie: pie, clave: clave, base: '' };
 })(window);
