@@ -1,5 +1,6 @@
 requests>=2.31
 pypdf>=4.0
+pdfminer.six>=20221105
 shapely>=2.0
 numpy
 pillow
