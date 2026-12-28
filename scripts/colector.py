@@ -624,12 +624,36 @@ def limpiar_espacios(s: str) -> str:
 
 
 def texto_pdf(datos: bytes) -> str:
+    """Texto de las primeras páginas de un aviso.
+
+    pypdf va primero porque es rápido y resuelve los avisos hechos en Word y en
+    PDFCreator, que son casi todos. Pero la Gobernación Marítima de Puerto Montt
+    empezó a emitir con jsPDF desde el navegador, y de esos pypdf no saca nada:
+    las fuentes van incrustadas sin tabla ToUnicode, así que el visor los dibuja
+    bien y el extractor ve un documento en blanco. El 28-12-2026 el aviso de mal
+    tiempo de Faro Corona a Faro San Pedro quedó fuera del mapa por eso, y el
+    diagnóstico automático lo atribuyó a un escaneo que no existía.
+    pdfminer sí los lee, porque reconstruye el texto desde el programa de la
+    fuente cuando falta el CMap. Se usa solo como respaldo: es bastante más lento.
+    """
+    texto, fallo = "", None
     try:
         r = PdfReader(io.BytesIO(datos))
-        return "\n".join((p.extract_text() or "") for p in r.pages[:4])
+        texto = "\n".join((p.extract_text() or "") for p in r.pages[:4])
     except Exception as e:
-        errores.append(f"pdf ilegible: {e}")
-        return ""
+        fallo = e
+    if texto.strip():
+        return texto
+    try:
+        from pdfminer.high_level import extract_text as _pdfminer
+        texto = _pdfminer(io.BytesIO(datos), maxpages=4) or ""
+    except ImportError:
+        pass
+    except Exception as e:
+        fallo = fallo or e
+    if not texto.strip() and fallo is not None:
+        errores.append(f"pdf ilegible: {fallo}")
+    return texto
 
 
 def anio_emision(t: str, ref: datetime) -> tuple[int, datetime | None]:
@@ -1063,7 +1087,8 @@ def recolectar_avisos(geo: Geo) -> bool:
                  "_lector_version": LECTOR_AVISOS_VERSION}
             if not zonas:
                 a["revisar"] = True
-                a["motivo"] = "No se pudo leer el PDF (posible imagen escaneada) o no trae fechas/sector reconocibles." if not t.strip() else "No se reconocieron fechas de validez o sectores."
+                a["motivo"] = ("Ningún extractor sacó texto del PDF: puede ser un escaneo o un formato que no sabemos leer."
+                              if not t.strip() else "No se reconocieron fechas de validez o sectores.")
             avisos[url] = a
             print(f"  {tipo} · {sector}: {len(zonas)} zona(s){' · REVISAR' if not zonas else ''}")
             if not zonas and t.strip():
