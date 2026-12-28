@@ -10,8 +10,11 @@ Pedro"— sí se resuelve con la tabla de lugares.
 
 Los avisos que sí funcionaban venían de Word o de PDFCreator.
 """
+import contextlib
 import importlib.util
 import io
+import sys
+import types
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -20,6 +23,34 @@ RAIZ = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("colector", RAIZ / "scripts/colector.py")
 colector = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(colector)
+
+
+@contextlib.contextmanager
+def pdfminer_falso(resultado=None, error=None):
+    """Pone un pdfminer de mentira en sys.modules.
+
+    Así las pruebas corren esté o no instalado el de verdad: lo que se comprueba
+    es el encadenamiento de texto_pdf, no la biblioteca.
+    """
+    def extract_text(*_a, **_k):
+        if error is not None:
+            raise error
+        return resultado
+    alto = types.ModuleType("pdfminer.high_level")
+    alto.extract_text = extract_text
+    paquete = types.ModuleType("pdfminer")
+    paquete.high_level = alto
+    previos = {k: sys.modules.get(k) for k in ("pdfminer", "pdfminer.high_level")}
+    sys.modules["pdfminer"] = paquete
+    sys.modules["pdfminer.high_level"] = alto
+    try:
+        yield
+    finally:
+        for k, v in previos.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
 
 
 class PaginaFalsa:
@@ -45,7 +76,7 @@ class TextoPdf(unittest.TestCase):
     def test_usa_pypdf_cuando_alcanza(self):
         LectorFalso.paginas = ["AVISO DE MAL TIEMPO", "VALIDO DESDE DIC 28"]
         with patch.object(colector, "PdfReader", LectorFalso):
-            with patch("pdfminer.high_level.extract_text", side_effect=AssertionError("no debió llamarse")):
+            with pdfminer_falso(error=AssertionError("no debió llamarse")):
                 t = colector.texto_pdf(b"%PDF-")
         self.assertIn("AVISO DE MAL TIEMPO", t)
         self.assertIn("VALIDO DESDE DIC 28", t)
@@ -54,7 +85,7 @@ class TextoPdf(unittest.TestCase):
     def test_cae_a_pdfminer_cuando_pypdf_no_saca_nada(self):
         LectorFalso.paginas = ["", "  \n "]
         with patch.object(colector, "PdfReader", LectorFalso):
-            with patch("pdfminer.high_level.extract_text", return_value="AREA OCEANICA DESDE FARO CORONA"):
+            with pdfminer_falso("AREA OCEANICA DESDE FARO CORONA"):
                 t = colector.texto_pdf(b"%PDF-")
         self.assertIn("FARO CORONA", t)
         self.assertEqual(colector.errores, [], "si el respaldo lo lee, no es un error")
@@ -64,7 +95,7 @@ class TextoPdf(unittest.TestCase):
             def __init__(self, _d):
                 raise ValueError("EOF marker not found")
         with patch.object(colector, "PdfReader", Revienta):
-            with patch("pdfminer.high_level.extract_text", return_value="VALIDO DESDE DIC 28 1200"):
+            with pdfminer_falso("VALIDO DESDE DIC 28 1200"):
                 t = colector.texto_pdf(b"basura")
         self.assertIn("VALIDO DESDE DIC 28 1200", t)
         self.assertEqual(colector.errores, [])
@@ -74,7 +105,7 @@ class TextoPdf(unittest.TestCase):
             def __init__(self, _d):
                 raise ValueError("EOF marker not found")
         with patch.object(colector, "PdfReader", Revienta):
-            with patch("pdfminer.high_level.extract_text", return_value=""):
+            with pdfminer_falso(""):
                 t = colector.texto_pdf(b"basura")
         self.assertEqual(t.strip(), "")
         self.assertEqual(len(colector.errores), 1)
