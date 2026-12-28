@@ -105,7 +105,7 @@ class AvisosSectores(unittest.TestCase):
             with patch.multiple(colector, DATA=data), patch.object(colector, "ahora_utc", return_value=REF), \
                     patch.object(colector, "listar_portada", return_value=portada), \
                     patch.object(colector, "get", side_effect=respuesta), \
-                    patch.object(colector, "texto_pdf", return_value=AVISO) as pdf, \
+                    patch.object(colector, "texto_pdf_origen", return_value=(AVISO, "pypdf")) as pdf, \
                     patch.object(colector, "texto_zona_x", return_value=None), \
                     patch.object(colector, "texto_zona_ix", return_value=None), patch.dict("os.environ", {"RELEER": "0"}):
                 self.assertTrue(colector.recolectar_avisos(self.geo))

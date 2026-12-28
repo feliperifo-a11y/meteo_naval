@@ -48,7 +48,8 @@ BASE_AVISOS = "https://meteoarmada.directemar.cl"
 CABECERAS = {"User-Agent": "dashboard-meteo-publico/1.0 (consulta programada cada 20 min)"}
 PAUSA = 1.0          # segundos entre descargas, para no cargar los servidores
 CONSERVAR_H = 6      # horas que se mantiene un aviso después de expirar
-LECTOR_AVISOS_VERSION = 4  # releer PDFs cacheados cuando cambia la interpretación geográfica
+LECTOR_AVISOS_VERSION = 5  # releer PDFs cacheados cuando cambia la interpretación geográfica
+#  5 (28-12-2026): se agregó OCR para los avisos que llegan como imagen de la página
 
 errores: list[str] = []
 
@@ -623,8 +624,61 @@ def limpiar_espacios(s: str) -> str:
     return re.sub(r"[ \t]+", " ", s)
 
 
+def ocr_pdf(datos: bytes) -> str:
+    """Último recurso: el aviso llega como una fotografía de la página, sin texto dentro.
+
+    La Gobernación Marítima de Puerto Montt emite con jsPDF desde el navegador y el
+    resultado es un solo JPEG de la página —en el aviso de mal tiempo del 27-12-2026,
+    1634x2112 px, el 99 % del archivo, y cero fuentes incrustadas—. Ningún extractor
+    puede sacar texto de ahí porque no lo hay. Se leen las imágenes con tesseract, igual
+    que ya hacen carta.py, satelite.py y marejadas_uv.py en este repositorio.
+    """
+    import shutil
+    import subprocess
+    import tempfile
+    if not shutil.which("tesseract"):
+        return ""
+    try:
+        r = PdfReader(io.BytesIO(datos))
+    except Exception:
+        return ""
+    trozos = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for n, pagina in enumerate(r.pages[:4]):
+            try:
+                imagenes = list(getattr(pagina, "images", []))[:4]
+            except Exception:
+                continue
+            for k, img in enumerate(imagenes):
+                cuerpo = getattr(img, "data", None)
+                # Un escudo o una firma no son la página; la plana completa pesa cientos de kB.
+                if not cuerpo or len(cuerpo) < 20_000:
+                    continue
+                ruta = Path(tmp) / f"p{n}_{k}"
+                try:
+                    ruta.write_bytes(cuerpo)
+                    # Con el paquete de español si está; si no, el idioma por omisión.
+                    salida = ""
+                    for idioma in (["-l", "spa"], []):
+                        r2 = subprocess.run(["tesseract", str(ruta), "-", "--psm", "6"] + idioma,
+                                            capture_output=True, text=True, timeout=120)
+                        if r2.returncode == 0 and r2.stdout.strip():
+                            salida = r2.stdout
+                            break
+                except Exception as e:
+                    errores.append(f"ocr falló: {e}")
+                    continue
+                if salida.strip():
+                    trozos.append(salida)
+    return "\n".join(trozos)
+
+
 def texto_pdf(datos: bytes) -> str:
-    """Texto de las primeras páginas de un aviso.
+    return texto_pdf_origen(datos)[0]
+
+
+def texto_pdf_origen(datos: bytes) -> tuple[str, str]:
+    """Texto de las primeras páginas de un aviso, y de dónde salió.
 
     pypdf va primero porque es rápido y resuelve los avisos hechos en Word y en
     PDFCreator, que son casi todos. Pero la Gobernación Marítima de Puerto Montt
@@ -633,8 +687,10 @@ def texto_pdf(datos: bytes) -> str:
     bien y el extractor ve un documento en blanco. El 28-12-2026 el aviso de mal
     tiempo de Faro Corona a Faro San Pedro quedó fuera del mapa por eso, y el
     diagnóstico automático lo atribuyó a un escaneo que no existía.
-    pdfminer sí los lee, porque reconstruye el texto desde el programa de la
-    fuente cuando falta el CMap. Se usa solo como respaldo: es bastante más lento.
+    pdfminer sí lee los que traen texto con el CMap incompleto, porque lo reconstruye
+    desde el programa de la fuente. Se usa de respaldo porque es bastante más lento.
+    Y cuando la página viene rasterizada no hay texto que extraer por ningún medio: ahí
+    entra el OCR, que es el último recurso y el único cuyo resultado hay que confirmar.
     """
     texto, fallo = "", None
     try:
@@ -643,7 +699,7 @@ def texto_pdf(datos: bytes) -> str:
     except Exception as e:
         fallo = e
     if texto.strip():
-        return texto
+        return texto, "pypdf"
     try:
         from pdfminer.high_level import extract_text as _pdfminer
         texto = _pdfminer(io.BytesIO(datos), maxpages=4) or ""
@@ -651,9 +707,14 @@ def texto_pdf(datos: bytes) -> str:
         pass
     except Exception as e:
         fallo = fallo or e
-    if not texto.strip() and fallo is not None:
+    if texto.strip():
+        return texto, "pdfminer"
+    texto = ocr_pdf(datos)
+    if texto.strip():
+        return texto, "ocr"
+    if fallo is not None:
         errores.append(f"pdf ilegible: {fallo}")
-    return texto
+    return "", ""
 
 
 def anio_emision(t: str, ref: datetime) -> tuple[int, datetime | None]:
@@ -670,14 +731,16 @@ def anio_emision(t: str, ref: datetime) -> tuple[int, datetime | None]:
     return ref.year, None
 
 
-def fecha_utc(mes_txt: str | None, dd: int, hh: int, mi: int, anio: int, emision: datetime | None, ref: datetime) -> datetime:
+def fecha_utc(mes_txt: str | None, dd: int, hh: int, mi: int, anio: int, emision: datetime | None,
+              ref: datetime, huso=UTC) -> datetime:
+    """El instante que nombra el aviso. Con huso=TZ, la hora viene en hora de Chile."""
     mes = MESES.get((mes_txt or "")[:3]) if mes_txt else None
     base = emision or ref.astimezone(TZ)
     cand = []
     for a in (anio - 1, anio, anio + 1):
         for m in ([mes] if mes else [base.month - 1 or 12, base.month, base.month % 12 + 1]):
             try:
-                cand.append(datetime(a, m, dd, hh, mi, tzinfo=UTC))
+                cand.append(datetime(a, m, dd, hh, mi, tzinfo=huso).astimezone(UTC))
             except ValueError:
                 pass
     return min(cand, key=lambda d: abs((d - base).total_seconds()))
@@ -701,6 +764,16 @@ def validez(t: str, ref: datetime):
         for m in re.finditer(r"\b([A-Z]{3})\s*(\d{2})\s*(\d{2})\s?(\d{2})\s*(?:HORA\s*)?UTC", tt):
             if m.group(1)[:3] in MESES:
                 out.append(fecha_utc(m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4)), anio, emi, ref))
+    if len(out) < 2:
+        # DIC 28 1200 HORA LOCAL. La Gobernación Marítima de Puerto Montt fecha sus avisos
+        # en hora de Chile, no en UTC, así que hasta aquí no se leía ninguno: el de mal
+        # tiempo de Faro Corona a Faro San Pedro quedó fuera del mapa por esto y por venir
+        # como imagen. Se convierte desde America/Santiago, que es lo que dice el papel.
+        out = []
+        for m in re.finditer(r"\b([A-Z]{3})\s*(\d{2})\s*(\d{2})\s?(\d{2})\s*(?:HORA\s*)?LOCAL", tt):
+            if m.group(1)[:3] in MESES:
+                out.append(fecha_utc(m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4)),
+                                     anio, emi, ref, huso=TZ))
     if len(out) >= 2 and out[1] > out[0]:
         return out[0], out[1]
     return None
@@ -1073,7 +1146,7 @@ def recolectar_avisos(geo: Geo) -> bool:
                     and previo[url].get("_lector_version") == LECTOR_AVISOS_VERSION
                     and os.environ.get("RELEER") != "1"):
                 avisos[url] = previo[url]; continue            # ya leído en una ejecución anterior
-            t = texto_pdf(get(url).content)
+            t, origen = texto_pdf_origen(get(url).content)
             tipo = tipo_aviso(t, p["tipo_portada"])
             if es_aviso_marejadas(tipo):
                 zonas, res = leer_marejadas(t, ref, geo)
@@ -1082,15 +1155,25 @@ def recolectar_avisos(geo: Geo) -> bool:
                 zonas, res = leer_aviso_general(t, sector, ref, geo)
                 nota = ""
             zonas = zonas_validas(zonas)
+            if origen == "ocr":
+                # El aviso venía como imagen de la página: lo que sigue se leyó con OCR y
+                # puede traer errores en una fecha o en un número. Se dice, y se deja el
+                # enlace al PDF para confirmar.
+                nota = (nota + " " if nota else "") + (
+                    "El aviso llegó como imagen, sin texto: las fechas y el sector se leyeron "
+                    "con OCR. Confírmalos en el PDF oficial.")
             a = {"tipo": tipo, "sector": sector, "codigo": codigo_legible(codigo(t)) or p["publicado"], "url": url, "pagina": p["pagina"],
                  "publicado": p["publicado"], "resumen": res, "nota": nota, "zonas": zonas, "_auto": True,
                  "_lector_version": LECTOR_AVISOS_VERSION}
+            if origen == "ocr":
+                a["ocr"] = True
             if not zonas:
                 a["revisar"] = True
                 a["motivo"] = ("Ningún extractor sacó texto del PDF: puede ser un escaneo o un formato que no sabemos leer."
                               if not t.strip() else "No se reconocieron fechas de validez o sectores.")
             avisos[url] = a
-            print(f"  {tipo} · {sector}: {len(zonas)} zona(s){' · REVISAR' if not zonas else ''}")
+            print(f"  {tipo} · {sector}: {len(zonas)} zona(s)"
+                  f"{' · por OCR' if origen == 'ocr' else ''}{' · REVISAR' if not zonas else ''}")
             if not zonas and t.strip():
                 # Muestra lo que vio el lector, para no tener que adivinar por qué falló
                 i = t.upper().find("INICIO")
