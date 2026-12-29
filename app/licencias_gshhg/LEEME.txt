@@ -1,0 +1,4 @@
+app/costa_chile.json es una obra derivada de GSHHG 2.3.6 (A Global Self-consistent, Hierarchical, High-resolution Geography
+Database; P. Wessel y W. H. F. Smith), obtenida del paquete basemap-data-hires 2.0.0 y distribuida con licencia LGPL-3.0-or-later.
+Cambios: recorte a Chile y mares vecinos, simplificación a cerca de 65 m, islotes menores de 0,01 km2 omitidos y codificación compacta.
+Se regenera con scripts/costa_detallada.py. Los textos de la licencia están en esta carpeta.

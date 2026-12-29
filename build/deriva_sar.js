@@ -130,14 +130,18 @@ function sarEnsembleOpenMeteo(resp, lats, lons) {
 // Máscara de tierra en una grilla fina a partir de los anillos de costa ([lat, lon]); relleno por líneas de barrido (par-impar).
 function sarMascaraTierra(anillos, caja, nx, ny) {
   const [s, w, n, e] = caja, m = new Uint8Array(nx * ny), dx = (e - w) / nx, dy = (n - s) / ny;
-  const utiles = anillos.filter(r => { let a = 90, b = -90, c = 180, d = -180; for (const [la, lo] of r) { if (la < a) a = la; if (la > b) b = la; if (lo < c) c = lo; if (lo > d) d = lo; } return b >= s && a <= n && d >= w && c <= e; });
-  for (let j = 0; j < ny; j++) {
-    const y = s + (j + 0.5) * dy, xs = [];
-    for (const r of utiles) for (let i = 0, k = r.length - 1; i < r.length; k = i++) {
-      const y1 = r[i][0], y2 = r[k][0];
-      if ((y1 > y) !== (y2 > y)) xs.push(r[i][1] + (y - y1) / (y2 - y1) * (r[k][1] - r[i][1]));
+  // Cruces de la costa con el centro de cada fila; entre cruces consecutivos hay tierra.
+  const filas = Array.from({ length: ny }, () => []);
+  for (const r of anillos) for (let i = 0, k = r.length - 1; i < r.length; k = i++) {
+    const y1 = r[i][0], y2 = r[k][0]; if (y1 === y2) continue;
+    const a = Math.min(y1, y2), b = Math.max(y1, y2); if (b < s || a > n) continue;
+    for (let j = Math.max(0, Math.floor((a - s) / dy - 0.5)); j < ny; j++) {
+      const y = s + (j + 0.5) * dy; if (y < a) continue; if (y >= b) break;
+      filas[j].push(r[i][1] + (y - y1) / (y2 - y1) * (r[k][1] - r[i][1]));
     }
-    xs.sort((p, q) => p - q);
+  }
+  for (let j = 0; j < ny; j++) {
+    const xs = filas[j].sort((p, q) => p - q);
     for (let q = 0; q + 1 < xs.length; q += 2) {
       const i0 = Math.max(0, Math.ceil((xs[q] - w) / dx - 0.5)), i1 = Math.min(nx - 1, Math.floor((xs[q + 1] - w) / dx - 0.5));
       for (let i = i0; i <= i1; i++) m[j * nx + i] = 1;
