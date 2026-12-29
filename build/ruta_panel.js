@@ -32,6 +32,37 @@ function rutaCarriles(L) {
   L.map((b, i) => [b, i]).sort((p, q) => p[0].a - q[0].a).forEach(([b, i]) => { let c = fin.findIndex(f => f <= b.a); if (c < 0) c = fin.length; fin[c] = b.b; car[i] = c; });
   return car;
 }
+// Puertos a la cuadra (al través, a 90° del rumbo): el punto de la ruta donde cada puerto queda más cerca.
+// Devuelve milla, hora, distancia en mn y banda. No cuenta los de las primeras y últimas 5 mn, que son la salida y la entrada a puerto,
+// ni las zonas de SITPORT que no son un puerto o bahía (sectores, canales, borde costero).
+const RUTA_CUADRA_MN = 30, RUTA_NO_PUERTO = /^(Sector|Canal|Seno|Skyring|Primera Angostura|Boca)|Borde Costero/;
+function rutaCuadras(M, puertos, max) {
+  const out = [], tot = M[M.length - 1].mn, orilla = Math.min(5, tot * 0.05);
+  for (const q of puertos) {
+    if (RUTA_NO_PUERTO.test(q.n)) continue;
+    let m = null; const cl = Math.cos(q.p[0] * Math.PI / 180), xy = p => [(((p[1] - q.p[1] + 540) % 360) - 180) * 60 * cl, (p[0] - q.p[0]) * 60];   // mn, con el puerto en el origen
+    for (let i = 0; i < M.length - 1; i++) {
+      const a = xy(M[i].p), b = xy(M[i + 1].p), dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy; if (!l2) continue;
+      const t = Math.max(0, Math.min(1, -(a[0] * dx + a[1] * dy) / l2)), px = a[0] + t * dx, py = a[1] + t * dy, d = Math.hypot(px, py);
+      if (!m || d < m.d) m = { d, i, t, babor: dx * -py - dy * -px > 0 };
+    }
+    if (!m || m.d > max || (m.i === 0 && m.t === 0) || (m.i === M.length - 2 && m.t === 1)) continue;
+    const a = M[m.i], b = M[m.i + 1], mn = a.mn + m.t * (b.mn - a.mn); if (mn < orilla || mn > tot - orilla) continue;
+    out.push({ id: q.id, n: q.n, d: m.d, babor: m.babor, mn, eta: new Date(a.eta.getTime() + m.t * (b.eta - a.eta)) });
+  }
+  return out.sort((a, b) => a.mn - b.mn);
+}
+const rutaPuertoCorto = n => { const m = n.match(/\(([^)]+)\)$/) || n.match(/^Bahía Concepción - (.+)$/); if (/^Bahía Moreno/.test(n) || /^Bahía Concepción/.test(n)) return m[1]; return /^Bahía (Chile|Paraíso|Fildes)$/.test(n) ? n : n.replace(/^Bahía (de |Rada |Puerto )?/, '').replace(/^Puerto de /, '').replace(/^Sector (Costero )?/, ''); };
+// Si no caben todos los nombres, se rotulan primero los puertos principales y luego los más cercanos; el resto queda como marca.
+const RUTA_PRINCIPALES = /Arica|Iquique|Mejillones|Antofagasta|Taltal|Chañaral$|Caldera|Huasco|Coquimbo|Quintero$|Valparaíso|San Antonio|Pichilemu|Constitución|Talcahuano|San Vicente|Coronel|Lebu|Corral|Puerto Montt|Bahía Ancud$|Castro|Quellón|Chaitén|Melinka|Cisnes|Chacabuco|Edén|Natales|Punta Arenas|Williams|Pascua|Crusoe/;
+// Filas para rótulos centrados en x con ancho w: sin superponerse ni cruzar la guía de otro. -1 si no cabe.
+function rutaRotulos(L, filas) {
+  const P = []; const fila = L.map(() => -1);
+  L.forEach((q, i) => { for (let r = 0; r < filas; r++) {
+    if (P.some(o => (o.r === r && q.a < o.b + 8 && q.b > o.a - 8) || (o.r < r && q.x > o.a - 4 && q.x < o.b + 4) || (o.r > r && o.x > q.a - 4 && o.x < q.b + 4))) continue;
+    fila[i] = r; P.push({ ...q, r }); return; } });
+  return fila;
+}
 // Curva suave monótona (Fritsch-Carlson): pasa por todos los puntos y no crea máximos ni mínimos entre ellos.
 function rutaCurva(p) {
   const f = v => v.toFixed(1), n = p.length; if (!n) return ''; if (n === 1) return `M${f(p[0][0])} ${f(p[0][1])}`;
@@ -168,6 +199,7 @@ function crearPanelRuta(o) {
       f('Viento', s.viento == null ? '–' : `${sarCompas(s.dir)} ${nf(s.viento, 0)} kt`, s.rafaga == null ? 'sin dato de racha' : `racha ${nf(s.rafaga, 0)} kt`, col('viento') || col('rachas')) +
       f('Oleaje', s.ola == null ? '–' : `${nf(s.ola, 1)} m`, s.ola == null ? 'sin dato' : `${rutaMar(s.ola)} · ${nf(s.tp, 0)} s del ${sarCompas(s.dola)}`, col('ola')) +
       f('Visibilidad', visMn(s.vis), 'modelo global, referencial', col('visibilidad')) +
+      (cq => (cq ? f('Puerto a la cuadra más próximo', escH(rutaPuertoCorto(cq.n)), `milla ${nf(cq.mn, 0)} · a ${nf(cq.d, 1)} mn por ${cq.babor ? 'babor' : 'estribor'}`) : ''))(cuadras().reduce((a, c) => (!a || Math.abs(c.mn - s.mn) < Math.abs(a.mn - s.mn) ? c : a), null)) +
       `<div class="rp-dato rp-avp"><span>Avisos al paso</span><div>${av.length ? av.map(t => `<p>${t}</p>`).join('') : 'Ninguno en este punto'}</div></div>`;
   }
   function ir(i, desde) {
@@ -212,6 +244,8 @@ function crearPanelRuta(o) {
   const ICO = { viento: 'M2 9h12a3 3 0 1 0-3-3M2 14h17a3 3 0 1 1-3 3M2 19h8a2.5 2.5 0 1 1-2.5 2.5', ola: 'M2 8q3-4 6 0t6 0 6 0M2 14q3-4 6 0t6 0 6 0M2 20q3-4 6 0t6 0 6 0', vis: 'M1 13q11-13 22 0q-11 13-22 0zM15.500 13a3.500 3.500 0 1 1-7 0a3.500 3.500 0 1 1 7 0' };
   const icono = k => `<path d="${ICO[k]}" fill="none" stroke="${CP[k]}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
   const visR = v => (v == null ? null : Math.min(v / 1852, 10));
+  let cuR = null, cuL = [];
+  const cuadras = () => { if (cuR !== ult().R) { cuR = ult().R; cuL = rutaCuadras(cuR.muestras, o.puertos, RUTA_CUADRA_MN); } return cuL; };
   function pintarChips() {
     const P = M(), F = [['viento', 'Viento', P.map(s => s.viento), v => `${nf(v, 0)} kt`], ['ola', 'Oleaje', P.map(s => s.ola), v => `${nf(v, 1)} m`], ['vis', 'Visibilidad', P.map(s => s.vis), visMn]];
     chips.innerHTML = F.map(([k, t, L, fm]) => { const V = L.filter(v => v != null), r = f => (V.length ? fm(f(...V)) : '–'); return `<div><svg viewBox="0 0 24 26" width="26" height="28" aria-hidden="true">${icono(k)}</svg><b>${t}</b><span>Máx. <strong>${r(Math.max)}</strong></span><span>Mín. <strong>${r(Math.min)}</strong></span></div>`; }).join('');
@@ -285,9 +319,19 @@ function crearPanelRuta(o) {
     const yC = yFin + (ch ? 82 : 68); if (ch) T(I, yC - 6, 'Condición por tramo', '#e8f1fa', 'start', 600); else T(0, yC + 14, 'Condición por tramo', '#fff', 'start', 700, 14);
     let tr = ''; for (let i = 0; i < P.length; i++) { let j = i; while (j + 1 < P.length && P[j + 1].nivel === P[i].nivel) j++; const a = i ? (P[i - 1].mn + P[i].mn) / 2 : 0, b = j < P.length - 1 ? (P[j].mn + P[j + 1].mn) / 2 : tot, w = x(b) - x(a), n = TXT[P[i].nivel], t = n[0].toUpperCase() + n.slice(1);
       tr += `<rect x="${f(x(a))}" y="${yC}" width="${f(Math.max(1.5, w - 1.5))}" height="20" rx="4" fill="${TX[P[i].nivel]}"><title>${t} · millas ${nf(a, 0)} a ${nf(b, 0)}</title></rect>`; if (w > t.length * 7.5 + 12) T(x(a) + w / 2, yC + 15, t, '#06121f', 'middle', 700); i = j; }
-    const H = Math.round(yC + 24);
+    // Puertos a la cuadra, debajo de la condición por tramo
+    const cu = cuadras(), yP = yC + 27, nF = 3; tr += `<line x1="${I}" x2="${fin}" y1="${yP}" y2="${yP}" stroke="#3a658f"/>`; let nMax = 0;
+    if (ch) T(I, yP + 17, 'Puerto a la cuadra', '#e8f1fa', 'start', 600); else { T(0, yP + 14, 'Puerto a la cuadra', '#fff', 'start', 700, 14); T(0, yP + 30, 'y distancia al través', '#c9d8e8', 'start', 400, 12); }
+    const yN = yP + (ch ? 36 : 19), rot = cu.map(c => { const n = rutaPuertoCorto(c.n), dt = ch ? '' : ` ${nf(c.d, 0)} mn`, X = x(c.mn), w = (n.length + dt.length) * 6.9, a = Math.max(I, Math.min(fin - w, X - w / 2)); return { c, n, dt, x: X, a, b: a + w }; })
+      .sort((p, q) => RUTA_PRINCIPALES.test(q.c.n) - RUTA_PRINCIPALES.test(p.c.n) || p.c.d - q.c.d), fl = rutaRotulos(rot, nF);
+    rot.forEach((q, i) => { const en = fl[i], yy = yN + en * 18, t = `${escH(q.c.n)}: a la cuadra en la milla ${nf(q.c.mn, 0)}, ${hf(q.c.eta)}, a ${nf(q.c.d, 1)} mn por ${q.c.babor ? 'babor' : 'estribor'}`; nMax = Math.max(nMax, en);
+      if (en > 0 || (ch && en === 0)) tr += `<line x1="${f(q.x)}" x2="${f(q.x)}" y1="${yP + (ch ? 21 : 0)}" y2="${yy - 12}" stroke="#5f86ad" stroke-opacity=".7"/>`;
+      tr += `<circle cx="${f(q.x)}" cy="${yP}" r="${en < 0 ? 2.5 : 4}" fill="${en < 0 ? '#7f9bb8' : '#ffd479'}" stroke="#0a1c30"><title>${t}</title></circle>`;
+      if (en >= 0) tx += `<text x="${f((q.a + q.b) / 2)}" y="${yy}" text-anchor="middle" fill="#fff" font-weight="600">${escH(q.n)}${q.dt ? `<tspan fill="#a9bdd3" font-weight="400">${q.dt}</tspan>` : ''}<title>${t}</title></text>`; });
+    if (!cu.length) T(I + 6, yN, `Ninguno a menos de ${RUTA_CUADRA_MN} mn de la ruta`, '#c9d8e8');
+    const H = Math.round(Math.max(yN + nMax * 18, ch ? 0 : yP + 30) + 8);
     graf.innerHTML = `<svg width="${ancho}" height="${H}" viewBox="0 0 ${ancho} ${H}" role="img" aria-label="Avisos, viento, oleaje, visibilidad y condición a lo largo de la ruta"><defs><pattern id="rpRay" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#6f8daa" stroke-opacity=".5" stroke-width="1.5"/></pattern>${C.map(q => `<linearGradient id="rpG_${q.k}" x1="0" y1="${f(q.y)}" x2="0" y2="${f(q.b)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${CP[q.k]}" stop-opacity="${q.k === 'viento' ? .22 : .5}"/><stop offset="1" stop-color="${CP[q.k]}" stop-opacity=".1"/></linearGradient>`).join('')}</defs>${bs}${g.replace('<g>', noche + '<g>')}${tr}${tx}
-      <g class="rp-cur"><line y1="${yGlobo + 40}" y2="${yC + 20}" stroke="#fff" stroke-width="2"/><g class="rp-globo"><rect x="-68" y="${yGlobo}" width="136" height="38" rx="8" fill="#0a1c30" stroke="#fff" stroke-width="1.5"/><text y="${yGlobo + 16}" text-anchor="middle" fill="#fff" font-weight="700" font-size="13"></text><text y="${yGlobo + 31}" text-anchor="middle" fill="#c9d8e8" font-size="12"></text></g>
+      <g class="rp-cur"><line y1="${yGlobo + 40}" y2="${yP}" stroke="#fff" stroke-width="2"/><g class="rp-globo"><rect x="-68" y="${yGlobo}" width="136" height="38" rx="8" fill="#0a1c30" stroke="#fff" stroke-width="1.5"/><text y="${yGlobo + 16}" text-anchor="middle" fill="#fff" font-weight="700" font-size="13"></text><text y="${yGlobo + 31}" text-anchor="middle" fill="#c9d8e8" font-size="12"></text></g>
       <circle class="rp-rch" r="4" fill="#fff" stroke="#0a1c30" stroke-width="1.5"/>${C.map(q => `<g class="rp-lec"><circle r="6" fill="${CP[q.k]}" stroke="#fff" stroke-width="2"/><rect height="20" rx="5" fill="#0a1c30" fill-opacity=".92" stroke="${CP[q.k]}"/><text fill="#fff" font-weight="700" font-size="12.5" text-anchor="middle"></text></g>`).join('')}</g></svg>`;
     geo = { I, W, tot, x, C, ancho, fin }; rango.max = P.length - 1; rango.style.marginLeft = I - 9 + 'px'; rango.style.width = W + 18 + 'px'; moverCursor();
   }
@@ -339,4 +383,4 @@ function crearPanelRuta(o) {
     mapa: () => { colorear(); tamano(); ir(sel); }
   };
 }
-if (typeof module !== 'undefined') module.exports = { rutaProbableCubierta, rutaMillaEn, rutaExtremos, rutaMar, rutaCarriles, rutaCurva };
+if (typeof module !== 'undefined') module.exports = { rutaProbableCubierta, rutaMillaEn, rutaExtremos, rutaMar, rutaCarriles, rutaCurva, rutaCuadras, rutaPuertoCorto, rutaRotulos };

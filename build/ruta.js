@@ -1120,7 +1120,7 @@ function crearRuta(L, map, ctx) {
     return { titulo: 'Ruta de navegación' + (buque ? ' · ' + buque : ''), subtitulo: `${[corto(false), ...esc.map(e => e.nombre), corto(true)].join(' → ')} · MeteoIA · generado el ${hf(new Date())} (hora Chile)`, datos, secciones: secF };
   }
 
-  if (pagina) panel = crearPanelRuta({ L, map, card, wrap, form, res, COL, TXT, nf, escH, hf, fmtPos, causas, motivos, solElev, corto, separarProb, cobertura, sinCob, txtPron, restaurar: restaurarViaje, borrar: desdeCero,
+  if (pagina) panel = crearPanelRuta({ L, map, card, wrap, form, res, COL, TXT, nf, escH, hf, fmtPos, causas, motivos, solElev, corto, separarProb, cobertura, sinCob, txtPron, restaurar: restaurarViaje, borrar: desdeCero, puertos: PUERTOS,
     ultimo: () => ultimo, umb: () => umb, marcas: () => marcasPunto, radio: r => { radioPto = r; }, repintar: () => { pintar(); dibujarRuta(); },
     ventanas: () => ultimo.ventanas || (ultimo.ventanas = ventanasZarpe()), barraVentanas: caja => pintarVentanas(caja),
     usarZarpe: (t0, alt) => { form.hora.value = sarHoraLocal(t0).slice(0, 16); if (alt) altSel = alt; guardar(); calcular(); } });
