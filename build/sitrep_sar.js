@@ -7,13 +7,13 @@ const SAR_SITREP_TXT = {
     G: 'DESCRIPCIÓN DE LA NAVE SINIESTRADA', H: 'CONDICIONES METEOROLÓGICAS EN EL LUGAR', J: 'MEDIDAS INICIALES ADOPTADAS', K: 'ÁREA DE BÚSQUEDA', L: 'INSTRUCCIONES PARA LA COORDINACIÓN', M: 'PLANES FUTUROS', N: 'INFORMACIÓN ADICIONAL',
     fases: { incerfa: 'FASE DE INCERTIDUMBRE', alerfa: 'FASE DE ALERTA', detresfa: 'FASE DE PELIGRO' }, sinFase: 'FASE NO DECLARADA', incidente: 'HORA DEL INCIDENTE', ult: 'ÚLTIMA POSICIÓN CONOCIDA',
     viento: 'VIENTO', calma: 'CALMA', rachas: 'RACHAS', mar: 'MAR', fondo: 'MAR DE FONDO', del: 'DEL', vis: 'VISIBILIDAD', masDe: 'MÁS DE', agua: 'TEMPERATURA DEL AGUA', pron: 'PRONÓSTICO PUNTUAL DEL MODELO, SIN OBSERVACIÓN EN EL LUGAR',
-    rect: 'RECTÁNGULO DE', centro: 'CENTRO', vertices: 'VÉRTICES', circ: 'CÍRCULO DE RADIO', enDatum: 'MN CENTRADO EN EL DÁTUM', valida: 'VÁLIDA PARA', masProb: 'POSICIÓN MÁS PROBABLE', patron: 'PATRÓN', mn: 'MN', s: 'S' },
+    rect: 'RECTÁNGULO DE', centro: 'CENTRO', vertices: 'VÉRTICES', circ: 'CÍRCULO DE RADIO', enDatum: 'MN CENTRADO EN EL DÁTUM', costa: 'DERIVA ESTIMADA LLEGA A LA COSTA', valida: 'VÁLIDA PARA', masProb: 'POSICIÓN MÁS PROBABLE', patron: 'PATRÓN', mn: 'MN', s: 'S' },
   en: { peligro: 'DISTRESS', urgencia: 'URGENCY', sinPrec: 'PRECEDENCE TO BE CONFIRMED', sim: 'EXERCISE, NOT A REAL CASE', sinPlan: 'NO CONFIRMED SEARCH PLAN', de: 'FROM', para: 'TO', sitrep: 'SAR SITREP NUMBER', nd: 'NOT REPORTED',
     A: 'IDENTITY OF CASUALTY', B: 'POSITION', C: 'SITUATION', D: 'NUMBER OF PERSONS AT RISK', E: 'ASSISTANCE REQUIRED', F: 'COORDINATING RCC',
     G: 'DESCRIPTION OF CASUALTY', H: 'WEATHER ON SCENE', J: 'INITIAL ACTIONS TAKEN', K: 'SEARCH AREA', L: 'COORDINATING INSTRUCTIONS', M: 'FUTURE PLANS', N: 'ADDITIONAL INFORMATION',
     fases: { incerfa: 'UNCERTAINTY PHASE', alerfa: 'ALERT PHASE', detresfa: 'DISTRESS PHASE' }, sinFase: 'PHASE NOT DECLARED', incidente: 'TIME OF INCIDENT', ult: 'LAST KNOWN POSITION',
     viento: 'WIND', calma: 'CALM', rachas: 'GUSTS', mar: 'SEA', fondo: 'SWELL', del: 'FROM', vis: 'VISIBILITY', masDe: 'MORE THAN', agua: 'SEA TEMPERATURE', pron: 'MODEL POINT FORECAST, NO ON-SCENE OBSERVATION',
-    rect: 'RECTANGLE', centro: 'CENTRE', vertices: 'CORNERS', circ: 'CIRCLE OF RADIUS', enDatum: 'NM CENTRED ON DATUM', valida: 'VALID FOR', masProb: 'MOST PROBABLE POSITION', patron: 'PATTERN', mn: 'NM', s: 'S' }
+    rect: 'RECTANGLE', centro: 'CENTRE', vertices: 'CORNERS', circ: 'CIRCLE OF RADIUS', enDatum: 'NM CENTRED ON DATUM', costa: 'ESTIMATED DRIFT REACHES COAST', valida: 'VALID FOR', masProb: 'MOST PROBABLE POSITION', patron: 'PATTERN', mn: 'NM', s: 'S' }
 };
 const SAR_MESES = { es: ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'], en: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'] };
 // Grupo fecha-hora UTC: 161906Z NOV 26.
@@ -49,7 +49,7 @@ function sarSitrep(d) {
   const a = d.area;
   if (a) { const val = a.hora ? `, ${L.valida} ${sarGrupoFechaHora(a.hora, id)}` : '';
     P('K', (a.tipo === 'rect' ? `${L.rect} ${n1(a.largo, 1)} X ${n1(a.ancho, 1)} ${L.mn}${val}. ${L.centro} ${sarPosSitrep(a.centro)}. ${L.vertices}: ${a.vertices.map(sarPosSitrep).join(' / ')}`
-      : `${L.circ} ${n1(a.radio, 1)} ${L.enDatum} ${sarPosSitrep(a.datum)}${val}`) + (a.masProbable ? `. ${L.masProb} ${sarPosSitrep(a.masProbable)}` : '') + (a.patron ? `. ${L.patron}: ${M(a.patron)}` : '') + '.'); } else P('K', d.sinPlan ? L.sinPlan : L.nd);
+      : `${L.circ} ${n1(a.radio, 1)} ${L.enDatum} ${sarPosSitrep(a.datum)}${val}${a.costa ? `. ${L.costa} ${sarGrupoFechaHora(a.costa, id)}` : ''}`) + (a.masProbable ? `. ${L.masProb} ${sarPosSitrep(a.masProbable)}` : '') + (a.patron ? `. ${L.patron}: ${M(a.patron)}` : '') + '.'); } else P('K', d.sinPlan ? L.sinPlan : L.nd);
   P('L', o(d.instrucciones)); P('M', o(d.planes)); P('N', o(d.adicional));
   return lin.join('\n');
 }

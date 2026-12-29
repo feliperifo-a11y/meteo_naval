@@ -161,6 +161,22 @@ function sarMascaraMosaico(anillos, porGrado) {
   };
 }
 
+// Primer contacto de una trayectoria con la costa: recorre cada tramo en pasos de 0,1 mn y devuelve el último punto en el agua,
+// el tramo y las horas transcurridas. null si no toca tierra o si ya parte sobre ella.
+function sarContactoCosta(tray, horas, esTierra) {
+  if (!esTierra || tray.length < 2 || esTierra(tray[0][0], tray[0][1])) return null;
+  let agua = tray[0], hA = horas[0];
+  for (let i = 1; i < tray.length; i++) {
+    const [a, b] = [tray[i - 1], tray[i]], mn = Math.hypot(b[0] - a[0], (b[1] - a[1]) * Math.cos(a[0] * Math.PI / 180)) * 60, n = Math.max(1, Math.ceil(mn / 0.1));
+    for (let q = 1; q <= n; q++) {
+      const p = [a[0] + (b[0] - a[0]) * q / n, a[1] + (b[1] - a[1]) * q / n];
+      if (esTierra(p[0], p[1])) return { punto: agua, tramo: i, horas: hA };
+      agua = p; hA = horas[i - 1] + (horas[i] - horas[i - 1]) * q / n;
+    }
+  }
+  return null;
+}
+
 // Simulación. Tiempos en segundos Unix. Devuelve la posición y el estado de cada partícula en cada hora de salida.
 // estado: 0 aún no inicia (por la incertidumbre de la hora), 1 a la deriva, 2 varada en la costa.
 function sarDerivaSimular(o) {
@@ -288,4 +304,4 @@ function sarLitoral(sim, b, ids, peso) {
   const o = ids.slice().sort((p, r) => sim.lat[b + p] - sim.lat[b + r]), p = f => { const i = o[Math.min(o.length - 1, Math.floor(f * o.length))]; return [sim.lat[b + i], sim.lon[b + i]]; };
   return { punto: [sim.lat[b + q], sim.lon[b + q]], sur: p(0.05), norte: p(0.95) };
 }
-if (typeof module !== 'undefined') module.exports = { SAR_LEEWAY, SAR_LEEWAY_POR_OBJETO, SAR_DERIVA_DEF, sarAzar, sarCampoInterp, sarCampoOpenMeteo, sarEnsembleOpenMeteo, sarMascaraTierra, sarMascaraMosaico, sarDerivaSimular, sarDerivaResumen };
+if (typeof module !== 'undefined') module.exports = { SAR_LEEWAY, SAR_LEEWAY_POR_OBJETO, SAR_DERIVA_DEF, sarAzar, sarCampoInterp, sarCampoOpenMeteo, sarEnsembleOpenMeteo, sarMascaraTierra, sarMascaraMosaico, sarContactoCosta, sarDerivaSimular, sarDerivaResumen };
