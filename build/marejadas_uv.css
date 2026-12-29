@@ -95,16 +95,6 @@
 .sar-sup-barra{height:12px;border-radius:6px;background:rgba(127,127,127,.22);overflow:hidden;margin:8px 0 4px}.sar-sup-barra i{display:block;height:100%;border-radius:6px}
 .sar-sup-info{font-size:12px;margin-top:4px}.sar-sup-info summary{cursor:pointer;color:var(--muted)}.sar-sup-info p{margin:5px 0;line-height:1.4}
 .sar-pill.sar-R{background:#a85d00}.sar-av-revisar{border-left:3px solid #e08a00;padding:1px 0 1px 10px;margin-top:8px}
-/* Deriva: botón propio fuera de la ficha y vista separada del cuadro ambiental */
-.sar-btn-deriva{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:10px;border:2px solid #b79bff;background:#6a2be8;color:#fff;font:700 14px/1.2 system-ui,Arial;cursor:pointer;box-shadow:0 2px 10px #0005}
-.sar-btn-deriva:hover{background:#7a3cff}.sar-btn-deriva[aria-pressed=true]{background:#fff;color:#5a1fd0;border-color:#7a3cff}
-.sar-btn-deriva:focus-visible{outline:3px solid #b79bff;outline-offset:2px}
-#mapWrap>.sar-btn-deriva{display:none;position:absolute;z-index:880;top:12px;right:calc(min(470px,46%) + 20px)}#mapWrap.sar-abierto>.sar-btn-deriva{display:inline-flex}
-@media (max-width:1050px){#mapWrap>.sar-btn-deriva{top:8px;right:8px;padding:8px 12px;font-size:13px}}
-.sar-volver{display:none;margin:8px 0 0;padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:transparent;color:inherit;font-weight:600;cursor:pointer;font-size:12.5px}
-.sar-parte-deriva{display:none}.sar-vista-deriva:has(.sar-parte-deriva)>.sar-ayuda{display:none}
-.sar-vista-deriva .sar-parte-deriva{display:block}.sar-vista-deriva .sar-volver{display:inline-block}
-.sar-vista-deriva :is(.sar-parte-cuadro,.sar-fases,.sar-fase-def,.sar-fases-info,.sar-notas-l,.sar-notas-estado){display:none}
 .sar-deriva{margin-top:12px;border-color:#7a3cff66}.sar-deriva h3{color:#7a3cff!important}
 .sar-der-form{display:flex;flex-wrap:wrap;gap:8px 12px;margin:4px 0 8px}.sar-der-form label{display:flex;flex-direction:column;font-size:12px;gap:3px}
 .sar-der-form select,.sar-der-form input{padding:5px 7px;border:1px solid var(--line);border-radius:6px;font-size:12.5px;background:var(--panel);color:var(--ink)}
@@ -148,10 +138,63 @@
 .sar-ens-hechas{border-left:3px solid #9aa6b2;padding:2px 0 2px 10px;margin:8px 0}.sar-ens-hecha{margin:3px 0;font-size:12.5px}
 .sar-ens .sar-ens-quitar{padding:1px 8px;font-size:11.5px;background:transparent;color:inherit;border-color:var(--line);font-weight:600;margin-left:4px}
 .sar-bus .sar-bus-reg{border-color:#00a3bd;background:#00a3bd;color:#fff;font-weight:700}
-.sar-bus-ver{display:flex;align-items:center;gap:7px;font-size:12.5px;margin:2px 0 4px;cursor:pointer}
+.sar-bus-chk{display:flex;align-items:center;gap:7px;font-size:12.5px;margin:2px 0 4px;cursor:pointer}
 .sar-bus-ver input{width:16px;height:16px;cursor:pointer}
 .swan-etq{margin-left:6px;padding:1px 6px;border-radius:8px;background:#f6a623;color:#1d2733;font-size:11px;font-weight:600}
 .swan-viento{margin:4px 0;font-size:12px}.swan-sinwrf{color:#b45309;font-weight:600}
 :root[data-theme=dark] .swan-sinwrf{color:#fbbf24}
 .swan-tend .uv-escala,.swan-tend .uv-estado{opacity:.75}.swan-tend .uv-estado::after{content:' · tendencia';color:#b45309;font-weight:600}:root[data-theme=dark] .swan-tend .uv-estado::after{color:#fbbf24}
 .swan-tend-aviso{margin:4px 0;color:#b45309;font-weight:600}:root[data-theme=dark] .swan-tend-aviso{color:#fbbf24}
+
+/* Caso SAR: pestañas, avisos en una línea, tarjetas, resumen y medios (ficha flotante y página casosar.html) */
+#casoSAR [data-v][hidden]{display:none!important}
+.sar-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}.sar-tabs button{flex:1 1 auto;min-height:44px;padding:0 6px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit;font:600 13px/1.2 system-ui,Arial;cursor:pointer}
+.sar-tabs button[data-ir=deriva]{border-color:#7a5bd6;color:#6a2be8}.sar-tabs button[aria-pressed=true]{background:#1f6fd8;border-color:#1f6fd8;color:#fff}.sar-tabs button[data-ir=deriva][aria-pressed=true]{background:#7a3cff;border-color:#7a3cff;color:#fff}
+.sar-sim-l{display:flex;gap:8px;align-items:center;font-size:12.5px;margin:8px 0}
+.sar-av-txt{color:#a85d00}
+.sar-franja{display:flex;flex-direction:column;gap:6px}
+.sar-fr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:8px 14px;border-radius:9px;font-size:13.5px;line-height:1.4;color:#fff;background:#4a1512;border:1px solid #d9534a}.sar-fr-P{background:#12355a;border-color:#4d8fd0}.sar-fr-R{background:#4a3305;border-color:#d99a1c}
+.sar-fr-b{display:flex;gap:14px;margin-left:auto;align-items:center}.sar-fr-b button{border:0;background:none;color:#fff;font:600 13.5px system-ui,Arial;text-decoration:underline;cursor:pointer;padding:6px 0}.sar-fr a{color:#fff;font-weight:600}
+.sar-tarjetas{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.sar-tarjetas button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-align:left;cursor:pointer;font-family:inherit}
+.sar-tarjetas span,.sar-tarjetas small{font-size:12.5px;color:var(--muted)}.sar-tarjetas b{font-size:20px;line-height:1.25}
+.sar-fila{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.4}.sar-fila>span{flex:0 0 118px;font-size:13px;color:var(--muted)}.sar-fila>div{flex:1;min-width:0}.sar-fila small{display:block;font-size:12.5px;color:var(--muted)}
+.sar-medios{padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}.sar-medios[hidden],.sar-tiempos[hidden]{display:none!important}
+.sar-med-fila{display:flex;flex-wrap:wrap;gap:8px}.sar-med-tit{flex:0 1 140px;align-self:center}.sar-med-tit b{font-size:15px}.sar-med-tit small{display:block;font-size:12.5px;color:#a85d00}
+.sar-med{flex:1 1 230px;display:flex;align-items:center;gap:10px;min-height:54px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;text-align:left;cursor:pointer;font-family:inherit}.sar-med[aria-expanded=true]{border-color:#2f8cff;background:#2f8cff26}
+.sar-med>i{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700}.sar-med>span{flex:1;min-width:0;font-size:14px}.sar-med small{display:block;font-size:12.5px;color:var(--muted)}.sar-med em{font-style:normal;color:var(--muted)}
+.sar-medios .c-ok{background:#3cc47c;color:#06121f}.sar-medios .c-lim{background:#f2c230;color:#06121f}.sar-medios .c-no{background:#ff7a70;color:#06121f}.sar-medios .c-sd{background:#c8ced6;color:#06121f}
+.sar-med-det{margin-top:10px}.sar-horas{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(40px,1fr);gap:3px}
+.sar-horas button{display:flex;flex-direction:column;gap:2px;padding:0;border:0;background:transparent;color:inherit;font:12px/1.3 system-ui,Arial;cursor:pointer}.sar-horas small{height:17px;font-weight:700;font-size:12px;white-space:nowrap;text-align:left}.sar-horas span{text-align:center;padding:1px 0;border-radius:4px 4px 0 0}.sar-horas .noche{background:#2a4fa3;color:#fff}
+.sar-horas i{display:grid;place-items:center;height:32px;border-radius:0 0 5px 5px;font-style:normal;font-weight:700;font-size:14px}.sar-horas button[aria-pressed=true] i{box-shadow:inset 0 0 0 3px #fff,0 0 0 1px #06121f}
+.sar-med-hora{display:flex;flex-wrap:wrap;gap:4px 20px;margin:8px 0;font-size:13.5px}.sar-med-ley{margin-left:auto;color:var(--muted);font-size:12.5px}
+.sar-med-umb{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:12.5px}.sar-med-umb label{display:flex;align-items:center;gap:6px}.sar-med-umb input{width:58px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.sar-plan{display:inline-block;padding:4px 10px;border-radius:7px;font-weight:700;background:#f2c230;color:#1a1400}.sar-blq .sar-plan-si{background:#3cc47c;color:#06121f}.sar-blq .sar-plan-viejo{background:#ff9d4d;color:#1a1400}
+.sar-bus .sar-bus-conf{background:#1f6fd8;border-color:#1f6fd8;color:#fff;font-weight:700;min-height:40px}
+.sar-sit-cab{display:flex;align-items:center;justify-content:space-between;gap:10px}.sar-pend{color:#a85d00}.sar-pend.ok{color:#2e9e5b}
+.sar-rev{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}.sar-rev span{flex:1;min-width:0;color:var(--muted)}.sar-rev b{font-size:14px;color:var(--ink)}.sar-sit .sar-rev button{min-height:40px;min-width:112px;border-color:#d99a1c;font-weight:700}.sar-sit .sar-rev.ok button{border-color:#2e9e5b;background:#2e9e5b;color:#fff}
+.sar-sit button:disabled{opacity:.55;cursor:not-allowed}.sar-sit .sar-der-form{margin-top:10px}
+
+/* Página casosar.html: avisos y condiciones arriba, mapa y ficha al centro, medios abajo */
+html.soloRuta.soloSAR[data-theme]{--panel:#0b1d31;--line:#1d3a58;--ink:#e8f1fa;--muted:#b9cbdd}
+html.soloRuta.soloSAR main.sar-pagina{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,28%);grid-template-rows:auto auto minmax(380px,1fr) auto;gap:10px;min-height:calc(100vh - 66px);box-sizing:border-box;padding:0 16px 48px}
+html.soloRuta.soloSAR .sar-franja,html.soloRuta.soloSAR .sar-tarjetas,html.soloRuta.soloSAR .sar-medios{grid-column:1/-1}html.soloRuta.soloSAR .sar-franja{grid-row:1}html.soloRuta.soloSAR .sar-tarjetas{grid-row:2}html.soloRuta.soloSAR .sar-medios{grid-row:4}
+html.soloRuta.soloSAR #mapWrap{grid-row:3;grid-column:1;align-self:stretch;height:auto;min-height:380px}html.soloRuta.soloSAR #casoSAR .sar-der-form label{max-width:100%;min-width:0}html.soloRuta.soloSAR #casoSAR .sar-der-form select{max-width:100%}
+html.soloRuta.soloSAR #casoSAR{grid-row:3;grid-column:2;height:0;min-height:100%;overflow-y:auto;box-sizing:border-box;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);color-scheme:dark}
+html.soloRuta.soloSAR #casoSAR .sar-cab{display:none}html.soloRuta.soloSAR #casoSAR .sar-tabs{margin-top:0;position:sticky;top:-10px;z-index:3;background:var(--panel);padding:10px 0 6px;margin:-10px 0 4px}
+html.soloRuta.soloSAR .sar-tabs button[data-ir=deriva]:not([aria-pressed=true]){color:#cdb9ff}
+html.soloRuta.soloSAR :is(.sar-av-txt,.sar-med-tit small,.sar-pend){color:#f2c230}html.soloRuta.soloSAR .sar-pend.ok{color:#8ff0ba}html.soloRuta.soloSAR .sar-error{color:#ff9d94}
+html.soloRuta.soloSAR #casoSAR .sar-blq{border:0;padding:4px 0 12px;margin:0;background:none}html.soloRuta.soloSAR #casoSAR .sar-blq h3{color:#7fb8ff!important}html.soloRuta.soloSAR #casoSAR .sar-deriva h3{color:#cdb9ff!important}
+html.soloRuta.soloSAR #casoSAR :is(input,select,textarea){background:#0e2136;color:var(--ink);border-color:#2c4a68;min-height:40px;box-sizing:border-box}html.soloRuta.soloSAR #casoSAR input[type=checkbox]{min-height:0}html.soloRuta.soloSAR #casoSAR input[type=range]{min-height:0;padding:0}
+html.soloRuta.soloSAR #casoSAR .sar-form{margin-top:4px}html.soloRuta.soloSAR #casoSAR .sar-form button{min-height:44px;background:transparent;border-color:#2f8cff;color:#7fc0ff}html.soloRuta.soloSAR #casoSAR .sar-form button[type=submit]{background:#2f8cff!important;border-color:#2f8cff!important;color:#06121f!important}html.soloRuta.soloSAR #casoSAR .sar-form .sar-borrar{border-color:#e5534b;color:#ff9d94}
+html.soloRuta.soloSAR #casoSAR .sar-form label:has(input[name=hora]){flex:1 1 100%}html.soloRuta.soloSAR #casoSAR .sar-ens-ir-factor{background:transparent;color:inherit}html.soloRuta.soloSAR #casoSAR .sar-der-in.sar-falta{background:#3a2b08}
+html.soloRuta.soloSAR .der-item{cursor:pointer}html.soloRuta.soloSAR #casoSAR a{color:#7fc0ff}
+html.soloRuta.soloSAR .sar-tiempos{position:absolute;left:270px;right:120px;bottom:12px;z-index:800;display:flex;flex-wrap:wrap;gap:3px 16px;width:fit-content;padding:7px 12px;border-radius:9px;background:#06121fe6;color:#fff;font-size:12.5px;pointer-events:none}.sar-tiempos .t-i{color:#ff9d94}.sar-tiempos .t-d{color:#c9b4ff}.sar-tiempos .t-c{color:#9ed4ff}
+html.soloRuta.soloSAR .rutaHdr{padding:calc(env(safe-area-inset-top,0px) + 10px) 16px 10px;gap:10px 14px;justify-content:flex-start}html.soloRuta.soloSAR .rutaHdr .tit{flex:0 1 auto}html.soloRuta.soloSAR .rutaHdr .hDer{margin-left:auto}html.soloRuta.soloSAR .rutaHdr .btnV{min-height:44px;box-sizing:border-box}
+html.soloRuta.soloSAR .rutaHdr .sar-sit-h{background:#5fd4f2;border-color:#5fd4f2;color:#06121f;font-weight:700}html.soloRuta.soloSAR .rutaHdr .btnV[aria-pressed=true]{outline:2px solid #9ed4ff;outline-offset:1px}html.soloRuta.soloSAR .rutaHdr .btnV.az{background:transparent;border-color:#1d3a58;color:#e8f1fa}
+.sar-hd{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.sar-hd label{font-size:0}.sar-hd select{height:44px;min-width:180px;max-width:260px;padding:0 10px;border-radius:9px;border:1px solid #2c4a68;background:#0e2136;color:#e8f1fa;font-size:14px}
+.sar-fase-etq,.sar-sim-etq{padding:7px 12px;border-radius:8px;font-weight:700;font-size:13.5px}.sar-sim-etq{border:1px dashed #f2c230;color:#f2c230}.sar-sim-etq[hidden]{display:none}
+.sar-actualizar{border:0;background:none;color:#7fc0ff;font:600 13px system-ui,Arial;text-decoration:underline;cursor:pointer;padding:2px 4px}html.soloRuta.soloSAR .rutaHdr .sar-viejo{color:#f2c230}
+@media (max-width:1050px){html.soloRuta.soloSAR main.sar-pagina{display:flex;flex-direction:column;min-height:0;padding:0 10px 120px}html.soloRuta.soloSAR .sar-franja{order:1}html.soloRuta.soloSAR .sar-tarjetas{order:2;grid-template-columns:repeat(auto-fit,minmax(158px,1fr))}html.soloRuta.soloSAR #mapWrap{order:3;flex:none;height:56vh;min-height:340px}html.soloRuta.soloSAR #casoSAR{order:4;height:auto;min-height:0;overflow:visible}html.soloRuta.soloSAR #casoSAR .sar-tabs{position:static}html.soloRuta.soloSAR .sar-medios{order:5}html.soloRuta.soloSAR .sar-tiempos{display:none}.sar-med-ley{margin-left:0}}
+/* Los flotantes del sitio van en la franja libre bajo los medios, sin tapar datos */
+html.soloRuta.soloSAR #sugFlot{position:absolute;bottom:8px;right:60px}html.soloRuta.soloSAR body{position:relative}html.soloRuta.soloSAR #firmaAutor{position:absolute;right:auto;left:16px;bottom:14px;background:transparent;color:#8fa7bf}html.soloRuta.soloSAR .mia-volver{bottom:3px;opacity:1}
