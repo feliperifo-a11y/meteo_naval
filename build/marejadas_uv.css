@@ -94,6 +94,17 @@
 .sar-cursor[hidden]{display:none}
 .sar-sup-barra{height:12px;border-radius:6px;background:rgba(127,127,127,.22);overflow:hidden;margin:8px 0 4px}.sar-sup-barra i{display:block;height:100%;border-radius:6px}
 .sar-sup-info{font-size:12px;margin-top:4px}.sar-sup-info summary{cursor:pointer;color:var(--muted)}.sar-sup-info p{margin:5px 0;line-height:1.4}
+.sar-pill.sar-R{background:#a85d00}.sar-av-revisar{border-left:3px solid #e08a00;padding:1px 0 1px 10px;margin-top:8px}
+/* Deriva: botón propio fuera de la ficha y vista separada del cuadro ambiental */
+.sar-btn-deriva{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:10px;border:2px solid #b79bff;background:#6a2be8;color:#fff;font:700 14px/1.2 system-ui,Arial;cursor:pointer;box-shadow:0 2px 10px #0005}
+.sar-btn-deriva:hover{background:#7a3cff}.sar-btn-deriva[aria-pressed=true]{background:#fff;color:#5a1fd0;border-color:#7a3cff}
+.sar-btn-deriva:focus-visible{outline:3px solid #b79bff;outline-offset:2px}
+#mapWrap>.sar-btn-deriva{display:none;position:absolute;z-index:880;top:12px;right:calc(min(470px,46%) + 20px)}#mapWrap.sar-abierto>.sar-btn-deriva{display:inline-flex}
+@media (max-width:1050px){#mapWrap>.sar-btn-deriva{top:8px;right:8px;padding:8px 12px;font-size:13px}}
+.sar-volver{display:none;margin:8px 0 0;padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:transparent;color:inherit;font-weight:600;cursor:pointer;font-size:12.5px}
+.sar-parte-deriva{display:none}.sar-vista-deriva:has(.sar-parte-deriva)>.sar-ayuda{display:none}
+.sar-vista-deriva .sar-parte-deriva{display:block}.sar-vista-deriva .sar-volver{display:inline-block}
+.sar-vista-deriva :is(.sar-parte-cuadro,.sar-fases,.sar-fase-def,.sar-fases-info,.sar-notas-l,.sar-notas-estado){display:none}
 .sar-deriva{margin-top:12px;border-color:#7a3cff66}.sar-deriva h3{color:#7a3cff!important}
 .sar-der-form{display:flex;flex-wrap:wrap;gap:8px 12px;margin:4px 0 8px}.sar-der-form label{display:flex;flex-direction:column;font-size:12px;gap:3px}
 .sar-der-form select,.sar-der-form input{padding:5px 7px;border:1px solid var(--line);border-radius:6px;font-size:12.5px;background:var(--panel);color:var(--ink)}

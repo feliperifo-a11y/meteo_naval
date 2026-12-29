@@ -44,6 +44,32 @@ class AvisosSectores(unittest.TestCase):
     def setUpClass(cls):
         cls.geo = colector.Geo()
 
+    def test_faro_corona_a_guamblin_cubre_el_sector_completo(self):
+        aviso = """ACTUALIZACION AVISO DE MAL TIEMPO
+A.- ÁREA OCEÁNICA DESDE FARO CORONA HASTA FARO SAN PEDRO.
+VALIDO DESDE DIC 28 1200 HORA LOCAL HASTA DIC 29 2300 HORA LOCAL.
+B.- SITUACIÓN SINÓPTICA:
+CENTRO DE BAJA PRESIÓN DE 966 HPA.
+C.- PRONÓSTICO:
+SECTOR FARO CORONA A %s:
+VIENTO W/NW 20/25 KT RACHAS 35 KT.
+SECTOR %s HASTA FARO SAN PEDRO:
+VIENTO W/SW 25/30 KT RACHAS 40 KT.
+D.- CAMBIOS SE INFORMARÁN.
+EMITIDO: 28 DIC 2026"""
+        ref = datetime(2026, 12, 29, 14, tzinfo=timezone.utc)
+        for isla, n in (("ISLA GUAMBLIN", 2), ("ISLA INVENTADA", 1)):   # lugar desconocido: se usa el sector completo
+            with self.subTest(isla=isla):
+                zonas, _ = colector.leer_aviso_general(aviso % (isla, isla), "Faro Corona hasta Faro San Pedro.", ref, self.geo)
+                self.assertEqual(len(zonas), n)
+                for lat in (-42.5, -44, -45.5, -47):
+                    self.assertTrue(any(shape(z["geom"]).contains(Point(-76, lat)) for z in zonas), lat)
+
+    def test_extremo_desconocido_queda_por_revisar(self):
+        self.assertTrue(colector.extremo_perdido("FARO CORONA A ISLA INVENTADA"))
+        for bueno in ("REGION DEL MAULE A LOS RIOS", "FARO CORONA HASTA FARO SAN PEDRO.", "VALPARAISO", "HUASCO A PUNTA BOYERUCA"):
+            self.assertFalse(colector.extremo_perdido(bueno), bueno)
+
     def test_extremos_nombrados_y_latitudes(self):
         for texto, esperado in [
             ("FARO SAN PEDRO A FARO EVANGELISTAS", (47.72, 52.4)),
@@ -105,7 +131,7 @@ class AvisosSectores(unittest.TestCase):
             with patch.multiple(colector, DATA=data), patch.object(colector, "ahora_utc", return_value=REF), \
                     patch.object(colector, "listar_portada", return_value=portada), \
                     patch.object(colector, "get", side_effect=respuesta), \
-                    patch.object(colector, "texto_pdf", return_value=AVISO) as pdf, \
+                    patch.object(colector, "texto_pdf_origen", return_value=(AVISO, "pypdf")) as pdf, \
                     patch.object(colector, "texto_zona_x", return_value=None), \
                     patch.object(colector, "texto_zona_ix", return_value=None), patch.dict("os.environ", {"RELEER": "0"}):
                 self.assertTrue(colector.recolectar_avisos(self.geo))

@@ -18,6 +18,9 @@ function configurarAvisoInteractivo(capa, aviso, zona, escapar, formatear, ahora
   const html = `<section class="av-resumen-tarjeta" aria-label="${escapar(titulo)}">` +
     `<b class="av-resumen-titulo">${escapar(titulo)}</b>` +
     `<span class="av-resumen-validez">Vigencia: ${escapar(formatear(new Date(inicio)))} → ${escapar(formatear(new Date(fin)))} (Chile)</span>` +
+    // Algunas gobernaciones emiten el aviso como imagen de la página; esas fechas salieron
+    // de un OCR y pueden traer un error, así que se dice en la ficha y no solo en los datos.
+    (aviso.ocr ? `<span class="av-resumen-ocr">Leído con OCR desde la imagen del aviso: confirma en el PDF oficial.</span>` : '') +
     (aviso.alerta_ra && aviso.resumen ? `<span class="av-resumen-validez">${escapar(aviso.resumen)}</span>` : '') +
     (aviso.alerta_ra && /^app\/infografias\/[\w.-]+\.(jpg|png|webp)$/.test(aviso.infografia || '') ? `<a href="${escapar(aviso.infografia)}" target="_blank" rel="noopener">Ver infografía ↗</a>` : '') +
     (enlace ? `<a href="${escapar(enlace)}" target="_blank" rel="noopener noreferrer">Pronóstico oficial ↗</a>` : '') + '</section>';

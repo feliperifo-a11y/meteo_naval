@@ -1969,6 +1969,7 @@ async function cargarDatos() {
   if (PRIMERA) initAreas();
   PRIMERA = false;
   refrescarTodo(true);
+  casoSAR.datosActualizados();
   actualizarAlertas();
   b.disabled = false; b.textContent = 'Actualizar';
 }
@@ -2008,7 +2009,7 @@ function refrescarTodo(rehacerEst) {
 function initAreas() { const sel = document.getElementById('fArea'); const pres = new Set(ESTACIONES.map(s => s.area)); AREA_ORD.filter(a => pres.has(a)).forEach(a => { const o = document.createElement('option'); o.value = a; o.textContent = nombreArea(a); sel.appendChild(o); }); }
 renderCapas();
 // Caso SAR (fase 1): se crea una vez; usa los datos ya cargados de estaciones, boyas y avisos.
-const casoSAR = crearCasoSAR(L, map, { escH, nf, estaciones: () => ESTACIONES, boyas: () => BOYAS, evaluar, evaluarBoya, nombreEst, avisos: () => AV_ORD, estadoAviso, capas: () => LAYERS, ctlCapas: window.MAPA_CAPAS || null, costa: () => LAND });
+const casoSAR = crearCasoSAR(L, map, { datosListos: () => !PRIMERA, escH, nf, estaciones: () => ESTACIONES, boyas: () => BOYAS, evaluar, evaluarBoya, nombreEst, avisos: () => AV_ORD, estadoAviso, capas: () => LAYERS, ctlCapas: window.MAPA_CAPAS || null, costa: () => LAND });
 // Alertas preventivas de marejadas (10 días) y de viento (5 días): comparten el espacio de la ficha SAR, por eso se abre uno a la vez.
 const alertaMar = crearAlertaMarejadas(L, map, { escH });
 const alertaVto = crearAlertaViento(L, map, { escH });
@@ -2046,7 +2047,8 @@ if (document.documentElement.classList.contains('soloSAR')) {
   hd.querySelector('.sub').textContent = 'Cuadro ambiental, deriva, área de búsqueda probable y ventanas de operación para la posición de un caso de búsqueda y salvamento';
   const ba = document.getElementById('btnRutaAbrir'); ba.textContent = '⊕ Ficha del caso';
   const fichaSAR = document.getElementById('casoSAR'); fichaSAR.classList.add('ruta-card');
-  ba.onclick = () => { cerrarPaneles('sar'); casoSAR.abrir(); fichaSAR.classList.remove('sar-minimizada'); };
+  hd.querySelector('.hDer').insertBefore(casoSAR.btnDeriva, ba.nextSibling);   // la deriva, a la vista en el encabezado
+  ba.onclick = () => { cerrarPaneles('sar'); casoSAR.abrir(); casoSAR.verCuadro(); fichaSAR.classList.remove('sar-minimizada'); };
   setTimeout(() => { map.invalidateSize(); if (!new URLSearchParams(location.search).get('caso')) casoSAR.abrir(); }, 300);
 } else if (document.documentElement.classList.contains('soloRuta')) {
   document.title = 'Rutas de navegación · MeteoIA';
