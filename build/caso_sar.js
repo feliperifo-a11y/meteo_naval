@@ -229,11 +229,12 @@ function crearCasoSAR(L, map, ctx) {
   const irA = v => { if (v === 'ficha') { abrirFicha(true); return; } if (card.hidden) abrir(); ponerVista(v); if (pagina && window.innerWidth <= 1050) card.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   botonesVista.forEach(b => { b.onclick = () => ponerVista(b.dataset.ir); });
   for (const e of [franja, tarj]) e.addEventListener('click', ev => { const b = ev.target.closest('[data-ir]'); if (b) irA(b.dataset.ir); });
+  const btnBorrarHd = crear('button', 'sar-borrar-h'); btnBorrarHd.type = 'button'; btnBorrarHd.textContent = 'Borrar'; btnBorrarHd.title = 'Borrar el caso seleccionado';
   // Encabezado de casosar.html: selector de caso, fase, simulación y accesos directos.
   function montarEncabezado(hd) {
     const der = hd.querySelector('.hDer'), tit = hd.querySelector('.tit'), sel = crear('div', 'sar-hd');
     hd.querySelector('.sub').replaceWith(txtConsulta);
-    sel.append(lista.closest('label'), etqFase, etqSim); tit.after(sel);
+    sel.append(lista.closest('label'), btnBorrarHd, etqFase, etqSim); tit.after(sel);
     const nuevo = card.querySelector('.sar-nuevo'), ed = botonesVista.find(b => b.dataset.ir === 'ficha'), sit = botonesVista.find(b => b.dataset.ir === 'sitrep');
     nuevo.className = 'btnV sar-nuevo-h'; ed.className = 'btnV'; sit.className = 'btnV sar-sit-h'; ed.onclick = () => irA('ficha'); sit.onclick = () => irA('sitrep');
     der.prepend(nuevo, ed, sit);
@@ -349,16 +350,22 @@ function crearCasoSAR(L, map, ctx) {
   // Cerrar la ficha no borra los casos: los puntos quedan en el mapa como una capa más.
   function limpiarPagina() { franja.innerHTML = tarj.innerHTML = barraMed.innerHTML = ''; barraMed.hidden = true; tiempos.hidden = true; txtConsulta.textContent = 'Ingresa un caso para ver las condiciones, la deriva, los medios y el SITREP'; }
   function cerrar() { card.hidden = true; wrap.classList.remove('sar-abierto'); modoElegir(false); grupoMapa.clearLayers(); grupoEns.clearLayers(); grupoBus.clearLayers(); grupoAbrigos.clearLayers(); abrigoSel.clearLayers(); cerrarFicha(); casos.forEach(pintarMarca); }
-  const btnBorrar = dlg.querySelector('.sar-borrar');
-  btnBorrar.onclick = () => {
-    if (!caso()) return;
-    if (!btnBorrar.dataset.ok) { btnBorrar.dataset.ok = '1'; btnBorrar.textContent = '¿Borrar? Pulsa de nuevo'; setTimeout(() => { delete btnBorrar.dataset.ok; btnBorrar.textContent = 'Borrar caso'; }, 4000); return; }
-    delete btnBorrar.dataset.ok; btnBorrar.textContent = 'Borrar caso'; cerrarFicha();
+  // Dos pulsaciones para borrar: la segunda vale 4 s, solo para el mismo caso, y no cuenta si es un doble clic involuntario.
+  function pedirBorrado(b) {
+    const id = caso()?.id, ahora = Date.now(); if (!id) return;
+    if (b.dataset.caso === id) { if (ahora - b.dataset.t < 400) return; reponerBorrar(b); borrarCaso(); return; }
+    reponerBorrar(b); b.dataset.caso = id; b.dataset.t = ahora; b.textContent = b === btnBorrarHd ? '¿Seguro?' : '¿Borrar? Pulsa de nuevo'; b._rep = setTimeout(() => reponerBorrar(b), 4000);
+  }
+  function reponerBorrar(b) { clearTimeout(b._rep); delete b.dataset.caso; delete b.dataset.t; b.textContent = b === btnBorrarHd ? 'Borrar' : 'Borrar caso'; }
+  btnBorrarHd.onclick = () => pedirBorrado(btnBorrarHd);
+  const btnBorrar = dlg.querySelector('.sar-borrar'); btnBorrar.onclick = () => pedirBorrado(btnBorrar);
+  function borrarCaso() {
+    cerrarFicha();
     const m = marcas.get(actual); if (m) capaCaso.removeLayer(m); marcas.delete(actual);
     casos = casos.filter(c => c.id !== actual); guardar(); actual = null; marca = null; ultimo = null; grupoMapa.clearLayers(); grupoEns.clearLayers(); grupoBus.clearLayers(); grupoAbrigos.clearLayers(); abrigoSel.clearLayers(); ens = null; busCtx = null; res.innerHTML = '';
     if (casos.length) seleccionar(casos[casos.length - 1].id, true);
     else { limpiarPagina(); aplicarVista(); pintarCabecera(); }
-  };
+  }
   card.querySelector('.sar-min').onclick = () => { const m = card.classList.toggle('sar-minimizada'); card.querySelector('.sar-min').textContent = m ? '▴' : '▾'; };
   card.querySelector('.sar-cerrar').onclick = cerrar;
   dlg.querySelector('.sar-elegir').onclick = () => { dlg.close(); modoElegir(true); };
