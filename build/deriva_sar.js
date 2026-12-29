@@ -146,6 +146,17 @@ function sarMascaraTierra(anillos, caja, nx, ny) {
   return (lat, lon) => { const i = Math.floor((lon - w) / dx), j = Math.floor((lat - s) / dy); return i >= 0 && i < nx && j >= 0 && j < ny ? m[j * nx + i] === 1 : false; };
 }
 
+// Máscara sin límites: se arma por cuadros de 1° a medida que se consultan. Una máscara de un solo recuadro responde "no es
+// tierra" fuera de él, y las partículas que salían del recuadro seguían a la deriva tierra adentro.
+function sarMascaraMosaico(anillos, porGrado) {
+  const n = porGrado || 400, cuadros = new Map();
+  return (lat, lon) => {
+    const a = Math.floor(lat), o = Math.floor(lon), k = a * 1000 + o; let f = cuadros.get(k);
+    if (!f) { f = sarMascaraTierra(anillos, [a, o, a + 1, o + 1], n, n); cuadros.set(k, f); }
+    return f(lat, lon);
+  };
+}
+
 // Simulación. Tiempos en segundos Unix. Devuelve la posición y el estado de cada partícula en cada hora de salida.
 // estado: 0 aún no inicia (por la incertidumbre de la hora), 1 a la deriva, 2 varada en la costa.
 function sarDerivaSimular(o) {
@@ -189,7 +200,8 @@ function sarDerivaSimular(o) {
       const dw = ((dwS[i] + dwE[i] / 20) * W + c[1] + dwE[i] / 2) * 0.01, cw = ((cwS[i] + cwE[i] / 20) * W + cwO[i] + cwE[i] / 2) * 0.01;
       const vx = dw * sn - cw * cs + cc[0] + eu[i], vy = dw * cs + cw * sn + cc[1] + ev[i];
       const la = lat[i] + (vy * dt + (dif ? az.n() * dif * Math.sqrt(dt / P.dt) : 0)) / G, lo = lon[i] + (vx * dt + (dif ? az.n() * dif * Math.sqrt(dt / P.dt) : 0)) / (G * Math.cos(lat[i] * rad));
-      if (esTierra && esTierra(la, lo)) { est[i] = 2; continue; }   // vara: queda en la última posición en el agua
+      // Vara: queda en la última posición en el agua. Se revisan puntos intermedios para no saltar una punta o un istmo angosto.
+      if (esTierra && (esTierra(la, lo) || esTierra(lat[i] + (la - lat[i]) / 3, lon[i] + (lo - lon[i]) / 3) || esTierra(lat[i] + (la - lat[i]) * 2 / 3, lon[i] + (lo - lon[i]) * 2 / 3))) { est[i] = 2; continue; }
       lat[i] = la; lon[i] = lo;
       if (az.u() < pJibe * dt / P.dt) cwS[i] = -cwS[i];
     }
@@ -199,38 +211,56 @@ function sarDerivaSimular(o) {
     fraccionFuera: pasos ? fuera / pasos : 0, fraccionSinEnsemble: pasos ? sinEns / pasos : 1, origen: [P.lat, P.lon] };
 }
 
-// Resumen de la nube en la salida k: zonas que contienen el 50 % y el 90 % de la probabilidad, posición más probable y
-// rectángulo de búsqueda orientado según el eje principal de la nube.
+// Resumen de la nube en la salida k. Las zonas del 50 % y del 90 %, la posición más probable y el rectángulo se calculan solo con
+// las partículas a flote y sobre agua; las varadas se informan aparte (litoral), porque se buscan de otra forma.
 // pesos (opcional): peso de cada partícula tras las búsquedas sin resultado (1 = sin buscar); las zonas, la posición más
 // probable y el rectángulo se calculan con la probabilidad que queda.
 function sarDerivaResumen(sim, k, esTierra, pesos) {
-  const n = sim.n, b = k * n, G = 111320, rad = Math.PI / 180, xs = [], ys = [], idx = [], W = pesos || null;
-  let varadas = 0, sinIniciar = 0, la0 = 0, lo0 = 0, m = 0;
-  for (let i = 0; i < n; i++) { const e = sim.estado[b + i]; if (e === 0) { sinIniciar++; continue; } if (e === 2) varadas++; la0 += sim.lat[b + i]; lo0 += sim.lon[b + i]; m++; }
-  if (!m) return null;
+  const n = sim.n, b = k * n, G = 111320, rad = Math.PI / 180, xs = [], ys = [], idx = [], todas = [], W = pesos || null, peso = i => W ? W[i] : 1;
+  let varadas = 0, sinIniciar = 0, la0 = 0, lo0 = 0, pesoTot = 0, pesoVar = 0;
+  for (let i = 0; i < n; i++) {
+    const e = sim.estado[b + i]; if (e === 0) { sinIniciar++; continue; }
+    todas.push(i); pesoTot += peso(i); if (e === 2) { varadas++; pesoVar += peso(i); } else { la0 += sim.lat[b + i]; lo0 += sim.lon[b + i]; idx.push(i); }
+  }
+  const mT = todas.length, m = idx.length; if (!mT) return null;
+  // Distancia desde el origen: mediana y percentil 90, con todas las partículas.
+  const d = todas.map(i => Math.hypot((sim.lon[b + i] - sim.origen[1]) * G * Math.cos(sim.origen[0] * rad), (sim.lat[b + i] - sim.origen[0]) * G) / 1852).sort((p, q) => p - q);
+  const base = { t: sim.tiempos[k], activas: m, varadas, sinIniciar, total: n, restante: pesoTot / mT, probLitoral: pesoTot ? pesoVar / pesoTot : 0,
+    litoral: varadas ? sarLitoral(sim, b, todas.filter(i => sim.estado[b + i] === 2), peso) : null, distMediana: d[Math.floor(mT / 2)], dist90: d[Math.floor(mT * 0.9)] };
+  if (!m) return { ...base, media: null, masProbable: null, celdas: [], celdaM: 0, area50: 0, area90: 0, rect: null };
   la0 /= m; lo0 /= m; const kx = G * Math.cos(la0 * rad);
-  for (let i = 0; i < n; i++) { if (sim.estado[b + i] === 0) continue; xs.push((sim.lon[b + i] - lo0) * kx); ys.push((sim.lat[b + i] - la0) * G); idx.push(i); }
+  for (const i of idx) { xs.push((sim.lon[b + i] - lo0) * kx); ys.push((sim.lat[b + i] - la0) * G); }
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (let i = 0; i < m; i++) { if (xs[i] < x0) x0 = xs[i]; if (xs[i] > x1) x1 = xs[i]; if (ys[i] < y0) y0 = ys[i]; if (ys[i] > y1) y1 = ys[i]; }
   // Grilla de densidad con suavizado gaussiano.
   const celda = Math.max(150, Math.max(x1 - x0, y1 - y0) / 44), mg = 3, nx = Math.ceil((x1 - x0) / celda) + 2 * mg + 1, ny = Math.ceil((y1 - y0) / celda) + 2 * mg + 1;
   const ox = x0 - mg * celda, oy = y0 - mg * celda, H = new Float32Array(nx * ny), cel = new Int32Array(m);
-  let pesoTot = 0;
-  for (let i = 0; i < m; i++) { const c = Math.floor((ys[i] - oy) / celda) * nx + Math.floor((xs[i] - ox) / celda), w = W ? W[idx[i]] : 1; cel[i] = c; H[c] += w; pesoTot += w; }
+  for (let i = 0; i < m; i++) { const c = Math.floor((ys[i] - oy) / celda) * nx + Math.floor((xs[i] - ox) / celda); cel[i] = c; H[c] += peso(idx[i]); }
   const nuc = [0.0625, 0.25, 0.375, 0.25, 0.0625], T = new Float32Array(nx * ny), D = new Float32Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let s = 0; for (let q = -2; q <= 2; q++) { const ii = i + q; if (ii >= 0 && ii < nx) s += H[j * nx + ii] * nuc[q + 2]; } T[j * nx + i] = s; }
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let s = 0; for (let q = -2; q <= 2; q++) { const jj = j + q; if (jj >= 0 && jj < ny) s += T[jj * nx + i] * nuc[q + 2]; } D[j * nx + i] = s; }
-  const orden = []; for (let c = 0; c < nx * ny; c++) if (D[c] > 0) orden.push(c);
+  const aLL = (x, y) => [la0 + y / G, lo0 + x / kx];
+  // Parte de agua de cada celda: se divide en 6 × 6 y solo cuenta, y se dibuja, lo que no es tierra.
+  const N = 6, agua = c => { const f = []; if (!esTierra) return f; const cx = ox + c % nx * celda, cy = oy + Math.floor(c / nx) * celda;
+    for (let q = 0; q < N * N; q++) { const p = aLL(cx + (q % N + 0.5) / N * celda, cy + (Math.floor(q / N) + 0.5) / N * celda); f.push(!esTierra(p[0], p[1])); } return f; };
+  const mar = new Map(), orden = [];
+  for (let c = 0; c < nx * ny; c++) if (D[c] > 0) { const f = agua(c), a = esTierra ? f.filter(Boolean).length / (N * N) : 1; if (!a) continue; mar.set(c, { f, a }); orden.push(c); }
   orden.sort((p, q) => D[q] - D[p]);
   const nivel = new Uint8Array(nx * ny); let ac = 0; const tot = orden.reduce((s, c) => s + D[c], 0);
   for (const c of orden) { nivel[c] = ac < 0.5 * tot ? 1 : ac < 0.9 * tot ? 2 : 0; ac += D[c]; if (ac >= 0.9 * tot && !nivel[c]) break; }
-  const aLL = (x, y) => [la0 + y / G, lo0 + x / kx], celdas = [];
-  // Las celdas sin partículas cuyo centro cae en tierra (efecto del suavizado junto a la costa) no se cuentan ni se dibujan.
-  if (esTierra) for (let c = 0; c < nx * ny; c++) if (nivel[c] && !H[c]) { const q = aLL(ox + (c % nx + 0.5) * celda, oy + (Math.floor(c / nx) + 0.5) * celda); if (esTierra(q[0], q[1])) nivel[c] = 0; }
-  for (let c = 0; c < nx * ny; c++) if (nivel[c]) { const i = c % nx, j = Math.floor(c / nx); celdas.push({ nivel: nivel[c] === 1 ? 50 : 90, sw: aLL(ox + i * celda, oy + j * celda), ne: aLL(ox + (i + 1) * celda, oy + (j + 1) * celda) }); }
-  const cm = orden[0], masProbable = aLL(ox + (cm % nx + 0.5) * celda, oy + (Math.floor(cm / nx) + 0.5) * celda);
-  // Rectángulo de búsqueda: partículas dentro de la zona del 90 %, ejes principales de la nube.
+  const celdas = []; let c50 = 0, c90 = 0;
+  for (const c of orden) if (nivel[c]) {
+    const { f, a } = mar.get(c), niv = nivel[c] === 1 ? 50 : 90, cx = ox + c % nx * celda, cy = oy + Math.floor(c / nx) * celda, s = celda / N;
+    c90 += a; if (niv === 50) c50 += a;
+    if (a === 1) { celdas.push({ nivel: niv, sw: aLL(cx, cy), ne: aLL(cx + celda, cy + celda) }); continue; }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (f[j * N + i]) { let e = i; while (e + 1 < N && f[j * N + e + 1]) e++; celdas.push({ nivel: niv, sw: aLL(cx + i * s, cy + j * s), ne: aLL(cx + (e + 1) * s, cy + (j + 1) * s) }); i = e; }
+  }
+  // Posición más probable: centro de la celda más densa; si ese punto es tierra, la partícula a flote más cercana.
+  const cm = orden.length ? orden[0] : cel[0], px = ox + (cm % nx + 0.5) * celda, py = oy + (Math.floor(cm / nx) + 0.5) * celda; let masProbable = aLL(px, py);
+  if (esTierra && esTierra(masProbable[0], masProbable[1])) { let q = 0, dm = Infinity; for (let i = 0; i < m; i++) { const v = Math.hypot(xs[i] - px, ys[i] - py); if (v < dm) { dm = v; q = i; } } masProbable = [sim.lat[b + idx[q]], sim.lon[b + idx[q]]]; }
+  // Rectángulo de búsqueda: partículas a flote dentro de la zona del 90 %, ejes principales de la nube.
   const dentro = []; for (let i = 0; i < m; i++) if (nivel[cel[i]]) dentro.push(i);
+  if (!dentro.length) for (let i = 0; i < m; i++) dentro.push(i);
   let mx = 0, my = 0, sw = 0; for (const i of dentro) { const w = W ? W[idx[i]] : 1; mx += xs[i] * w; my += ys[i] * w; sw += w; } mx /= sw; my /= sw;
   let sxx = 0, syy = 0, sxy = 0; for (const i of dentro) { const dx = xs[i] - mx, dy = ys[i] - my, w = W ? W[idx[i]] : 1; sxx += w * dx * dx; syy += w * dy * dy; sxy += w * dx * dy; }
   const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy), ca = Math.cos(ang), sa = Math.sin(ang);
@@ -241,11 +271,17 @@ function sarDerivaResumen(sim, k, esTierra, pesos) {
   const esq = [[a0, b0], [a1, b0], [a1, b1], [a0, b1]].map(([p, q]) => aLL(mx + p * ca - q * sa, my + p * sa + q * ca));
   const largo = (a1 - a0) / 1852, ancho = (b1 - b0) / 1852, centro = aLL(mx + (a0 + a1) / 2 * ca - (b0 + b1) / 2 * sa, my + (a0 + a1) / 2 * sa + (b0 + b1) / 2 * ca);
   const rumboEje = ((90 - ang * 180 / Math.PI) % 180 + 180) % 180;
-  // Distancia desde el origen: mediana y percentil 90.
-  const d = idx.map((_, i) => Math.hypot((sim.lon[b + idx[i]] - sim.origen[1]) * G * Math.cos(sim.origen[0] * rad), (sim.lat[b + idx[i]] - sim.origen[0]) * G) / 1852).sort((p, q) => p - q);
-  return { t: sim.tiempos[k], activas: m - varadas, varadas, sinIniciar, total: n, restante: m ? pesoTot / m : 1, media: [la0, lo0], masProbable, celdas, celdaM: celda,
-    area50: celdas.filter(c => c.nivel === 50).length * celda * celda / 1852 ** 2, area90: celdas.length * celda * celda / 1852 ** 2,
-    rect: { esquinas: esq, centro, largo: Math.max(largo, ancho), ancho: Math.min(largo, ancho), area: largo * ancho, rumbo: largo >= ancho ? rumboEje : (rumboEje + 90) % 180 },
-    distMediana: d[Math.floor(d.length / 2)], dist90: d[Math.floor(d.length * 0.9)] };
+  return { ...base, media: [la0, lo0], masProbable, celdas, celdaM: celda, area50: c50 * celda * celda / 1852 ** 2, area90: c90 * celda * celda / 1852 ** 2,
+    rect: { esquinas: esq, centro, largo: Math.max(largo, ancho), ancho: Math.min(largo, ancho), area: largo * ancho, rumbo: largo >= ancho ? rumboEje : (rumboEje + 90) % 180 } };
 }
-if (typeof module !== 'undefined') module.exports = { SAR_LEEWAY, SAR_LEEWAY_POR_OBJETO, SAR_DERIVA_DEF, sarAzar, sarCampoInterp, sarCampoOpenMeteo, sarEnsembleOpenMeteo, sarMascaraTierra, sarDerivaSimular, sarDerivaResumen };
+// Litoral donde varan las partículas: punto con más varadas (celdas de 2 mn) y extremos norte y sur que reúnen el 90 %.
+function sarLitoral(sim, b, ids, peso) {
+  const cos = Math.cos(sim.lat[b + ids[0]] * Math.PI / 180), H = new Map(); let mejor = null;
+  for (const i of ids) { const q = Math.floor(sim.lat[b + i] * 30) + '|' + Math.floor(sim.lon[b + i] * 30 * cos), o = H.get(q) || { w: 0, la: 0, lo: 0, ids: [] }, w = peso(i); o.w += w; o.la += sim.lat[b + i]; o.lo += sim.lon[b + i]; o.ids.push(i); H.set(q, o); if (!mejor || o.w > mejor.w) mejor = o; }
+  // Se informa la partícula varada más cercana a la media de la celda, que siempre queda en la orilla.
+  const la = mejor.la / mejor.ids.length, lo = mejor.lo / mejor.ids.length; let q = mejor.ids[0], dm = Infinity;
+  for (const i of mejor.ids) { const v = Math.hypot(sim.lat[b + i] - la, (sim.lon[b + i] - lo) * cos); if (v < dm) { dm = v; q = i; } }
+  const o = ids.slice().sort((p, r) => sim.lat[b + p] - sim.lat[b + r]), p = f => { const i = o[Math.min(o.length - 1, Math.floor(f * o.length))]; return [sim.lat[b + i], sim.lon[b + i]]; };
+  return { punto: [sim.lat[b + q], sim.lon[b + q]], sur: p(0.05), norte: p(0.95) };
+}
+if (typeof module !== 'undefined') module.exports = { SAR_LEEWAY, SAR_LEEWAY_POR_OBJETO, SAR_DERIVA_DEF, sarAzar, sarCampoInterp, sarCampoOpenMeteo, sarEnsembleOpenMeteo, sarMascaraTierra, sarMascaraMosaico, sarDerivaSimular, sarDerivaResumen };

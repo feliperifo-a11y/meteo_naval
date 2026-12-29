@@ -88,13 +88,14 @@ function sarPatronBusqueda(area, o) {
 function sarCoberturaMedia(pat, W) { return pat.cubiertoMn2 > 0 ? W * pat.hechoMn / pat.cubiertoMn2 : 0; }
 // Reasignación tras búsquedas sin resultado (actualización bayesiana): cada partícula que estaba dentro de lo barrido a la
 // hora de la búsqueda conserva solo la fracción (1 − POD) de su peso; el peso acompaña a la partícula en las horas siguientes.
+// Las varadas no se descuentan: un patrón en el mar no equivale a buscar en el litoral.
 // busquedas: [{ t (hora, s Unix), area, o (opciones del patrón), pod }]. Devuelve un peso por partícula.
 function sarPesosBusquedas(sim, busquedas) {
   const w = new Float32Array(sim.n).fill(1);
   for (const q of busquedas || []) {
     let k = 0, dm = Infinity; sim.tiempos.forEach((t, i) => { const d = Math.abs(t - q.t); if (d < dm) { dm = d; k = i; } });
     const dentro = sarPatronBusqueda(q.area, q.o).dentro, b = k * sim.n, f = 1 - Math.max(0, Math.min(1, q.pod));
-    for (let i = 0; i < sim.n; i++) if (sim.estado[b + i] && dentro([sim.lat[b + i], sim.lon[b + i]])) w[i] *= f;
+    for (let i = 0; i < sim.n; i++) if (sim.estado[b + i] === 1 && dentro([sim.lat[b + i], sim.lon[b + i]])) w[i] *= f;
   }
   return w;
 }
