@@ -690,6 +690,8 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { 
 const ocean = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri — GEBCO, NOAA', maxZoom: 16, maxNativeZoom: 13 });
 const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri', maxZoom: 18 });
 const offline = L.layerGroup();
+// Base oscura de rutas.html: la ruta en puntos y los avisos se leen mejor que sobre el satélite, que queda como opción.
+const oscura = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri — Esri, HERE, Garmin, OpenStreetMap', maxZoom: 18, maxNativeZoom: 16, className: 'base-oscura' });
 // rutas.html usa la costa oscura de la portada; Desarrollo, la costa clara.
 const SOLO_RUTA = document.documentElement.classList.contains('soloRuta');
 for (const c of LAND) for (const poly of c.p)
@@ -697,7 +699,8 @@ for (const c of LAND) for (const poly of c.p)
     : { pane: 'landPane', color: '#9aa6b2', weight: 0.8, fillColor: '#eceee6', fillOpacity: 1, interactive: false }).addTo(offline);
 offline.getAttribution = () => 'Costa: Natural Earth';
 (function baseMaps() {
-  const NAMES = new Map([[ocean, 'Esri Océano'], [osm, 'OpenStreetMap'], [sat, 'Esri Satélite'], [offline, 'Sin conexión (costa incorporada)']]);
+  const PANEL = SOLO_RUTA && !document.documentElement.classList.contains('soloSAR');
+  const NAMES = new Map([[oscura, 'Oscuro'], [ocean, 'Esri Océano'], [osm, 'OpenStreetMap'], [sat, 'Esri Satélite'], [offline, 'Sin conexión (costa incorporada)']]);
   const FALLBACK = [ocean, osm];
   const bs = document.getElementById('baseStatus');
   const setBS = (html, hideMs) => { bs.classList.add('on'); bs.querySelector('.txt').innerHTML = html; clearTimeout(bs._t); if (hideMs) bs._t = setTimeout(() => bs.classList.remove('on'), hideMs); };
@@ -712,12 +715,12 @@ offline.getAttribution = () => 'Costa: Natural Earth';
     setBS(`Cargando mapa base ${NAMES.get(cur)}…`);
     timer = setTimeout(() => { if (ok === 0 && cur !== offline) fallback(); }, 9000);
   });
-  for (const l of [ocean, osm, sat]) {
+  for (const l of [ocean, osm, sat, oscura]) {
     l.on('tileload', () => { if (l !== cur) return; ok++; if (ok === 1) { clearTimeout(timer); tried.clear(); setBS(`Mapa base: ${NAMES.get(l)}`, 2500); } });
     l.on('tileerror', () => { if (l !== cur) return; err++; if (ok === 0 && err >= 6) { clearTimeout(timer); fallback(); } });
   }
-  const capasCtl = window.MAPA_CAPAS = L.control.layers({ 'Esri Océano': ocean, 'Esri Satélite': sat, 'OpenStreetMap': osm, 'Sin conexión (costa incorporada)': offline }, { 'Límite Puerto Valparaíso (referencial)': limitePuertoValparaiso }, { position: 'topright' }).addTo(map);
-  if (navigator.onLine === false) goOffline('Equipo sin conexión: se usa la costa incorporada.'); else useBase(SOLO_RUTA ? sat : ocean);
+  const capasCtl = window.MAPA_CAPAS = L.control.layers({ ...(PANEL ? { 'Oscuro': oscura } : {}), 'Esri Océano': ocean, 'Esri Satélite': sat, 'OpenStreetMap': osm, 'Sin conexión (costa incorporada)': offline }, { 'Límite Puerto Valparaíso (referencial)': limitePuertoValparaiso }, { position: 'topright' }).addTo(map);
+  if (navigator.onLine === false) goOffline('Equipo sin conexión: se usa la costa incorporada.'); else useBase(PANEL ? oscura : SOLO_RUTA ? sat : ocean);
   const cb = document.getElementById('coordBox');
   map.on('mousemove', e => { cb.style.display = 'block'; cb.textContent = `${fmtPos(e.latlng.lat, e.latlng.lng)}  ·  ${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`; });
   map.on('mouseout', () => { cb.style.display = 'none'; });

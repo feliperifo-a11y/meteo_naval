@@ -1,0 +1,139 @@
+
+/* ============================ Panel de Rutas (solo rutas.html, html.soloRuta.rutaPanel) ============================ */
+html.soloRuta.rutaPanel main.rp-pagina{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,430px);gap:10px;padding:0 16px 14px;align-items:stretch}
+html.soloRuta.rutaPanel .rp-kpis{order:1;grid-column:1/-1;display:none;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+html.soloRuta.rutaPanel .rp-con .rp-kpis{display:grid}
+html.soloRuta.rutaPanel #mapWrap{order:2;height:calc(100vh - 110px);min-height:440px;border-radius:12px}
+html.soloRuta.rutaPanel .rp-con #mapWrap{height:clamp(440px,58vh,680px)}
+html.soloRuta.rutaPanel .rp-perfil,html.soloRuta.rutaPanel .rp-pie{order:4;grid-column:1/-1;display:none;min-width:0}
+html.soloRuta.rutaPanel .rp-con .rp-perfil,html.soloRuta.rutaPanel .rp-con .rp-pie{display:block}
+html.soloRuta.rutaPanel .rp-pie .sar-nota{color:#a9bdd3;font-size:13px;margin:0}
+html.soloRuta.rutaPanel .rutaHdr{padding-bottom:12px}
+html.soloRuta.rutaPanel .rutaHdr .btnV{min-height:44px;box-sizing:border-box;font-family:inherit}
+html.soloRuta.rutaPanel .rutaHdr [hidden]{display:none}
+.rp-exp{position:relative;display:inline-block}
+.rp-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:1200;min-width:230px;padding:6px;border-radius:10px;border:1px solid #2f5b88;background:#0b1d31;box-shadow:0 10px 28px #000a}
+.rp-menu button{display:block;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:7px;background:transparent;color:#e8f1fa;font-weight:600;font-size:14px;font-family:inherit;text-align:left;cursor:pointer}
+.rp-menu button:hover,.rp-menu button:focus-visible{background:#16365a}
+/* Tarjetas */
+.rp-kpis button{min-width:0;padding:10px 14px;text-align:left;border:1px solid #1d4168;border-radius:10px;background:#0a1c30;color:#e8f1fa;font-family:inherit;cursor:pointer}
+.rp-kpis button:hover{border-color:#2f8cff}.rp-kpis .rp-borde{border-color:var(--rp,#1d4168)}
+.rp-kpis span,.rp-kpis small{display:block;font-size:13px;line-height:1.35;color:#b4c7da}
+.rp-kpis b{display:block;font-size:20px;line-height:1.3;color:var(--rp,#e8f1fa);font-variant-numeric:tabular-nums}
+/* Ficha */
+html.soloRuta.rutaPanel #rutaNav.ruta-card{order:3;display:flex;flex-direction:column;position:relative;margin:0;min-width:0;padding:12px;box-sizing:border-box;overflow-y:auto;border:1px solid #1d4168;border-radius:12px;background:#0a1c30;color:#e8f1fa;box-shadow:none}
+@media (min-width:1051px){html.soloRuta.rutaPanel .ruta-card{height:0;min-height:100%}}
+html.soloRuta.rutaPanel .ruta-card>*{flex:none}
+html.soloRuta.rutaPanel .ruta-card .sar-cab{gap:8px;margin-bottom:8px}
+html.soloRuta.rutaPanel .ruta-card .sar-cab h2{font-size:16px;color:#e8f1fa}
+html.soloRuta.rutaPanel .ruta-card .sar-etq{background:#f2c2301f;border-color:#f2c23066;color:#f2c230;font-size:12px}
+html.soloRuta.rutaPanel .ruta-card .sar-min,html.soloRuta.rutaPanel .ruta-card .sar-cerrar{display:none}
+html.soloRuta.rutaPanel .ruta-card:not(.rp-form) :is(.ruta-tipo,.ruta-form,.ruta-ayuda){display:none!important}
+html.soloRuta.rutaPanel .ruta-card:not(.rp-form) .sar-cab h2{display:none}
+html.soloRuta.rutaPanel .ruta-tipo button{min-height:44px}
+html.soloRuta.rutaPanel .ruta-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+html.soloRuta.rutaPanel .ruta-card.rp-form .ruta-form>:is(.ruta-recs,.rp-adv,label.ruta-p){grid-column:1/-1}
+html.soloRuta.rutaPanel .ruta-card label{color:#c9d9ea;font-size:13px;min-width:0}
+html.soloRuta.rutaPanel .ruta-form :is(input,select):not([type=checkbox]){width:100%!important;min-width:0!important;max-width:none!important;height:44px;box-sizing:border-box;padding:0 10px;border:1px solid #3a658f;border-radius:8px;background:#06121f;color:#e8f1fa;font-size:16px;font-family:inherit;color-scheme:dark}
+html.soloRuta.rutaPanel .ruta-form ::placeholder{color:#8aa2ba}
+html.soloRuta.rutaPanel .ruta-form button{min-height:44px;border-radius:8px!important}
+html.soloRuta.rutaPanel .ruta-form button[type=submit]{background:#1674e0!important;border-color:#1674e0!important;color:#fff!important}
+html.soloRuta.rutaPanel .ruta-form :is(.ruta-elegir,.ruta-abrir,.ruta-masrec,.rp-volver){background:#0b2442;border:1px solid #2f5b88;color:#9fd0ff;font-weight:600;cursor:pointer}
+html.soloRuta.rutaPanel .ruta-form .ruta-borrar{background:transparent;border-color:#e5534b;color:#ff9d94}
+html.soloRuta.rutaPanel .ruta-rec .ruta-est{flex:0 0 84px}html.soloRuta.rutaPanel .ruta-rec>label:first-child{flex:1 1 auto}
+html.soloRuta.rutaPanel .ruta-rec .ruta-quitar{height:44px;width:44px;background:transparent;border:1px solid #e5534b;color:#ff9d94}
+.rp-adv summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:#e8f1fa}
+.rp-adv summary::before{content:"▸";margin-right:8px;color:#5fb0ff}.rp-adv[open] summary::before{content:"▾"}
+.rp-adv-c{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end;padding-bottom:4px}
+.rp-adv-c .ruta-buque{grid-column:1/-1}
+html.soloRuta.rutaPanel .ruta-card :is(.sar-nota,.sar-ayuda){font-size:13px;line-height:1.45;color:#b4c7da}
+html.soloRuta.rutaPanel .ruta-card .sar-error{color:#ff9d94}html.soloRuta.rutaPanel .ruta-card .sar-cargando{color:#c9d9ea}
+.rp-alerta{margin:0 0 8px;padding:9px 12px;border:1px solid #ff7b72;border-radius:8px;background:#3a1715;color:#ffe1de;font-size:13.5px}
+.rp-alerta button{margin-top:6px;min-height:36px;padding:0 12px;border:1px solid #ff9d94;border-radius:7px;background:transparent;color:#fff;font-weight:600;font-size:13px;font-family:inherit;cursor:pointer}
+.rp-tabs{display:flex;position:sticky;top:-12px;z-index:3;margin-bottom:8px;border:1px solid #1d4168;border-radius:8px;background:#06121f;overflow:hidden}
+.rp-tabs button{flex:1 1 auto;min-width:0;height:44px;padding:0 3px;border:0;background:transparent;color:#e8f1fa;font-weight:600;font-size:13px;font-family:inherit;cursor:pointer}
+.rp-tabs button[aria-pressed=true]{background:#1674e0;color:#fff}
+.rp-pt{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.rp-pt h3{margin:0;font-size:18px}.rp-pt strong::first-letter{text-transform:uppercase}.rp-pt strong{display:inline-block}
+.rp-punto>p{margin:2px 0 8px;font-size:14px;color:#d5e2ef}.rp-punto>p span{color:#a9bdd3}
+.rp-dato{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-top:1px solid #1d4168;font-size:14px}
+.rp-dato>span{color:#a9bdd3}.rp-dato>div{text-align:right}.rp-dato>div>b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.rp-dato small{font-size:13px;color:#d5e2ef}
+.rp-avp{display:block}.rp-avp>div{text-align:left;margin-top:2px}.rp-avp p{margin:3px 0}
+html.soloRuta.rutaPanel .ruta-card .sar-blq,html.soloRuta.rutaPanel .ruta-card .sar-umbrales{border:0;border-top:1px solid #1d4168;border-radius:0;padding:10px 0;margin:0;background:none}
+html.soloRuta.rutaPanel .ruta-card .ruta-resumen{border-left:0!important}
+html.soloRuta.rutaPanel .ruta-card .sar-blq h3{color:#7fb8ff;font-size:14px;letter-spacing:0;text-transform:none}
+html.soloRuta.rutaPanel .ruta-card .sar-blq p{font-size:14px;color:#d5e2ef}html.soloRuta.rutaPanel .ruta-card .sar-blq small{font-size:13px;color:#b4c7da}
+html.soloRuta.rutaPanel .ruta-card :is(.ruta-perfil,.ruta-zarpe,.ruta-export){display:none}
+html.soloRuta.rutaPanel .ruta-card table th{background:#06121f;color:#c9d9ea;border-color:#1d3a58}html.soloRuta.rutaPanel .ruta-card table td{border-color:#1d3a58}
+html.soloRuta.rutaPanel .ruta-card .sar-umbral{background:#06121f;color:#e8f1fa;border:1px solid #3a658f}
+html.soloRuta.rutaPanel .ruta-card .ruta-cond summary::before{color:#5fb0ff}
+/* Alternativas de ruta como tarjetas: caben completas en la ficha */
+html.soloRuta.rutaPanel .ruta-tabla-alt thead,html.soloRuta.rutaPanel .ruta-tabla-alt .ruta-alt-sem{display:none}
+html.soloRuta.rutaPanel :is(.ruta-tabla-alt,.ruta-tabla-alt tbody){display:block;width:100%}
+html.soloRuta.rutaPanel .ruta-alts .sar-tabla-scroll{overflow:visible}
+html.soloRuta.rutaPanel .ruta-tabla-alt tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;padding:10px 12px;margin:0 0 8px;border:1px solid #2f5b88;border-radius:10px;background:#0b2442}
+html.soloRuta.rutaPanel .ruta-tabla-alt tbody tr.sel{outline:none;border:2px solid #5fb0ff;background:#103b6e}
+html.soloRuta.rutaPanel .ruta-tabla-alt :is(tr,td){height:auto!important}
+html.soloRuta.rutaPanel .ruta-tabla-alt td{display:block;padding:0!important;border:0!important;background:none!important;white-space:normal;font-size:14px;color:#fff}
+html.soloRuta.rutaPanel .ruta-tabla-alt td.ruta-alt-nom{grid-column:1/-1;font-size:15px}
+html.soloRuta.rutaPanel .ruta-tabla-alt td[data-l]::before{content:attr(data-l);display:block;font-size:12.5px;letter-spacing:0;text-transform:none;opacity:1;color:#b4c7da}
+html.soloRuta.rutaPanel .ruta-tabla-alt td[data-l=Tramos]{grid-column:span 2}
+.rp-cub{color:#a9bdd3}
+.rp-tz{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.rp-tz th{white-space:normal;text-transform:none;letter-spacing:0;position:static}.rp-tz thead th{padding:5px 3px;line-height:1.25;text-align:right;font-weight:500;font-size:13px}.rp-tz thead th:first-child{text-align:left;width:44%}
+.rp-tz tbody th{padding:5px 4px 5px 0;background:none!important;border-top:1px solid #1d4168}.rp-tz td{padding:5px 3px;text-align:right;font-weight:700;border-top:1px solid #1d4168}
+.rp-tz button{width:100%;min-height:44px;padding:5px 9px;text-align:left;border:1px solid #2f5b88;border-radius:8px;background:#0b2442;color:#fff;font-weight:600;font-size:13.5px;line-height:1.35;font-family:inherit;cursor:pointer}
+.rp-tz button[aria-pressed=true]{background:#0f58ad;border-color:#5fb0ff;cursor:default}.rp-tz button:hover{border-color:#5fb0ff}
+.rp-tz small{display:block;font-weight:400;font-size:12.5px;color:#e0eaf4!important}.rp-tz em{display:block;font-style:normal;font-size:12.5px;color:#aee0ff}
+.rp-barra{margin-top:12px}.rp-barra .zarpe-top{display:none}.rp-barra .sar-nota{margin-top:4px}.rp-barra .zarpe-dias{font-size:12px}
+/* Mapa */
+html.soloRuta.rutaPanel .base-oscura{filter:brightness(.72) sepia(1) hue-rotate(172deg) saturate(2.3)}
+html.soloRuta.rutaPanel .leaflet-av-pane{opacity:.6}
+.rp-ctl{position:absolute;right:62px;top:10px;z-index:860;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.rp-ctl[hidden],.rp-ley[hidden]{display:none}
+.rp-modos{display:flex;border:1px solid #2f5b88;border-radius:8px;background:#0a1c30;overflow:hidden}
+.rp-modos button,.rp-av{height:40px;padding:0 12px;border:0;background:transparent;color:#fff;font-weight:600;font-size:13px;font-family:inherit;cursor:pointer}
+.rp-modos button[aria-pressed=true]{background:#1674e0}
+.rp-av{border:1px solid #2f5b88;border-radius:8px;background:#0a1c30}.rp-av[hidden]{display:none}
+.rp-ley{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:850;display:flex;align-items:center;gap:4px 12px;padding:7px 11px;border:1px solid #1d4168;border-radius:8px;background:#0a1c30;color:#e8f1fa;font-size:13px;white-space:nowrap}
+.rp-ley i{display:inline-block;width:11px;height:11px;margin-right:5px;border-radius:50%}.rp-ley b{width:90px;height:8px;border-radius:4px;background:linear-gradient(90deg,#3467b5,#25b7c9,#fff2a0)}
+html.soloRuta.rutaPanel #mapWrap:has(.ruta-marcando) .rp-ctl{display:none}
+.rp-buque{background:none;border:0}
+html.soloRuta.rutaPanel #baseStatus{top:auto;bottom:52px}
+.rp-co{display:none}
+/* Firma y sugerencias al final de la página, sin tapar el perfil */
+html.soloRuta.rutaPanel #firmaAutor{position:static;display:block;width:max-content;margin:0 16px 8px auto}
+html.soloRuta.rutaPanel #sugFlot{position:static;display:flex;width:max-content;min-height:40px;margin:0 16px 14px auto}
+/* Perfil */
+.rp-perfil{padding:10px 14px;box-sizing:border-box;border:1px solid #1d4168;border-radius:12px;background:#0a1c30;color:#e8f1fa}
+.rp-pcab{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:8px}.rp-pcab h2{margin:0;font-size:16px}.rp-pcab span{flex:1 1 200px;font-size:13px;color:#b4c7da}
+.rp-play{min-height:40px;padding:0 14px;border:1px solid #2f5b88;border-radius:8px;background:#0b2442;color:#e8f1fa;font-weight:600;font-size:13px;font-family:inherit;cursor:pointer}
+.rp-graf{touch-action:pan-y;cursor:ew-resize;overflow:hidden}.rp-graf svg{display:block;font-size:12px;font-family:inherit}
+.rp-rango{display:block;box-sizing:border-box;height:32px;margin:0;accent-color:#22d3ee}
+html.soloRuta.rutaPanel :is(.rp-pagina,.rutaHdr) :is(button,input,select,summary):focus-visible{outline:2px solid #9fd0ff;outline-offset:2px}
+/* MIA se abre desde el encabezado: no se pasea sobre los datos */
+html.soloRuta.rutaPanel #mia :is(.mia-vuela,.mia-volver){display:none!important}
+@media (min-width:761px){html.soloRuta.rutaPanel .mia-panel{bottom:16px;height:min(620px,calc(100vh - 100px))}}
+@media (max-width:1250px){html.soloRuta.rutaPanel .rp-con .rp-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1050px){
+  html.soloRuta.rutaPanel main.rp-pagina{display:flex;flex-direction:column;padding:0 10px 14px}
+  html.soloRuta.rutaPanel #mapWrap,html.soloRuta.rutaPanel .rp-con #mapWrap{order:1;flex:none;height:min(62vh,460px);min-height:380px}
+  html.soloRuta.rutaPanel .rp-kpis{order:2}html.soloRuta.rutaPanel .rp-perfil{order:3}html.soloRuta.rutaPanel #rutaNav.ruta-card{order:4;overflow:visible}html.soloRuta.rutaPanel .rp-pie{order:5}
+  html.soloRuta.rutaPanel .rp-edita #rutaNav.ruta-card{order:0}
+  .rp-tabs{position:static;overflow-x:auto}.rp-tabs button{padding:0 9px}
+}
+@media (max-width:600px){
+  html.soloRuta.rutaPanel .rutaHdr{padding-left:10px;padding-right:10px;gap:8px 12px}
+  html.soloRuta.rutaPanel .rutaHdr .hDer{flex-basis:100%;gap:6px}html.soloRuta.rutaPanel .rutaHdr .btnV{padding:8px 7px;font-size:13px}
+  html.soloRuta.rutaPanel .ruta-form>:is(label.ruta-c,label:has([name=hora]),label:has([name=vel])){grid-column:1/-1}
+  html.soloRuta.rutaPanel .rutaHdr .tit{flex:1 1 180px}html.soloRuta.rutaPanel .rutaHdr h1{font-size:17px}
+  html.soloRuta.rutaPanel .rp-con .rp-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.rp-kpis button{padding:9px 11px}.rp-kpis b{font-size:16.5px}
+  .rp-menu{right:auto;left:-60px}
+  .rp-ctl{right:58px}.rp-modos button{padding:0 9px}
+  html.soloRuta.rutaPanel .der-busca{display:none}
+  .rp-ley{left:8px;right:8px;transform:none;justify-content:center;gap:2px 10px;bottom:28px;padding:6px 8px;font-size:12.5px}.rp-ley span:last-child{display:none}
+  .rp-av{position:absolute;right:calc(100vw - 88px - 118px);top:80px;white-space:nowrap}
+  .rp-lg{display:none}.rp-co{display:inline}
+  html.soloRuta.rutaPanel .rp-con #layerBox{bottom:68px}html.soloRuta.rutaPanel #layerBox.min{width:104px}
+  html.soloRuta.rutaPanel .sar-aviso-mapa{top:auto;bottom:72px;left:8px;right:8px;max-width:none;transform:none;flex-wrap:wrap;white-space:normal}
+  html.soloRuta.rutaPanel .sar-aviso-mapa button{min-height:40px}
+}
