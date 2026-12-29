@@ -47,6 +47,34 @@ test('las partículas varan en la costa y no entran a tierra', () => {
   for (let i = 0; i < s.n; i++) assert.ok(s.lon[b + i] <= -73.3 + 1e-3);
 });
 
+test('la zona de búsqueda no se dibuja sobre tierra y las varadas se informan aparte', () => {
+  const anillo = [[-40, -73.3], [-33, -73.3], [-33, -70], [-40, -70]], esTierra = m.sarMascaraTierra([anillo], [-37.5, -74.5, -35.5, -72.5], 1000, 1000);
+  const s = m.sarDerivaSimular({ lat: -36.5, lon: -73.5, t0, t1: t0 + 24 * 3600, n: 1500, objeto: 'PIW-1', viento: campo(() => 9, () => 2), corriente: campo(() => 0.1, () => 0), esTierra, sigmaPos: 3000, semilla: 4 });
+  const conAmbas = s.tiempos.map((_, k) => m.sarDerivaResumen(s, k, esTierra)).filter(r => r && r.varadas > 50 && r.activas > 50);
+  assert.ok(conAmbas.length > 2);
+  for (const r of conAmbas) {
+    for (const c of r.celdas) assert.ok(c.ne[1] <= -73.3 + 0.006, `celda sobre tierra: ${c.ne}`);
+    assert.ok(!esTierra(...r.masProbable)); assert.equal(r.activas + r.varadas + r.sinIniciar, r.total);
+    assert.ok(Math.abs(r.litoral.punto[1] + 73.3) < 0.02 && r.litoral.norte[0] >= r.litoral.sur[0] && r.probLitoral > 0 && r.probLitoral < 1);
+  }
+  const ult = { ...s, estado: s.estado.map(() => 2) }, r = m.sarDerivaResumen(ult, 3, esTierra);
+  assert.equal(r.rect, null); assert.equal(r.masProbable, null); assert.equal(r.celdas.length, 0); assert.ok(r.litoral);
+});
+
+test('la máscara por cuadros reconoce la tierra lejos del punto de partida', () => {
+  const costa = [[-40, -73.3], [-33, -73.3], [-33, -70], [-40, -70]], f = m.sarMascaraMosaico([costa]);
+  for (const [la, lo] of [[-36.5, -73.2], [-39.9, -70.1], [-33.1, -71.5]]) assert.equal(f(la, lo), true);
+  for (const [la, lo] of [[-36.5, -73.4], [-39.9, -75], [-32.9, -71.5]]) assert.equal(f(la, lo), false);
+  // El recuadro único anterior tomaba por mar toda la tierra que quedaba fuera de él.
+  assert.equal(m.sarMascaraTierra([costa], [-37, -74, -36, -73], 200, 200)(-36.5, -72), false); assert.equal(f(-36.5, -72), true);
+});
+
+test('una partícula no salta una franja de tierra angosta en un paso', () => {
+  const franja = [[-40, -73.3], [-33, -73.3], [-33, -73.297], [-40, -73.297]], esTierra = m.sarMascaraTierra([franja], [-37, -73.6, -36, -73.1], 1000, 1000);
+  const s = m.sarDerivaSimular({ lat: -36.5, lon: -73.34, t0, t1: t0 + 6 * 3600, n: 300, objeto: 'PIW-1', viento: campo(() => 1, () => 0), corriente: campo(() => 0.7, () => 0), sigCorr: 0, sigViento: 0, K: 0, esTierra, semilla: 6 }), b = (s.nOut - 1) * s.n;
+  for (let i = 0; i < s.n; i++) assert.ok(s.lon[b + i] < -73.299, `cruzó: ${s.lon[b + i]}`);
+});
+
 test('la incertidumbre de la hora retrasa el inicio de parte de las partículas', () => {
   const s = m.sarDerivaSimular({ lat: -36.5, lon: -73.5, t0, t1: t0 + 6 * 3600, n: 400, objeto: 'PIW-1', viento: campo(() => 6, () => 2), corriente: campo(() => 0.1, () => 0), errT: 2 * 3600, semilla: 8 });
   const r0 = m.sarDerivaResumen(s, 0), r3 = m.sarDerivaResumen(s, 3);
