@@ -13,9 +13,11 @@ Los avisos que sí funcionaban venían de Word o de PDFCreator.
 import contextlib
 import importlib.util
 import io
+import shutil
 import sys
 import types
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -124,6 +126,132 @@ class TextoPdf(unittest.TestCase):
             with patch("builtins.__import__", sin_pdfminer):
                 t = colector.texto_pdf(b"%PDF-")
         self.assertEqual(t.strip(), "")
+
+
+def pdf_rasterizado(lineas):
+    """Un PDF como los de Puerto Montt: la página entera como imagen, sin texto dentro."""
+    from PIL import Image, ImageDraw, ImageFont
+    im = Image.new("RGB", (1634, 2112), "white")
+    d = ImageDraw.Draw(im)
+    try:
+        f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 34)
+    except Exception:
+        f = ImageFont.load_default()
+    y = 160
+    for linea in lineas:
+        d.text((150, y), linea, fill="black", font=f)
+        y += 60
+    buf = io.BytesIO()
+    im.save(buf, format="PDF", resolution=200.0)
+    return buf.getvalue()
+
+
+AVISO_PUERTO_MONTT = [
+    "ARMADA DE CHILE",
+    "GOBERNACION MARITIMA DE PUERTO MONTT",
+    "",
+    "ACTUALIZACION AVISO DE MAL TIEMPO",
+    "",
+    "A.- AREA OCEANICA DESDE FARO CORONA HASTA FARO SAN PEDRO.",
+    "VALIDO DESDE DIC 28 1200 HORA LOCAL HASTA DIC 29 2300 HORA LOCAL.",
+    "",
+    "B.- SITUACION SINOPTICA:",
+    "CENTRO DE BAJA PRESION DE 966 HPA EN LATITUD 61 SUR.",
+    "",
+    "EMITIDO: 28 DIC 2026 A LAS 12:00 HORA LOCAL.",
+]
+
+
+@unittest.skipUnless(shutil.which("tesseract"), "sin tesseract instalado")
+class PaginaRasterizada(unittest.TestCase):
+    """El aviso de mal tiempo de Faro Corona a Faro San Pedro, 27-12-2026.
+
+    Ese PDF no tiene texto: lleva un solo JPEG de 1634x2112 con la página entera, el
+    99 % del archivo, y cero fuentes incrustadas. Ni pypdf ni pdfminer pueden sacar
+    nada de ahí, así que quedaba fuera del mapa. Se lee con OCR.
+    """
+
+    def setUp(self):
+        colector.errores.clear()
+        self.pdf = pdf_rasterizado(AVISO_PUERTO_MONTT)
+
+    def test_pypdf_no_saca_nada_de_una_pagina_rasterizada(self):
+        r = colector.PdfReader(io.BytesIO(self.pdf))
+        self.assertEqual("".join((p.extract_text() or "") for p in r.pages).strip(), "")
+
+    def test_el_ocr_lo_lee_y_lo_declara(self):
+        texto, origen = colector.texto_pdf_origen(self.pdf)
+        self.assertEqual(origen, "ocr")
+        plano = " ".join(texto.upper().split())
+        self.assertIn("FARO CORONA HASTA FARO SAN PEDRO", plano)
+        self.assertIn("VALIDO DESDE DIC 28 1200 HORA LOCAL", plano)
+
+    def test_de_la_imagen_sale_una_zona_dibujable(self):
+        texto, _ = colector.texto_pdf_origen(self.pdf)
+        ref = datetime(2026, 12, 28, tzinfo=colector.TZ)
+        zonas = colector.zonas_validas(
+            colector.leer_aviso_general(texto, "Faro Corona hasta Faro San Pedro.", ref, colector.Geo())[0])
+        self.assertEqual(len(zonas), 1)
+        z = zonas[0]
+        self.assertTrue(z["geom"]["coordinates"], "sin geometría no se dibuja")
+        # 12:00 de Chile son las 15:00Z; las 23:00 del 29 son las 02:00Z del 30
+        self.assertEqual(z["desde"], "2026-12-28T15:00:00Z")
+        self.assertEqual(z["hasta"], "2026-12-30T02:00:00Z")
+
+
+class HoraLocal(unittest.TestCase):
+    """Puerto Montt fecha en hora de Chile; el resto de las gobernaciones, en UTC."""
+
+    def setUp(self):
+        self.ref = datetime(2026, 12, 28, tzinfo=colector.TZ)
+
+    def test_lee_la_validez_en_hora_local(self):
+        t = ("ACTUALIZACION AVISO DE MAL TIEMPO\n"
+             "VALIDO DESDE DIC 28 1200 HORA LOCAL HASTA DIC 29 2300 HORA LOCAL.\n"
+             "EMITIDO: 28 DIC 2026 A LAS 12:00 HORA LOCAL.")
+        v = colector.validez(t, self.ref)
+        self.assertIsNotNone(v, "antes no se leía ninguna validez en hora local")
+        desde, hasta = v
+        self.assertEqual(colector.iso(desde), "2026-12-28T15:00:00Z")
+        self.assertEqual(colector.iso(hasta), "2026-12-30T02:00:00Z")
+
+    def test_el_formato_utc_de_siempre_no_cambia(self):
+        t = ("AVISO DE MAL TIEMPO\n"
+             "VALIDO DESDE DIC 28 1500 HORA UTC HASTA DIC 30 0200 HORA UTC.\n"
+             "EMITIDO: 28 DIC 2026")
+        v = colector.validez(t, self.ref)
+        self.assertIsNotNone(v)
+        self.assertEqual(colector.iso(v[0]), "2026-12-28T15:00:00Z")
+        self.assertEqual(colector.iso(v[1]), "2026-12-30T02:00:00Z")
+
+    def test_utc_manda_cuando_el_aviso_trae_los_dos(self):
+        t = ("VALIDO DESDE DIC 28 1500 HORA UTC HASTA DIC 30 0200 HORA UTC\n"
+             "(EQUIVALE A DIC 28 1200 HORA LOCAL HASTA DIC 29 2300 HORA LOCAL)\n"
+             "EMITIDO: 28 DIC 2026")
+        desde, hasta = colector.validez(t, self.ref)
+        self.assertEqual(colector.iso(desde), "2026-12-28T15:00:00Z")
+        self.assertEqual(colector.iso(hasta), "2026-12-30T02:00:00Z")
+
+
+class MarcaDeOcr(unittest.TestCase):
+    def test_el_recolector_declara_el_origen_y_avisa(self):
+        fuente = (RAIZ / "scripts/colector.py").read_text(encoding="utf-8")
+        self.assertIn('a["ocr"] = True', fuente)
+        plano = " ".join(fuente.split())
+        self.assertIn("El aviso llegó como imagen, sin texto", plano)
+        self.assertIn("Confírmalos en el PDF oficial.", plano)
+
+    def test_el_mapa_lo_dice_en_la_ficha(self):
+        js = (RAIZ / "build/avisos_mapa.js").read_text(encoding="utf-8")
+        self.assertIn("aviso.ocr", js)
+        self.assertIn("Leído con OCR", js)
+        css = (RAIZ / "build/avisos_mapa.css").read_text(encoding="utf-8")
+        self.assertIn(".av-resumen-ocr", css)
+
+    def test_se_subio_la_version_del_lector(self):
+        fuente = (RAIZ / "scripts/colector.py").read_text(encoding="utf-8")
+        self.assertIn("LECTOR_AVISOS_VERSION = 5", fuente,
+                      "sin subir la versión, los avisos ya cacheados no se vuelven a leer")
 
 
 class SectorDelAviso(unittest.TestCase):
