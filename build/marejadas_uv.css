@@ -198,13 +198,27 @@ html.soloRuta.soloSAR .rutaHdr .sar-sit-h{background:#5fd4f2;border-color:#5fd4f
 @media (max-width:1050px){html.soloRuta.soloSAR main.sar-pagina{display:flex;flex-direction:column;min-height:0;padding:0 10px 120px}html.soloRuta.soloSAR .sar-franja{order:1}html.soloRuta.soloSAR .sar-tarjetas{order:2;grid-template-columns:repeat(auto-fit,minmax(158px,1fr))}html.soloRuta.soloSAR #mapWrap{order:3;flex:none;height:56vh;min-height:340px}html.soloRuta.soloSAR #casoSAR{order:4;height:auto;min-height:0;overflow:visible}html.soloRuta.soloSAR #casoSAR .sar-tabs{position:static}html.soloRuta.soloSAR .sar-medios{order:5}html.soloRuta.soloSAR .sar-tiempos{display:none}.sar-med-ley{margin-left:0}}
 /* Los flotantes del sitio van en la franja libre bajo los medios, sin tapar datos */
 html.soloRuta.soloSAR #sugFlot{position:absolute;bottom:8px;right:60px}html.soloRuta.soloSAR body{position:relative}html.soloRuta.soloSAR #firmaAutor{position:absolute;right:auto;left:16px;bottom:14px;background:transparent;color:#8fa7bf}html.soloRuta.soloSAR .mia-volver{bottom:3px;opacity:1}
-/* Ingreso del caso: primer paso, solo la ficha y el mapa */
-.sar-ing h3{margin:4px 0 2px;font-size:18px}.sar-paso{margin:14px 0 4px;font-size:14px}.sar-ing-err:empty{display:none}
-.sar-nombre-l{display:flex;flex-direction:column;gap:3px;font-size:12.5px;margin-bottom:8px}.sar-nombre-l input{padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font-size:14px}
-.sar-form .sar-elegir{flex:1 1 100%;min-height:44px}
-.sar-acc{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.sar-acc button{min-height:46px;padding:0 16px;border-radius:9px;font:700 14px system-ui,Arial;cursor:pointer}.sar-acc .sar-ok{flex:1 1 220px;border:0;background:#1f6fd8;color:#fff}.sar-acc .sar-borrar{border:1px solid #c0392b;background:transparent;color:#c0392b}.sar-acc [hidden]{display:none}
-.sar-ingreso .sar-tabs{display:none}
-html.soloRuta.soloSAR #casoSAR .sar-acc .sar-borrar{border-color:#e5534b;color:#ff9d94}html.soloRuta.soloSAR #casoSAR .sar-ing-tit{color:#fff}html.soloRuta.soloSAR .rutaHdr .btnV:disabled{opacity:.45;cursor:not-allowed}
-@media (max-width:1050px){html.soloRuta.soloSAR .sar-ingreso #casoSAR{order:2}}
-html.sarIngreso .sar-hd,html.sarIngreso .rutaHdr :is(.sar-nuevo-h,.sar-sit-h,[data-ir=ficha]){display:none}
-html.soloRuta.soloSAR #casoSAR .sar-form label:has(:is(input[name=lat],input[name=lon])){flex:1 1 130px;min-width:0}html.soloRuta.soloSAR #casoSAR .sar-form :is(input[name=lat],input[name=lon]){width:100%;min-width:0}
+/* Ventana de ingreso y edición del caso */
+.sar-dlg{width:min(900px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:0;border:1px solid #5f7fa3;border-radius:18px;background:#0a1a2c;color:#e8f1fa;color-scheme:dark;box-shadow:0 20px 60px #000a;font:14px/1.4 system-ui,Arial,sans-serif}
+.sar-dlg::backdrop{background:#04101ca6}
+.sar-dlg-f{display:flex;flex-direction:column;max-height:calc(100dvh - 26px);overflow-y:auto;padding:20px 28px 0}
+.sar-dlg header{display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:flex-start;gap:12px;padding:0 0 12px;background:none;color:inherit}.sar-dlg h2{margin:0;font-size:26px;line-height:1.2;color:#fff;text-transform:none;letter-spacing:0;padding:0;border:0;background:none}.sar-dlg header p{margin:4px 0 0;color:#c9d9ea;font-size:15px}
+.sar-dlg-x{width:44px;height:44px;border:0;background:none;color:#fff;font-size:20px;cursor:pointer}
+.sar-dlg section{border-top:1px solid #35527180;padding:12px 0 14px}.sar-dlg h3{margin:0 0 8px;padding:0;font-size:17px;line-height:1.25;color:#fff;font-weight:700;text-transform:none;letter-spacing:0;border:0;background:none}
+.sar-dlg label{display:flex;flex-direction:column;gap:5px;min-width:0;font-weight:600;font-size:13.5px;color:#e8f1fa}
+.sar-dlg :is(input,select,textarea){box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;border:1px solid #5f7fa3;border-radius:9px;background:#15283f;color:#fff;font:15px/1.35 system-ui,Arial,sans-serif}.sar-dlg textarea{height:auto;min-height:84px;resize:vertical}.sar-dlg ::placeholder{color:#a3b8cd;opacity:1}
+.sar-dlg :is(input,select,textarea,button):focus-visible{outline:2px solid #7fc0ff;outline-offset:2px}
+.sar-g{display:grid;gap:12px 20px;align-items:end}.sar-g2{grid-template-columns:1.15fr 1fr}.sar-g3{grid-template-columns:1fr 1fr auto}.sar-g4{grid-template-columns:1.35fr 1fr 1fr 1.25fr}
+.sar-dlg .sar-elegir{min-height:44px;padding:0 20px;border:2px solid #4d9fff;border-radius:9px;background:none;color:#fff;font-weight:700;font-size:14.5px;cursor:pointer}
+.sar-dlg-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.sar-sinfase{border:0;background:none;color:#7fc0ff;font:14px system-ui,Arial;text-decoration:underline;cursor:pointer;padding:8px 0}.sar-sinfase[aria-pressed=true]{color:#fff;font-weight:700;text-decoration:none}
+.sar-dlg-fases{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.sar-dlg-fases button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60px;border:2px solid var(--c);border-radius:11px;background:none;color:#fff;cursor:pointer;font-family:inherit}.sar-dlg-fases b{font-size:17px}.sar-dlg-fases span{font-size:13px;letter-spacing:.5px}.sar-dlg-fases button[aria-pressed=true]{background:var(--c)}.sar-dlg-fases button[aria-pressed=true]:not([data-f=peligro]){color:#1a1400}
+.sar-dlg .sar-fases-info{margin:8px 0 0;font-size:13px}.sar-dlg .sar-fases-info summary,.sar-dlg .sar-nota{color:#b9cbdd}
+.sar-dlg .sar-dlg-sim{flex-direction:row;align-items:center;gap:9px;margin-top:10px;font-weight:500}.sar-dlg .sar-dlg-sim input{width:18px;height:18px;min-height:0;padding:0}
+.sar-dlg .sar-ing-err{margin:0 0 10px;padding:9px 12px;border-radius:8px;background:#5a1a15;color:#fff;font-weight:600}.sar-dlg .sar-ing-err:empty{display:none}
+.sar-dlg footer{position:sticky;bottom:0;display:flex;align-items:center;gap:12px;padding:12px 0 16px;border-top:1px solid #355271;background:#0a1a2c}.sar-dlg footer small{flex:1;color:#b9cbdd;font-size:12.5px;text-align:center}
+.sar-dlg footer button{min-height:46px;padding:0 24px;border-radius:9px;font:700 15px system-ui,Arial;cursor:pointer}.sar-dlg-no{border:1px solid #c9d9ea;background:none;color:#fff}.sar-dlg .sar-borrar{border:1px solid #e5534b;background:none;color:#ff9d94;padding:0 16px}.sar-dlg .sar-ok{border:0;background:#1a66ff;color:#fff}.sar-dlg [hidden]{display:none!important}
+@media (max-width:760px){.sar-dlg-f{padding:16px 16px 0}.sar-dlg header:not(.pvCab){padding:0 0 12px}.sar-g2,.sar-g3{grid-template-columns:1fr 1fr}.sar-g2 label,.sar-g3 .sar-elegir{grid-column:1/-1}.sar-g4{grid-template-columns:1fr 1fr}.sar-g4 label:first-child,.sar-g4 label:last-child{grid-column:1/-1}.sar-dlg h2{font-size:22px}.sar-dlg-fases{gap:7px}.sar-dlg-fases b{font-size:14.5px}.sar-dlg footer{flex-wrap:wrap}.sar-dlg footer small{order:-1;flex:1 1 100%}.sar-dlg footer .sar-ok{flex:1;padding:0 12px}.sar-dlg footer .sar-dlg-no{padding:0 14px}}
+/* Sin casos: solo se ofrece ingresar uno */
+.sar-vacio{display:none;padding:18px 4px;font-size:14px}.sar-sincaso .sar-vacio{display:block}.sar-sincaso .sar-tabs,.sar-sincaso .sar-res{display:none}
+.sar-nuevo2{min-height:46px;padding:0 20px;border:0;border-radius:9px;background:#1a66ff;color:#fff;font:700 14.5px system-ui,Arial;cursor:pointer}
+html.sarSinCaso .sar-hd,html.sarSinCaso .rutaHdr :is(.sar-sit-h,[data-ir=ficha]){display:none}
