@@ -210,7 +210,7 @@ function crearCasoSAR(L, map, ctx) {
       // Al abrir un medio el mapa se achica: si el caso estaba a la vista, sigue a la vista.
       const p = ultimo && [ultimo.lat, ultimo.lon], antes = p && map.getBounds().contains(p);
       map.invalidateSize({ animate: false });
-      const q = p && map.latLngToContainerPoint(p), t = map.getSize(); if (antes && (q.y > t.y - 95 || q.y < 60 || q.x < 40 || q.x > t.x - 40)) encuadrar(p[0], p[1], ultimo.env);
+      const q = p && map.latLngToContainerPoint(p), t = map.getSize(); if (antes && (q.y > t.y - 95 || q.y < 60 || q.x < 40 || q.x > t.x - 40)) encuadrar(p[0], p[1]);
     }).observe(wrap);
   } else { const r = card.querySelector('.sar-res'); r.before(franja, tarj); r.after(barraMed); }
   // Espacio del mapa que tapa la ficha: ninguno cuando va al lado.
@@ -397,14 +397,13 @@ function crearCasoSAR(L, map, ctx) {
     pintarMarca(c); seleccionar(c.id, true);
   };
 
-  // Encuadra el caso y su centro coordinador más cercano, sin que queden bajo la ficha.
-  function encuadrar(lat, lon, env) {
-    const pts = [[lat, lon]], cen = env.centros[0];
-    if (cen && cen.mn < 600) { const c = SAR.features.find(f => f.properties.tipo === 'centro' && f.properties.nombre === cen.nombre).geometry.coordinates; pts.push([c[1], c[0]]); }
-    const ancho = anchoFicha(), alto = altoFicha();
-    if (pts.length > 1) map.fitBounds(L.latLngBounds(pts).pad(0.15), { paddingTopLeft: [60, 70], paddingBottomRight: [ancho + 40, alto + 40], maxZoom: 9, animate: false });
-    else { map.setView([lat, lon], Math.max(map.getZoom(), 6), { animate: false }); map.panBy([ancho / 2, alto / 2], { animate: false }); }
+  // Acerca el mapa al caso: la posición, la trayectoria y el círculo del error; sin deriva calculada, 12 mn a la redonda.
+  function encuadrar(lat, lon) {
+    const d = ultimo && ultimo.lat === lat && ultimo.lon === lon ? ultimo.deriva : null, p = L.latLng(lat, lon);
+    const lim = d && d.ok ? limitesDeriva(d).extend(p.toBounds(6 * 1852)) : p.toBounds(24 * 1852);
+    map.fitBounds(lim, { paddingTopLeft: [60, 70], paddingBottomRight: [anchoFicha() + 40, altoFicha() + 40], maxZoom: 12, animate: false });
   }
+  const limitesDeriva = d => L.latLngBounds(d.tray).extend(L.latLng(d.datum).toBounds(d.E * 1852 * 2));
   // Nueva posición del caso actual al arrastrar su marcador.
   function fijar(lat, lon) { const c = caso(); if (!c) return; c.lat = lat; c.lon = lon; guardar(); pintarMarca(c); analizar(lat, lon, false); }
   // Casos guardados: se muestran al cargar la página.
@@ -445,15 +444,19 @@ function crearCasoSAR(L, map, ctx) {
     const yo = ++token;
     res.innerHTML = '<p class="sar-cargando">Consultando condiciones en la posición…</p>';
     const env = entorno(lat, lon);
-    if (enmarcar) encuadrar(lat, lon, env);
+    if (enmarcar) encuadrar(lat, lon);
     let d = null, err = null;
+    // La costa se espera 6 s como máximo; si llega después, la ficha se actualiza sola.
+    const costa = cargarCosta(), sinCosta = !costaDet;
     try { d = await datosPunto(lat, lon); } catch (e) { err = e; }
+    if (sinCosta) await Promise.race([costa, new Promise(r => setTimeout(r, 6000))]);
     if (yo !== token) return;
     Object.assign(env, entorno(lat, lon));   // los avisos y estaciones pudieron terminar de cargar mientras se esperaba el pronóstico
     // Instante de consulta: el mismo para el tiempo transcurrido, el dátum y las condiciones, hasta que se vuelve a consultar.
     ultimo = { lat, lon, env, d, t: Math.floor(Date.now() / 60000) * 60000 };
     pintar();
-    if (enmarcar && pagina) { map.invalidateSize({ animate: false }); encuadrar(lat, lon, env); }   // el mapa cambió de alto al aparecer los paneles
+    if (!costaDet) costa.then(() => { if (yo === token && costaDet && ultimo && !card.contains(document.activeElement)) pintar(); });
+    if (enmarcar) { map.invalidateSize({ animate: false }); encuadrar(lat, lon); }   // el mapa cambió de alto al aparecer los paneles
     if (err) res.insertAdjacentHTML('afterbegin', '<p class="sar-error">No se pudo obtener el pronóstico en la posición. Se muestran solo los datos de la plataforma.</p>');
   }
 
@@ -487,7 +490,7 @@ function crearCasoSAR(L, map, ctx) {
     const c = caso() || {}, cen = env.centros[0], rcc = c.sit?.rcc, F = (k, v) => `<div class="sar-fila"><span>${k}</span><div>${v}</div></div>`;
     return `<div class="sar-resumen" data-v="resumen">
       ${F('Última posición', `<b>${sarDM(lat, 'N', 'S')} · ${sarDM(lon, 'E', 'W')}</b><small>${env.subarea ? 'Subárea ' + escH(env.subarea.id + ' · ' + env.subarea.nombre) : 'Fuera de las subáreas'} · ${env.distrito ? 'Distrito SAR ' + env.distrito : 'fuera del área SAR nacional'}</small>`)}
-      ${F('Dátum', deriva && deriva.ok ? `<b>${sarDM(deriva.datum[0], 'N', 'S')} · ${sarDM(deriva.datum[1], 'E', 'W')}</b><small>${nf(deriva.dist, 1)} mn${deriva.rumbo != null ? ' al ' + sarCompas(deriva.rumbo) : ''} · válido ${fmtAviso(new Date(sarMsChile(deriva.hora)))}</small>` : `<b class="sar-av-txt">Sin calcular</b><small>${deriva ? deriva.motivo : 'Sin pronóstico en la posición'}</small>`)}
+      ${F('Dátum', deriva && deriva.ok ? `<b>${sarDM(deriva.datum[0], 'N', 'S')} · ${sarDM(deriva.datum[1], 'E', 'W')}</b><small>${nf(deriva.dist, 1)} mn${deriva.rumbo != null ? ' al ' + sarCompas(deriva.rumbo) : ''} · válido ${fmtAviso(new Date(sarMsChile(deriva.hora)))}${deriva.costa ? ` · <span class="sar-av-txt">en la orilla: llega a la costa el ${fmtAviso(new Date(deriva.costa.t))}</span>` : ''}</small>` : `<b class="sar-av-txt">Sin calcular</b><small>${deriva ? deriva.motivo : 'Sin pronóstico en la posición'}</small>`)}
       ${F('Avisos', `<div class="sar-r-avisos">${resumenAvisos(env)}</div>`)}
       ${F('Centro más cercano', `<b>${escH(cen.nombre)}</b><small>${Math.round(cen.mn)} mn · luego ${env.centros.slice(1).map(x => `${escH(x.nombre)}, ${Math.round(x.mn)} mn`).join('; ')}</small>`)}
       ${F('Centro coordinador', rcc ? `<b>${escH(rcc)}</b><small>Indicado por el coordinador</small>` : '<b class="sar-av-txt">Por confirmar</b><small>No se asigna por cercanía: indícalo en la ficha o en el SITREP</small>')}
@@ -501,7 +504,7 @@ function crearCasoSAR(L, map, ctx) {
     txtConsulta.classList.toggle('sar-viejo', viejo());
     txtConsulta.querySelector('button').onclick = () => { if (ultimo) analizar(ultimo.lat, ultimo.lon, false); };
     tiempos.hidden = false;
-    tiempos.innerHTML = (isNaN(inc) ? '' : `<span><b class="t-i">Incidente</b> ${f(inc)}</span>`) + (deriva && deriva.ok ? `<span><b class="t-d">Dátum</b> ${f(sarMsChile(deriva.hora))} · ${nf(deriva.horas, 1)} h de deriva</span>` : '')
+    tiempos.innerHTML = (isNaN(inc) ? '' : `<span><b class="t-i">Incidente</b> ${f(inc)}</span>`) + (deriva && deriva.ok ? `<span><b class="t-d">Dátum</b> ${f(sarMsChile(deriva.hora))} · ${deriva.costa ? `llega a la costa el ${f(deriva.costa.t)}` : nf(deriva.horas, 1) + ' h de deriva'}</span>` : '')
       + `<span><b class="t-c">Consulta</b> ${f(ultimo.t)}${transcurrido != null ? ' · ' + horasTxt(transcurrido) + ' transcurridas' : ''}</span>`;
   }
   setInterval(() => { if (ultimo && Date.now() - ultimo.t > 45 * 60000) txtConsulta.classList.add('sar-viejo'); }, 60000);
@@ -673,7 +676,7 @@ function crearCasoSAR(L, map, ctx) {
     // 4. Observaciones cercanas
     html += bloqueObservaciones(env) + (h ? bloqueEvolucion() : '') + '</div>';
     let deriva = null; const sinPron = v => `<div class="sar-blq" data-v="${v}"><p class="sar-error">Sin pronóstico en la posición no se puede calcular.</p></div>`;
-    if (h) { deriva = calcularDeriva(lat, lon, h, mh); busCtx = { lat, lon, d: deriva, h, mh, env, i0 }; } else busCtx = null;
+    if (h) { deriva = ultimo.deriva = calcularDeriva(lat, lon, h, mh); busCtx = { lat, lon, d: deriva, h, mh, env, i0 }; } else busCtx = null;
     const bloques = h ? bloquesMedios(h, mh, i0, d.a.daily || {}) : null;
     const agua = mval('sea_surface_temperature', i0);
     html = bloqueResumen({ lat, lon, env, deriva, luz: luzTxt, agua, transcurrido }) + html
@@ -698,9 +701,9 @@ function crearCasoSAR(L, map, ctx) {
       { const k = A.findIndex(o => o.x.n === abrigoNombre); if (k >= 0) mostrarAbrigo(A, k, [lat, lon], b, true); else abrigoNombre = null; }
     });
     if (deriva && deriva.ok) {
-      const cir = dibujarDeriva(lat, lon, deriva);
+      dibujarDeriva(lat, lon, deriva);
       // Encuadre: última posición conocida, trayectoria y círculo del error, sin quedar bajo la ficha.
-      const lim = L.latLngBounds(deriva.tray).extend(L.latLng(deriva.datum).toBounds(deriva.E * 1852 * 2)); void cir;
+      const lim = limitesDeriva(deriva);
       if (!map.getBounds().pad(-0.05).contains(lim)) {
         const ancho = anchoFicha(), alto = altoFicha();
         map.fitBounds(lim, { paddingTopLeft: [60, 70], paddingBottomRight: [ancho + 40, alto + 40], maxZoom: 11, animate: false });
@@ -750,7 +753,7 @@ function crearCasoSAR(L, map, ctx) {
     if (tIni >= tFin) { out.motivo = 'La hora del incidente no es anterior a la hora del dátum: escribe una hora del incidente anterior o elige en "Dátum para" un plazo de +3 h o más.'; return out; }
     if (tIni < T0) { out.motivo = 'El incidente es anterior al período con datos (máximo 7 días).'; return out; }
     const sinCorriente = !mh.ocean_current_velocity;
-    let p = [lat, lon]; const tray = [p.slice()], aire = [0, 0]; let horas = 0;
+    let p = [lat, lon]; const tray = [p.slice()], hs = [0], aire = [0, 0]; let horas = 0;
     // Pasos de hora en hora; el primero y el último cubren solo la fracción de hora que corresponde.
     for (let i = Math.floor((tIni - T0) / 3600e3); i < t.length; i++) {
       const dt = (Math.min(tFin, T0 + (i + 1) * 3600e3) - Math.max(tIni, T0 + i * 3600e3)) / 3600e3; if (dt <= 0) break;
@@ -761,13 +764,19 @@ function crearCasoSAR(L, map, ctx) {
       let ve = cv * Math.sin(cd * Math.PI / 180), vn = cv * Math.cos(cd * Math.PI / 180);
       if (w != null && wd != null && k > 0) { const sot = (wd + 180) % 360; ve += k * w * Math.sin(sot * Math.PI / 180); vn += k * w * Math.cos(sot * Math.PI / 180); }
       const vel = Math.hypot(ve, vn), rumbo = (Math.atan2(ve, vn) * 180 / Math.PI + 360) % 360;
-      p = sarMover(p[0], p[1], rumbo, vel * dt); tray.push(p.slice()); horas += dt;
+      p = sarMover(p[0], p[1], rumbo, vel * dt); tray.push(p.slice()); horas += dt; hs.push(horas);
     }
+    // La trayectoria termina donde toca tierra (solo con la costa detallada: la simplificada cierra bahías y puertos).
+    const libre = p, tierra = costaDet ? mascaraTierra() : null, toca = sarContactoCosta(tray, hs, tierra); let costa = null;
+    if (toca) { tray.splice(toca.tramo); tray.push(toca.punto); p = toca.punto; costa = { horas: toca.horas, t: tIni + toca.horas * 3600e3 }; }
     const dist = sarMillas([lat, lon], p), rumboTotal = dist > 0.01 ? sarRumbo([lat, lon], p) : null;
     // Error probable de la velocidad de deriva: 0,3 kt por componente (corriente y, si corresponde, abatimiento).
     const DVe = Math.sqrt(0.3 ** 2 + (k > 0 ? 0.3 ** 2 : 0)), De = DVe * horas, E = Math.sqrt(De ** 2 + X ** 2 + Y ** 2);
-    return Object.assign(out, { ok: true, datum: p, tray, aire, horas, dist, rumbo: rumboTotal, vel: horas > 0 ? dist / horas : 0, DVe, De, E, sinCorriente, hora: sarIsoChile(tFin) });
+    return Object.assign(out, { ok: true, datum: p, libre, costa, sinCosta: !costaDet, enTierra: !!(tierra && tierra(lat, lon)), tray, aire, horas, dist, rumbo: rumboTotal, vel: horas > 0 ? dist / (costa ? Math.max(costa.horas, 1 / 60) : horas) : 0, DVe, De, E, sinCorriente, hora: sarIsoChile(tFin) });
   }
+  const avisoCosta = d => d.enTierra ? '<p class="sar-error">La última posición conocida cae sobre tierra según la línea de costa: revisa las coordenadas o ingresa un punto en el agua.</p>'
+    : d.costa ? `<p class="sar-error"><b>La deriva llega a la costa el ${fmtAviso(new Date(d.costa.t))}</b> (hora estimada, a las ${nf(d.costa.horas, 1)} h del incidente). El dátum queda en la orilla: además del mar, considerar búsqueda en el litoral. Calcula el área probable, más abajo, para ver el tramo de costa.</p>`
+    : d.sinCosta ? '<p class="sar-nota">No se pudo descargar la costa detallada: verifica en el mapa que la trayectoria no cruce tierra.</p>' : '';
   function bloqueDeriva(d) {
     const c = caso() || {};
     const opts = Object.entries(SAR_OBJETOS).map(([k, o]) => `<option value="${k}"${k === d.objeto ? ' selected' : ''}>${o.nombre}${o.k ? ` (≈${Math.round(o.k * 1000) / 10} % del viento)` : ''}</option>`).join('');
@@ -780,23 +789,24 @@ function crearCasoSAR(L, map, ctx) {
       <label>Error posición inicial X (mn)<input class="sar-der-in" data-k="errX" inputmode="decimal" value="${num(d.X)}"></label>
       <label>Error medio de búsqueda Y (mn)<input class="sar-der-in" data-k="errY" inputmode="decimal" value="${num(d.Y)}"></label></div>`;
     if (!d.ok) return html + `<p class="sar-nota">${d.motivo}</p></div>`;
-    html += `<p>Deriva de <b>${nf(d.dist, 1)} mn</b>${d.rumbo != null ? ` hacia el <b>${sarCompas(d.rumbo)}</b> (${Math.round(d.rumbo)}°)` : ''} en ${nf(d.horas, 1)} h · velocidad media ${nf(d.vel, 2)} kt</p>
+    html += `<p>Deriva de <b>${nf(d.dist, 1)} mn</b>${d.rumbo != null ? ` hacia el <b>${sarCompas(d.rumbo)}</b> (${Math.round(d.rumbo)}°)` : ''} en ${nf(d.costa ? d.costa.horas : d.horas, 1)} h · velocidad media ${nf(d.vel, 2)} kt</p>
+      ${avisoCosta(d)}
       <p>Dátum (${d.hora.slice(8, 10)}/${d.hora.slice(5, 7)} ${sarFmtHora(d.hora)} h): <b>${sarDM(d.datum[0], 'N', 'S')} · ${sarDM(d.datum[1], 'E', 'W')}</b></p>
       <p>Error total probable <b>E = ${nf(d.E, 1)} mn</b> (De ${nf(d.De, 1)} · X ${nf(d.X, 1)} · Y ${nf(d.Y, 1)} mn): círculo con 50 % de probabilidad de contener a los supervivientes.</p>
       ${d.sinCorriente ? '<p class="sar-error">Sin dato de corriente en la posición: la deriva solo considera el abatimiento.</p>' : ''}
       <details class="sar-sup-info"><summary>Supuestos del cálculo</summary>
-      <p>Deriva = corriente total en el agua + abatimiento, paso horario desde la hora del incidente. ${SAR_OBJETOS[d.objeto].nota ? 'Persona en el agua: ' + SAR_OBJETOS[d.objeto].nota + '.' : 'Abatimiento hacia sotavento, sin divergencia lateral.'} Viento ECMWF 9 km y corriente Météo-France pronosticados <b>en la posición inicial</b> durante todo el intervalo (válido para derivas cortas; no incluye corriente de marea local ni de arrastre por separado).</p>
+      <p>Deriva = corriente total en el agua + abatimiento, paso horario desde la hora del incidente. ${SAR_OBJETOS[d.objeto].nota ? 'Persona en el agua: ' + SAR_OBJETOS[d.objeto].nota + '.' : 'Abatimiento hacia sotavento, sin divergencia lateral.'} Viento ECMWF 9 km y corriente Météo-France pronosticados <b>en la posición inicial</b> durante todo el intervalo (válido para derivas cortas; no incluye corriente de marea local ni de arrastre por separado). La trayectoria se detiene donde toca la costa (GSHHG, detalle de unos 65 m); el error E se mantiene para todo el intervalo, porque el objeto pudo no varar ahí.</p>
       <p>Error de la velocidad de deriva 0,3 kt por componente (valor por defecto del IAMSAR cuando no hay mejor estimación); De = error × horas; E = √(De² + X² + Y²).</p>
       <p class="sar-nota">Fuentes: Manual IAMSAR vol. II ed. 2016, párrafos 4.4 y 4.5; vol. III ed. 2022, sección 12 (págs. 12-4 y 12-5). Herramienta de apoyo: no reemplaza la planificación de búsqueda del MRCC.</p></details></div>`;
     return html;
   }
   function dibujarDeriva(lat, lon, d) {
     L.circleMarker([lat, lon], { radius: 5, color: '#fff', weight: 2, fillColor: '#5b6673', fillOpacity: 1 }).bindTooltip('Última posición conocida (hora del incidente)').addTo(grupoMapa);
-    L.polyline(d.tray, { color: '#7a3cff', weight: 3, opacity: .9 }).bindTooltip(`Deriva ${nf(d.dist, 1)} mn en ${nf(d.horas, 1)} h`).addTo(grupoMapa);
+    L.polyline(d.tray, { color: '#7a3cff', weight: 3, opacity: .9 }).bindTooltip(`Deriva ${nf(d.dist, 1)} mn en ${nf(d.costa ? d.costa.horas : d.horas, 1)} h`).addTo(grupoMapa);
     const cir = L.circle(d.datum, { radius: d.E * 1852, color: '#7a3cff', weight: 2, dashArray: '6 5', fillColor: '#7a3cff', fillOpacity: .08 })
       .bindTooltip(`Error total probable E = ${nf(d.E, 1)} mn`).addTo(grupoMapa);
     L.marker(d.datum, { icon: L.divIcon({ className: 'sar-datum', html: '<svg width="26" height="24" viewBox="0 0 26 24"><path d="M13 2 24 22H2Z" fill="#7a3cff" stroke="#fff" stroke-width="2"/></svg>', iconSize: [26, 24], iconAnchor: [13, 16] }) })
-      .bindTooltip(`<b>Dátum</b> ${sarFmtHora(d.hora)} h<br>${sarDM(d.datum[0], 'N', 'S')} · ${sarDM(d.datum[1], 'E', 'W')}`, { direction: 'bottom', offset: [0, 8] }).addTo(grupoMapa);
+      .bindTooltip(`<b>Dátum</b> ${sarFmtHora(d.hora)} h${d.costa ? `<br><b>Llega a la costa</b> el ${fmtAviso(new Date(d.costa.t))}` : ''}<br>${sarDM(d.datum[0], 'N', 'S')} · ${sarDM(d.datum[1], 'E', 'W')}`, { direction: 'bottom', offset: [0, 8] }).addTo(grupoMapa);
     return cir;
   }
 
@@ -845,7 +855,7 @@ function crearCasoSAR(L, map, ctx) {
     const area = R ? { centro: R.centro, largo: R.largo, ancho: R.ancho, rumbo: R.rumbo } : { centro: d.datum, largo: lado, ancho: lado, rumbo: d.rumbo ?? 0 };
     const dato = conNube ? ens.resumen.masProbable : d.datum, tipo = SAR_PATRONES[B.patron] ? B.patron : 'ps';
     const vel = B.vel > 0 ? B.vel : T.vel, horas = B.horas > 0 ? B.horas : 4, nMed = B.n > 0 ? Math.max(1, Math.round(B.n)) : 1, radio = B.radio > 0 ? B.radio : (medio === 'buque' ? 3 : 10);
-    const base = { medio, objeto, vis, visPron, viento, vdir, ola, Wu, ft, W, area, dato, tipo, vel, horas, nMed, radio, conNube, B, hora: d.hora };
+    const base = { medio, objeto, vis, visPron, viento, vdir, ola, Wu, ft, W, area, dato, tipo, vel, horas, nMed, radio, conNube, B, hora: d.hora, costa: d.costa };
     if (!(W > 0) && !(B.S > 0)) return { ...base, indetectable: true };
     const S = B.S > 0 ? B.S : W, cen = env.centros[0], inicio = cen ? sarMover(lat, lon, (cen.rv + 180) % 360, cen.mn) : [lat, lon];
     const opts = { tipo, S, inicio, vientoDe: vdir, dato, radio, maxMn: vel * horas * nMed }, pat = sarPatronBusqueda(area, opts);
@@ -881,6 +891,7 @@ function crearCasoSAR(L, map, ctx) {
     if (P.indetectable) return html + `<p class="sar-error">Con esta visibilidad la tabla da un ancho de barrido nulo para este objeto y este medio: la búsqueda visual no es efectiva. Cambia el medio, o indica un espaciamiento a mano.</p></div>`;
     const p = P.pat, h1 = h => h < 1 ? nf(h * 60, 0) + ' min' : nf(h, 1) + ' h', tot = P.horasTotal, alcanza = tot <= P.horas + 1e-6;
     html += `<p>Área a cubrir: <b>${nf(P.area.largo, 1)} × ${nf(P.area.ancho, 1)} mn</b> (${nf(P.area.largo * P.area.ancho, 0)} mn²), ${P.conNube ? 'el rectángulo de búsqueda de la deriva por ensemble' : 'cuadrado de lado 2E centrado en el dátum IAMSAR (calcula el área por ensemble para afinarla)'}.</p>`;
+    if (!P.conNube && P.costa) html += '<p class="sar-error">El dátum está en la orilla: parte de esta área es tierra. Antes de usar el plan, calcula el área probable en la pestaña Deriva, que separa el mar del litoral.</p>';
     if (p.tipo === 'ps' || p.tipo === 'cs') html += `<p><b>${p.n} tramos de ${nf(p.tramoMn, 1)} mn</b> a los rumbos <b>${r3(p.rumbos[0])} / ${r3(p.rumbos[1])}</b>, separados <b>${nf(p.S, 2)} mn</b>${Math.abs(p.S - P.S) > 0.005 ? ` (ajustado desde ${nf(P.S, 2)} mn para cubrir el área exacta)` : ''}. El primer tramo va a medio espaciamiento del borde.</p>`;
     else if (p.tipo === 'ss') html += `<p>Parte en ${P.conNube ? 'la posición más probable' : 'el dátum'}, primer tramo al <b>${r3(p.rumbos[0])}</b> (contra el viento), virajes de 90° a estribor y tramos de ${nf(P.S, 2)}, ${nf(P.S, 2)}, ${nf(2 * P.S, 2)}, ${nf(2 * P.S, 2)}, ${nf(3 * P.S, 2)}… mn. ${p.nTotal} tramos para cubrir el área.</p>`;
     else html += `<p>Parte en ${P.conNube ? 'la posición más probable' : 'el dátum'}, primer tramo al <b>${r3(p.rumbos[0])}</b> (a favor del viento), radio <b>${nf(p.radio, 1)} mn</b>, virajes de 120° a estribor: siete tramos y 9 radios de recorrido. Si no hay resultado, se repite girado 30°.</p>`;
@@ -962,7 +973,7 @@ function crearCasoSAR(L, map, ctx) {
       const patron = !pt ? null : en ? `${{ ps: 'Parallel sweep search (PS)', cs: 'Creeping line search (CS)', ss: 'Expanding square search (SS)', vs: 'Sector search (VS)' }[pt.tipo]}, ${pt.tipo === 'vs' ? 'radius ' + pd(pt.radio, 1) + ' NM' : 'track spacing ' + pd(pt.S, 2) + ' NM'}, ${{ buque: 'surface vessel', helo: 'helicopter', avion: 'fixed-wing aircraft' }[P.medio]}`
         : `${SAR_PATRONES[pt.tipo]}, ${pt.tipo === 'vs' ? 'radio ' + pd(pt.radio, 1) + ' mn' : 'espaciamiento ' + pd(pt.S, 2) + ' mn'}, ${SAR_BARRIDO[P.medio].nombre.toLowerCase()}`;
       area = conNube ? { tipo: 'rect', largo: ens.resumen.rect.largo, ancho: ens.resumen.rect.ancho, centro: ens.resumen.rect.centro, vertices: ens.resumen.rect.esquinas, masProbable: ens.resumen.masProbable, hora: new Date(ens.resumen.t * 1000), patron }
-        : { tipo: 'circ', radio: d.E, datum: d.datum, hora: new Date(sarMsChile(d.hora)), patron };
+        : { tipo: 'circ', radio: d.E, datum: d.datum, costa: d.costa ? new Date(d.costa.t) : null, hora: new Date(sarMsChile(d.hora)), patron };
     }
     const fase = { incertidumbre: 'incerfa', alerta: 'alerfa', peligro: 'detresfa' }[c.fase] || null;
     return { idioma: S.idioma === 'en' ? 'en' : 'es', forma: S.forma === 'breve' ? 'breve' : 'completa', numero: S.n > 0 ? Math.round(S.n) : 1, fase, fecha: new Date(),
@@ -1041,14 +1052,14 @@ function crearCasoSAR(L, map, ctx) {
   const grilla = (a, b, n) => Array.from({ length: n }, (_, i) => +(a + (b - a) * i / (n - 1)).toFixed(3));
   const listaPuntos = (lats, lons) => { const la = [], lo = []; for (const y of lats) for (const x of lons) { la.push(y); lo.push(x); } return `latitude=${la.join(',')}&longitude=${lo.join(',')}`; };
   const pedirJson = (url, ms) => fetch(url, { signal: AbortSignal.timeout(ms || 30000) }).then(r => r.json()).then(j => { if (j && j.error) throw Error(j.reason || 'sin datos'); return j; });
-  // Costa detallada (GSHHG, app/costa_chile.json): se descarga la primera vez que se calcula la nube. Fuera de su cobertura, o si
+  // Costa detallada (GSHHG, app/costa_chile.json): se descarga una vez, al analizar el primer caso. Fuera de su cobertura, o si
   // no se puede descargar, se usa la costa simplificada incorporada en la página.
-  let mascaraBase = null, costaDet = null;
+  let mascaraBase = null, costaDet = null, pideCosta = null;
   function cargarCosta() {
-    return costaDet ? Promise.resolve() : pedirJson('app/costa_chile.json', 30000).then(j => {
+    return costaDet ? Promise.resolve() : pideCosta || (pideCosta = pedirJson('app/costa_chile.json', 30000).then(j => {
       const f = 1e6 / j.escala, anillos = j.anillos.map(a => decodePolyline6(a).map(([la, lo]) => [la * f, lo * f]));
       costaDet = { caja: j.caja, f: sarMascaraMosaico(anillos, 800) };
-    }).catch(() => { /* queda la costa simplificada */ });
+    }).catch(() => { /* queda la costa simplificada */ }).then(() => { pideCosta = null; }));
   }
   function mascaraTierra() {
     if (!mascaraBase) {
@@ -1064,7 +1075,7 @@ function crearCasoSAR(L, map, ctx) {
   async function camposDeriva(lat, lon, d, t0, t1, cat) {
     let s = lat, n = lat, w = lon, e = lon; for (const [la, lo] of d.tray) { s = Math.min(s, la); n = Math.max(n, la); w = Math.min(w, lo); e = Math.max(e, lo); }
     // El objeto de la nube puede derivar más que el del dátum (una balsa frente a una persona): el recuadro llega hasta donde lo lleva su propio abatimiento.
-    const cos = Math.cos(lat * Math.PI / 180), dif = SAR_LEEWAY[cat].c[0] / 100 - (d.k || 0), q = [d.datum[0] + dif * d.aire[1] / 60, d.datum[1] + dif * d.aire[0] / 60 / cos];
+    const cos = Math.cos(lat * Math.PI / 180), dif = SAR_LEEWAY[cat].c[0] / 100 - (d.k || 0), q = [d.libre[0] + dif * d.aire[1] / 60, d.libre[1] + dif * d.aire[0] / 60 / cos];
     s = Math.min(s, q[0]); n = Math.max(n, q[0]); w = Math.min(w, q[1]); e = Math.max(e, q[1]);
     const margen = Math.max(20, 0.6 * Math.max(d.dist, sarMillas([lat, lon], q)), 3 * d.E) / 60;
     s -= margen; n += margen; w -= margen / cos; e += margen / cos;
@@ -1152,6 +1163,8 @@ function crearCasoSAR(L, map, ctx) {
     const sep = k === sim.nOut - 1 && ens.datum && r.masProbable ? sarMillas(ens.datum, r.masProbable) : null;
     const catIamsar = SAR_LEEWAY_POR_OBJETO[ens.objetoIamsar], distinto = catIamsar && ens.objetoIamsar !== 'otro' && catIamsar !== sim.objeto
       ? `<p class="sar-error">El dátum y esta nube usan objetos distintos: el dátum, "${escH(SAR_OBJETOS[ens.objetoIamsar].nombre)}"; la nube, "${escH(sim.nombreObjeto)}". Por eso pueden quedar lejos entre sí. Elige el mismo objeto en ambos bloques.</p>` : '';
+    const kI = SAR_OBJETOS[ens.objetoIamsar]?.k, kL = SAR_LEEWAY[sim.objeto].c[0], abat = !distinto && kI != null && Math.abs(kI * 100 - kL) >= 0.5
+      ? `<p class="sar-nota"><b>Por qué el dátum y esta zona no coinciden:</b> el dátum supone un abatimiento de ${kI ? nf(kI * 100, 1) + ' % del viento' : 'cero'} (IAMSAR vol. III); la nube, cerca de ${nf(kL, 1)} % más un desvío lateral y su dispersión (método Leeway). Son dos métodos distintos: compáralos antes de decidir.</p>` : '';
     const litoral = r.litoral ? `<p class="sar-error"><b>Litoral: ${pc(r.varadas)} de las partículas llegó a la costa</b> (puntos rojos en el mapa). Considerar búsqueda en tierra: punto con más varadas ${pos(r.litoral.punto)}; tramo entre ${pos(r.litoral.norte)} y ${pos(r.litoral.sur)}.</p>` : '';
     // Búsquedas registradas sin resultado: lista, probabilidad que queda y probabilidad acumulada de éxito.
     const fh = t => { const d = new Date(t * 1000); return d.toLocaleString('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }); };
@@ -1165,7 +1178,7 @@ function crearCasoSAR(L, map, ctx) {
       <p><b>Rectángulo de búsqueda</b> (cubre la zona del 90 %): <b>${nf(R.largo, 1)} × ${nf(R.ancho, 1)} mn</b> · ${nf(R.area, 0)} mn² · eje mayor ${String(Math.round(R.rumbo)).padStart(3, '0')}°/${String(Math.round(R.rumbo + 180) % 360).padStart(3, '0')}°<br>
          Centro: ${pos(R.centro)}<br>Vértices: ${R.esquinas.map(pos).join(' ; ')}</p>`;
     const posTierra = ens.enTierra ? '<p class="sar-error">La última posición conocida cae sobre tierra según la línea de costa usada: revisa las coordenadas o ingresa un punto en el agua.</p>' : '';
-    return `${deslizador}${posTierra}${distinto}${lista}${enMar}${litoral}
+    return `${deslizador}${posTierra}${distinto}${lista}${enMar}${litoral}${abat}
       ${r.sinIniciar ? `<p class="sar-nota">${pc(r.sinIniciar)} de las partículas aún no inicia la deriva a esta hora (incertidumbre de la hora).</p>` : ''}
       <p class="sar-nota">Viento ECMWF 9 km${sim.miembros ? ` con las desviaciones de ${sim.miembros} miembros del ensemble ECMWF${sim.fraccionSinEnsemble > 0.02 ? ` (${nf(100 * (1 - sim.fraccionSinEnsemble), 0)} % del tiempo; el resto con error de viento de 1,5 m/s)` : ''}` : ' <b>sin ensemble disponible</b>: se aplicó un error de viento de 1,5 m/s por componente'}.
         ${info.sinCorriente ? '<b>Sin dato de corriente</b>: solo abatimiento.' : `Corriente Météo-France${info.puntosCorrienteSinDato ? ` (${info.puntosCorrienteSinDato} de ${info.puntosCorriente} puntos de la grilla sin dato, completados con el vecino)` : ''}.`}

@@ -22,3 +22,18 @@ test('la costa declara fuente y licencia, y se publica con la carpeta app', () =
 test('la pestaña Meteo trae aviso, pronóstico, observaciones y evolución de 72 h', () => {
   for (const t of ['Pronóstico en la posición', 'Observaciones cercanas', 'Evolución meteorológica · Próximas 72 h', 'Fuentes y metodologías', 'Ver valores en tabla']) assert.ok(caso.includes(t), t);
 });
+
+test('la trayectoria del dátum se detiene en el primer contacto con la costa', () => {
+  const t = m.sarMascaraMosaico([[[-40, -73.3], [-33, -73.3], [-33, -70], [-40, -70]]], 800), tray = [[-36.5, -73.5], [-36.5, -73.4], [-36.5, -73.2], [-36.5, -73]];
+  const c = m.sarContactoCosta(tray, [0, 1, 2, 3], t);
+  assert.equal(c.tramo, 2); assert.ok(!t(...c.punto) && Math.abs(c.punto[1] + 73.3) < 0.006); assert.ok(Math.abs(c.horas - 1.5) < 0.05);
+  assert.equal(m.sarContactoCosta(tray.slice(0, 2), [0, 1], t), null);
+  assert.equal(m.sarContactoCosta([[-36.5, -72], [-36.5, -71]], [0, 1], t), null, 'si parte en tierra no se recorta: se advierte');
+  assert.equal(m.sarContactoCosta(tray, [0, 1, 2, 3], null), null);
+});
+
+test('el SITREP dice cuándo la deriva llega a la costa', () => {
+  const { sarSitrep } = require(path.join(raiz, 'build', 'sitrep_sar.js')), area = { tipo: 'circ', radio: 8, datum: [-46.8, -74.6], hora: new Date(Date.UTC(2026, 11, 29, 18)) };
+  const d = { idioma: 'es', forma: 'completa', numero: 1, fase: 'detresfa', fecha: new Date(Date.UTC(2026, 11, 29, 18)), posicion: [-47.3, -75.1] };
+  assert.match(sarSitrep({ ...d, area: { ...area, costa: new Date(Date.UTC(2026, 11, 29, 8)) } }), /LLEGA A LA COSTA 290800/); assert.doesNotMatch(sarSitrep({ ...d, area }), /LLEGA A LA COSTA/);
+});
