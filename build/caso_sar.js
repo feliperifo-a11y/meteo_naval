@@ -56,12 +56,17 @@ function sarDM(v, pos, neg) {
   return `${g}°${m.toFixed(1).replace('.', ',').padStart(4, '0')}′ ${v < 0 ? neg : pos}`;
 }
 // Admite "-36.5", "36,5 S", "36 30.0 S", "36°30,0'S", "36 30 15 S".
+// Minutos o segundos de 60 o más en alguna de las coordenadas del texto (admite latitud y longitud juntas).
+function sarCoordSexagesimalMala(txt) {
+  return String(txt).toUpperCase().replace(/,(?=\d)/g, '.').split(/[NSEWO\/;]/).some(p => (p.match(/\d+(?:\.\d+)?/g) || []).slice(1).some(n => Number(n) >= 60));
+}
 function sarLeerCoord(txt, esLat) {
   if (!txt) return NaN;
   const t = String(txt).trim().toUpperCase().replace(/,/g, '.');
   const neg = /[SWO]$/.test(t) || t.startsWith('-');
   const nums = (t.match(/\d+(?:\.\d+)?/g) || []).map(Number);
   if (!nums.length) return NaN;
+  if (sarCoordSexagesimalMala(t)) return NaN;   // 61 minutos o segundos: casi siempre un error de digitación
   let v = nums[0] + (nums[1] || 0) / 60 + (nums[2] || 0) / 3600;
   if (neg) v = -v;
   if (!/[NSEWO]$/.test(t) && !t.startsWith('-') && !t.startsWith('+')) v = esLat ? -Math.abs(v) : -Math.abs(v); // Chile: S y W por defecto
@@ -383,7 +388,7 @@ function crearCasoSAR(L, map, ctx) {
   form.onsubmit = e => {
     e.preventDefault();
     const la = sarLeerCoord(F.lat.value, true), lo = sarLeerCoord(F.lon.value, false), falla = (t, campo) => { errIng(t); campo.focus(); };
-    if (!isFinite(la) || !isFinite(lo)) return falla(F.lat.value || F.lon.value ? 'Revisa las coordenadas: no se pudieron interpretar.' : 'Falta la posición: elígela en el mapa o escribe las coordenadas.', isFinite(la) ? F.lon : F.lat);
+    if (!isFinite(la) || !isFinite(lo)) return falla(F.lat.value || F.lon.value ? [F.lat.value, F.lon.value].some(sarCoordSexagesimalMala) ? 'Revisa las coordenadas: los minutos y segundos deben ser menores que 60.' : 'Revisa las coordenadas: no se pudieron interpretar.' : 'Falta la posición: elígela en el mapa o escribe las coordenadas.', isFinite(la) ? F.lon : F.lat);
     const t = !F.hora.value ? NaN : F.zona.value === 'utc' ? Date.parse(F.hora.value.slice(0, 16) + ':00Z') : sarMsChile(F.hora.value);
     if (t > Date.now() + 60000) return falla('La hora del incidente está en el futuro: revísala.', F.hora);
     // Sin hora se puede ingresar, pero se advierte una vez.

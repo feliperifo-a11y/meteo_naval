@@ -25,14 +25,15 @@ html.soloRuta.rutaPanel #rutaNav.ruta-card{order:3;display:flex;flex-direction:c
 @media (min-width:1051px){html.soloRuta.rutaPanel .ruta-card{height:0;min-height:100%}}
 html.soloRuta.rutaPanel .ruta-card>*{flex:none}
 html.soloRuta.rutaPanel .ruta-card .sar-cab{gap:8px;margin-bottom:8px}
-html.soloRuta.rutaPanel .ruta-card .sar-cab h2{font-size:16px;color:#e8f1fa}
+html.soloRuta.rutaPanel .ruta-card .sar-cab h2{flex:1 1 100%;margin:0;padding:0;border:0;background:none;font-size:19px;line-height:1.3;letter-spacing:0;text-transform:none;color:#e8f1fa}
+html.soloRuta.rutaPanel .rutaHdr .rp-borrar{border-color:#e5534b;color:#ffb0a9}
 html.soloRuta.rutaPanel .ruta-card .sar-etq{background:#f2c2301f;border-color:#f2c23066;color:#f2c230;font-size:12px}
 html.soloRuta.rutaPanel .ruta-card .sar-min,html.soloRuta.rutaPanel .ruta-card .sar-cerrar{display:none}
 html.soloRuta.rutaPanel .ruta-card:not(.rp-form) :is(.ruta-tipo,.ruta-form,.ruta-ayuda){display:none!important}
 html.soloRuta.rutaPanel .ruta-card:not(.rp-form) .sar-cab h2{display:none}
 html.soloRuta.rutaPanel .ruta-tipo button{min-height:44px}
 html.soloRuta.rutaPanel .ruta-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
-html.soloRuta.rutaPanel .ruta-card.rp-form .ruta-form>:is(.ruta-recs,.rp-adv,label.ruta-p){grid-column:1/-1}
+html.soloRuta.rutaPanel .ruta-card.rp-form .ruta-form>:is(.ruta-recs,.rp-adv,label.ruta-p,label:has([name=hora])){grid-column:1/-1}
 html.soloRuta.rutaPanel .ruta-card label{color:#c9d9ea;font-size:13px;min-width:0}
 html.soloRuta.rutaPanel .ruta-form :is(input,select):not([type=checkbox]){width:100%!important;min-width:0!important;max-width:none!important;height:44px;box-sizing:border-box;padding:0 10px;border:1px solid #3a658f;border-radius:8px;background:#06121f;color:#e8f1fa;font-size:16px;font-family:inherit;color-scheme:dark}
 html.soloRuta.rutaPanel .ruta-form ::placeholder{color:#8aa2ba}

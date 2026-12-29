@@ -15,7 +15,7 @@ function crearRuta(L, map, ctx) {
   let panel = null, radioPto = 5; if (pagina) cls.add('rutaPanel');
   const bordePto = pagina ? { color: '#00101f', weight: 1.2 } : { color: '#fff', weight: 1 };
   let umb = { ...RUTA_UMBRALES_BASE };
-  try { const g = JSON.parse(localStorage.getItem('meteoia_ruta_umbrales') || 'null'); if (g) umb = { ...umb, ...g }; } catch (e) { /* sin almacenamiento */ }
+  try { const g = JSON.parse(localStorage.getItem('meteoia_ruta_umbrales') || 'null'); if (g) { umb = rutaUmbralesValidos(g, RUTA_UMBRALES_BASE); localStorage.setItem('meteoia_ruta_umbrales', JSON.stringify(umb)); } } catch (e) { /* sin almacenamiento */ }
   const guardarUmb = () => { try { localStorage.setItem('meteoia_ruta_umbrales', JSON.stringify(umb)); } catch (e) { /* sin almacenamiento */ } };
   let pts = [], modo = null, token = 0, ultimo = null;
   // Puertos SITPORT: se eligen por nombre en los campos de zarpe y recalada
@@ -27,9 +27,9 @@ function crearRuta(L, map, ctx) {
   let pp = [], est = [];
   // Pestaña Puertos: zarpe y lista de recaladas en orden, con estadía en cada recalada intermedia
   let pz = null, recs = [{ p: null, h: 0 }];
-  let tipo = 'coord', condAbierta = false, buque = '', margen = 5, eslora = null, calado = null, aereo = null, altSel = null;   // tipo de entrada: 'coord' (mapa o grados) o 'puertos'
+  let umbAbierto = false, tipo = pagina ? 'puertos' : 'coord', condAbierta = false, buque = '', margen = 5, eslora = null, calado = null, aereo = null, altSel = null;   // tipo de entrada: 'coord' (mapa o grados) o 'puertos'
   try {
-    const g = JSON.parse(localStorage.getItem('meteoia_ruta') || 'null');
+    const g = pagina ? null : JSON.parse(localStorage.getItem('meteoia_ruta') || 'null');   // rutas.html siempre parte desde cero
     if (g && Array.isArray(g.pts)) { pts = g.pts; pp = (g.pp || []).map(id => puertoPorId(id)); est = g.est || []; }
     if (g && (g.tipo === 'puertos' || g.tipo === 'coord')) tipo = g.tipo;
     if (g && g.pz) pz = puertoPorId(g.pz);
@@ -58,7 +58,8 @@ function crearRuta(L, map, ctx) {
       <div class="ruta-p ruta-recs"></div>
       <button type="button" class="ruta-p ruta-masrec">+ Agregar recalada</button>
       <label>Zarpe (hora Chile)<input name="hora" type="datetime-local"></label>
-      <label>Velocidad (kt)<input name="vel" inputmode="decimal" value="10" style="width:80px;min-width:80px"></label>
+      <label>Velocidad (0,5 a 60 kt)<input name="vel" inputmode="decimal" value="10" aria-describedby="rutaErrVel" style="width:80px;min-width:80px"></label>
+      <p class="ruta-err" id="rutaErrVel" role="alert" hidden></p>
       <label title="La ruta se mantiene a esta distancia de la costa y de las islas, salvo al salir del zarpe y al llegar a cada recalada">Distancia a la costa (mn)<input name="margen" inputmode="decimal" value="5" style="width:80px;min-width:80px"></label>
       <button type="submit">Calcular</button>
       <button type="button" class="sar-elegir ruta-elegir ruta-c">Marcar en el mapa</button>
@@ -70,6 +71,7 @@ function crearRuta(L, map, ctx) {
     <p class="sar-ayuda ruta-ayuda ruta-c">Escribe las coordenadas (grados y minutos o decimales; S y W por defecto) o usa "Marcar en el mapa": primer clic = zarpe, cada clic siguiente agrega un punto de la ruta; el último es la recalada. Termina con <b>Enter</b>, doble clic o el botón "Terminar ruta" (Esc cancela). Los puntos se pueden arrastrar; un punto sobre tierra se lleva a la orilla.</p>
     <p class="sar-ayuda ruta-ayuda ruta-p">Elige el puerto de zarpe y uno o más puertos de recalada, en el orden de navegación (136 puertos y bahías de SITPORT, de norte a sur, agrupados por zona). En cada recalada intermedia puedes indicar la estadía en horas. Las restricciones SITPORT se leen de las bahías elegidas.</p>
     <div class="sar-res ruta-res" aria-live="polite"></div>`;
+  if (pagina) { const t = card.querySelector('.ruta-tipo'); t.prepend(t.querySelector('[data-t=puertos]')); card.querySelector('.ruta-borrar').textContent = 'Borrar todo'; }
   const wrap = document.getElementById('mapWrap');
   wrap.appendChild(card);
   L.DomEvent.disableClickPropagation(card); L.DomEvent.disableScrollPropagation(card);
@@ -79,6 +81,7 @@ function crearRuta(L, map, ctx) {
   // Opciones del usuario: abrigos del Derrotero en el mapa (capa aparte) y secciones opcionales del informe
   const OPC_KEY = 'meteoia_ruta_opciones', opc = { abrMapa: false, inf: {} };
   try { Object.assign(opc, JSON.parse(localStorage.getItem(OPC_KEY) || '{}')); } catch (e) {}
+  if (pagina) opc.abrMapa = false;
   if (!opc.inf || typeof opc.inf !== 'object') opc.inf = {};
   if (opc.infAbr === false) opc.inf.abrigos = false; if (opc.infClima === false) opc.inf.clima = false; delete opc.infAbr; delete opc.infClima;
   // Secciones del informe que el usuario puede incluir o quitar (clave, rótulo, comienzo del título de la sección)
@@ -115,12 +118,14 @@ function crearRuta(L, map, ctx) {
   map.getContainer().addEventListener('mouseleave', () => { cursor.hidden = true; });
   card.querySelector('.sar-cerrar').onclick = () => cerrar();
   card.querySelector('.sar-min').onclick = e => { card.classList.toggle('sar-minimizada'); e.currentTarget.textContent = card.classList.contains('sar-minimizada') ? '▴' : '▾'; };
-  const guardar = () => { try { localStorage.setItem('meteoia_ruta', JSON.stringify({ pts, tipo, pp: pp.map(x => x && x.id), est, pz: pz && pz.id, recs: recs.map(r => ({ p: r.p && r.p.id, h: r.h })), buque, margen, eslora, calado, aereo })); } catch (e) { /* sin almacenamiento */ } };
+  const guardar = () => { if (pagina) return; try { localStorage.setItem('meteoia_ruta', JSON.stringify({ pts, tipo, pp: pp.map(x => x && x.id), est, pz: pz && pz.id, recs: recs.map(r => ({ p: r.p && r.p.id, h: r.h })), buque, margen, eslora, calado, aereo })); } catch (e) { /* sin almacenamiento */ } };
   // Listas de puertos agrupadas por zona (de norte a sur)
   const ZONAS = [['Islas oceánicas', x => x.p[1] < -76], ['Arica a Coquimbo', x => x.p[0] >= -32], ['Valparaíso a Biobío', x => x.p[0] >= -38], ['Araucanía a Los Lagos', x => x.p[0] >= -43.5],
     ['Aysén', x => x.p[0] >= -49], ['Magallanes', x => x.p[0] >= -60], ['Antártica', () => true]];
   const zonaDe = x => ZONAS.find(([, f]) => f(x))[0];
   const opciones = actual => '<option value="">— Elige —</option>' + ZONAS.map(([z]) => { const g = PUERTOS.filter(x => zonaDe(x) === z); return `<optgroup label="${z}">${g.map(x => `<option value="${x.id}"${actual === x ? ' selected' : ''}>${escH(x.n)}</option>`).join('')}</optgroup>`; }).join('');
+  // En Desarrollo se calcula al completar los puertos; en rutas.html, solo con el botón Calcular
+  const autoCalc = () => { if (!pagina && pz && recs.every(r => r.p)) form.requestSubmit(); };
   const recsDiv = card.querySelector('.ruta-recs');
   function llenarListas() {
     form.pa.innerHTML = opciones(pz);
@@ -129,9 +134,9 @@ function crearRuta(L, map, ctx) {
       (recs.length > 1 ? `<button type="button" class="ruta-quitar" title="Quitar esta recalada" aria-label="Quitar recalada ${i + 1}">✕</button>` : '') + '</div>').join('');
     recsDiv.querySelectorAll('.ruta-rec').forEach(d => {
       const i = +d.dataset.i;
-      d.querySelector('.ruta-rsel').onchange = e => { recs[i].p = puertoPorId(+e.target.value); guardar(); if (pz && recs.every(r => r.p)) form.requestSubmit(); };
-      const e = d.querySelector('.ruta-rest'); if (e) e.onchange = () => { recs[i].h = Math.max(0, parseFloat(e.value.replace(',', '.')) || 0); guardar(); if (pz && recs.every(r => r.p)) form.requestSubmit(); };
-      const q = d.querySelector('.ruta-quitar'); if (q) q.onclick = () => { recs.splice(i, 1); llenarListas(); guardar(); if (pz && recs.every(r => r.p)) form.requestSubmit(); };
+      d.querySelector('.ruta-rsel').onchange = e => { recs[i].p = puertoPorId(+e.target.value); guardar(); autoCalc(); };
+      const e = d.querySelector('.ruta-rest'); if (e) e.onchange = () => { recs[i].h = Math.max(0, rutaNumero(e.value) || 0); e.value = String(recs[i].h).replace('.', ','); guardar(); autoCalc(); };
+      const q = d.querySelector('.ruta-quitar'); if (q) q.onclick = () => { recs.splice(i, 1); llenarListas(); guardar(); autoCalc(); };
     });
   }
   card.querySelector('.ruta-masrec').onclick = () => { recs.push({ p: null, h: 0 }); llenarListas(); guardar(); const s = recsDiv.querySelectorAll('.ruta-rsel'); s[s.length - 1].focus(); };
@@ -144,7 +149,7 @@ function crearRuta(L, map, ctx) {
     sincForm(); guardar();
   }
   card.querySelectorAll('.ruta-tipo button').forEach(b => b.onclick = () => ponerTipo(b.dataset.t));
-  form.pa.addEventListener('change', () => { pz = puertoPorId(+form.pa.value); guardar(); if (pz && recs.every(r => r.p)) form.requestSubmit(); });
+  form.pa.addEventListener('change', () => { pz = puertoPorId(+form.pa.value); guardar(); autoCalc(); });
   form.buque.value = buque;
   const DIM = { eslora: () => eslora, calado: () => calado, aereo: () => aereo };
   for (const k of ['eslora', 'calado', 'aereo']) {
@@ -155,7 +160,7 @@ function crearRuta(L, map, ctx) {
       guardar(); if (ultimo) { pintar(); } });
   }
   form.margen.value = String(margen).replace('.', ',');
-  form.margen.addEventListener('change', () => { const v = parseFloat(form.margen.value.replace(',', '.')); margen = isFinite(v) ? Math.min(50, Math.max(0, v)) : 5; form.margen.value = String(margen).replace('.', ','); guardar(); if (pts.length >= 2) calcular(pagina); });
+  form.margen.addEventListener('change', () => { const v = parseFloat(form.margen.value.replace(',', '.')); margen = isFinite(v) ? Math.min(50, Math.max(0, v)) : 5; form.margen.value = String(margen).replace('.', ','); guardar(); if (!pagina && pts.length >= 2) calcular(); });
   form.buque.addEventListener('input', () => { buque = form.buque.value.trim(); guardar(); const t = res.querySelector('.ruta-nombre-buque'); if (t) t.textContent = buque; });
   form.buque.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
   // Busca un puerto por nombre: coincidencia exacta, o única que empiece o contenga el texto
@@ -214,7 +219,7 @@ function crearRuta(L, map, ctx) {
     if (pts.length >= 2) calcular(); else { res.innerHTML = '<p class="sar-error">Marca al menos el zarpe y el destino.</p>'; dibujarPuntos(); }
   }
   card.querySelector('.ruta-elegir').onclick = () => { marcadoManual = true; modoMarcar(true); };
-  card.querySelector('.ruta-borrar').onclick = () => { modoMarcar(false); pts = []; ultimo = null; guardar(); sincForm(); res.innerHTML = ''; grupo.clearLayers(); grupoAbr.clearLayers(); msgImp.hidden = true; if (panel) panel.sinRuta(); };
+  card.querySelector('.ruta-borrar').onclick = () => { modoMarcar(false); pts = []; ultimo = null; guardar(); sincForm(); res.innerHTML = ''; grupo.clearLayers(); grupoAbr.clearLayers(); msgImp.hidden = true; if (panel) desdeCero(); };
 
   // ------------------------------ Cargar una ruta propia (GPX, RTZ o KML) ------------------------------
   // El archivo lo lee el navegador del usuario y nunca sale de su máquina. El análisis está en ruta_archivos.js.
@@ -242,10 +247,12 @@ function crearRuta(L, map, ctx) {
       });
       pp = pts.map(() => null); est = pts.map(() => 0); ultimo = null;
       if (r.zarpe) form.hora.value = sarHoraLocal(r.zarpe).slice(0, 16);
-      if (r.velocidad > 0) form.vel.value = String(Math.round(r.velocidad * 10) / 10).replace('.', ',');
+      const velArch = r.velocidad > 0 && !rutaVelocidad(Math.round(r.velocidad * 10) / 10).error;
+      if (velArch) form.vel.value = String(Math.round(r.velocidad * 10) / 10).replace('.', ',');
       const det = r.avisos.slice();
+      if (r.velocidad > 0 && !velArch) det.push('La velocidad del archivo está fuera de rango y no se usó.');
       if (movidos.length) det.push(`${movidos.length} ${movidos.length === 1 ? 'punto quedaba sobre tierra y se llevó' : 'puntos quedaban sobre tierra y se llevaron'} a la orilla.`);
-      const tomado = [r.zarpe ? 'la hora de zarpe' : null, r.velocidad > 0 ? 'la velocidad' : null].filter(Boolean);
+      const tomado = [r.zarpe ? 'la hora de zarpe' : null, velArch ? 'la velocidad' : null].filter(Boolean);
       if (tomado.length) det.push(`Del archivo se tomó también ${tomado.join(' y ')}.`);
       det.push('Es una ruta de apoyo a la planificación: verifícala en la carta náutica antes de navegar.');
       guardar(); sincForm(); dibujarPuntos();
@@ -268,7 +275,7 @@ function crearRuta(L, map, ctx) {
   // Al elegir un puerto de la lista (o escribir uno completo) se calcula de inmediato si el otro extremo ya está
   form.onsubmit = e => {
     e.preventDefault();
-    const auto = pagina && !e.submitter;   // cambio de un puerto o de la estadía: se recalcula sin cerrar el formulario
+    if (!datosViaje(true)) { ++token; return; }
     if (modo === 'marcar') modoMarcar(false);
     const leer = s => {
       // admite "33 01,5 S 71 38,0 W", "33°01,5'S / 71°38,0'W" o decimales "-33.025 -71.633" / "-33.025; -71.633"
@@ -278,21 +285,21 @@ function crearRuta(L, map, ctx) {
       const a = sarLeerCoord(la, true), b = sarLeerCoord(lo, false); return isFinite(a) && isFinite(b) ? [a, b] : null; };
     let a, b, pa = null, pb = null;
     if (tipo === 'puertos') {
-      if (!pz || !recs.every(r => r.p)) { ++token; res.innerHTML = `<p class="sar-error">Elige ${!pz ? 'el puerto de zarpe' : 'el puerto de cada recalada'}.</p>`; return; }
+      if (!pz || !recs.every(r => r.p)) { falla(`Elige ${!pz ? 'el puerto de zarpe' : recs.length > 1 ? 'el puerto de cada recalada' : 'el puerto de recalada'}.`, !pz ? form.pa : [...recsDiv.querySelectorAll('.ruta-rsel')].find(s => !s.value)); return; }
       const lista = [pz, ...recs.map(r => r.p)].filter((x, i, l) => i === 0 || x !== l[i - 1]);   // sin repetir puertos seguidos
-      if (lista.length < 2) { ++token; res.innerHTML = '<p class="sar-error">La recalada debe ser distinta del zarpe.</p>'; return; }
+      if (lista.length < 2) { falla('La recalada debe ser distinta del zarpe.', recsDiv.querySelector('.ruta-rsel')); return; }
       pts = lista.map(x => rutaAlMar(x.p)); pp = lista;
       est = lista.map((x, i) => { if (i === 0 || i === lista.length - 1) return 0; const r = recs.find(r => r.p === x); return r ? r.h : 0; });
-      guardar(); calcular(auto); return;
+      guardar(); calcular(); return;
     } else {
       // en coordenadas también se acepta el nombre completo de un puerto
       pa = buscarPuerto(form.a.value); pb = buscarPuerto(form.b.value);
       a = pa ? pa.p : leer(form.a.value); b = pb ? pb.p : leer(form.b.value);
-      if (!a || !b) { ++token; res.innerHTML = `<p class="sar-error">Revisa las coordenadas de ${!a && !b ? 'zarpe y recalada' : !a ? 'zarpe' : 'recalada'}.</p>`; return; }
+      if (!a || !b) { falla(`Revisa las coordenadas de ${!a && !b ? 'zarpe y recalada' : !a ? 'zarpe' : 'recalada'}: ${[!a && form.a.value, !b && form.b.value].some(t => t && /[NSEWO]/i.test(t) && sarCoordSexagesimalMala(t)) ? 'los minutos y segundos deben ser menores que 60' : 'escríbelas en grados y minutos, o en decimales'}.`, !a ? form.a : form.b); return; }
     }
     // si las coordenadas escritas cambian, se conservan los puntos intermedios
     const medios = pts.length > 2 ? pts.slice(1, -1) : [];
-    pts = [rutaAlMar(a), ...medios, rutaAlMar(b)]; pp = [pa, ...medios.map(() => null), pb]; est = pts.map(() => 0); sincForm(); guardar(); calcular(auto);
+    pts = [rutaAlMar(a), ...medios, rutaAlMar(b)]; pp = [pa, ...medios.map(() => null), pb]; est = pts.map(() => 0); sincForm(); guardar(); calcular();
   };
 
   // ---------------- Cálculo
@@ -302,6 +309,50 @@ function crearRuta(L, map, ctx) {
     const g = Date.parse(txt.slice(0, 16) + ':00Z');
     const l = Date.parse(new Date(g).toLocaleString('sv-SE', { timeZone: 'America/Santiago' }).replace(' ', 'T') + 'Z');
     return new Date(g - (l - g));
+  }
+  // Velocidad y hora de zarpe: si no son válidas no se calcula, y el error se muestra junto al campo.
+  const errViaje = card.querySelector('.ruta-err');
+  function datosViaje(enfocar) {
+    const v = rutaVelocidad(form.vel.value), h = horaChile(form.hora.value), e = v.error || (h && !isNaN(h) ? '' : 'Falta la fecha y hora de zarpe.');
+    errViaje.textContent = e ? e + ' La ruta no se recalculó.' : ''; errViaje.hidden = !e;
+    form.vel.setAttribute('aria-invalid', String(!!v.error)); form.hora.setAttribute('aria-invalid', String(!v.error && !!e));
+    if (e && enfocar) (v.error ? form.vel : form.hora).focus();
+    return !e;
+  }
+  function falla(t, campo) { ++token; if (pagina) { errViaje.textContent = t; errViaje.hidden = false; } else res.innerHTML = `<p class="sar-error">${escH(t)}</p>`; if (campo) campo.focus(); }
+  // Borra todo y vuelve a preguntar zarpe y recalada (rutas.html)
+  function desdeCero() {
+    ++token; modoMarcar(false); pts = []; pp = []; est = []; pz = null; recs = [{ p: null, h: 0 }]; ultimo = null; altSel = null; pendiente = null; condAbierta = umbAbierto = false;
+    buque = ''; margen = 5; eslora = calado = aereo = null; for (const k of ['buque', 'eslora', 'calado', 'aereo']) form[k].value = '';
+    form.margen.value = '5'; form.vel.value = '10'; form.hora.value = sarHoraLocal(new Date(Date.now() + 3600e3)).slice(0, 16); datosViaje(false);
+    res.innerHTML = ''; msgImp.hidden = true; grupo.clearLayers(); grupoAbr.clearLayers(); if (opc.abrMapa) verAbrigos(false);
+    marcasPunto = []; puntosM = []; map.closePopup(); ponerTipo('puertos'); panel.sinRuta(); map.invalidateSize({ animate: false }); if (vistaIni) map.setView(vistaIni.c, vistaIni.z, { animate: false });
+  }
+  let vistaIni = null;
+  // Al volver al resultado sin calcular, el formulario recupera los valores con que se obtuvo
+  function restaurarViaje() { if (!ultimo) return; const n = ultimo.entrada;
+    pts = n.pts.slice(); pp = n.pp.slice(); est = n.est.slice(); pz = n.pz; recs = n.recs.map(r => ({ ...r })); margen = n.margen; form.margen.value = String(margen).replace('.', ','); if (tipo !== n.tipo) ponerTipo(n.tipo); else sincForm();
+    form.vel.value = String(ultimo.R.v).replace('.', ','); form.hora.value = sarHoraLocal(ultimo.R.t0).slice(0, 16); datosViaje(false); }
+  // Alertas probables: las que agregan información y las que ya cubre un aviso oficial de marejadas. Mismo criterio en ficha, tarjetas e informe.
+  function separarProb() {
+    const { R, avisos, prob } = ultimo, M = R.muestras, paso = M.length > 1 ? Math.max(...M.slice(1).map((s, i) => s.mn - M[i].mn)) : 0, cub = prob.filter(x => rutaProbableCubierta(x, avisos, paso));
+    return { lib: prob.filter(x => !cub.includes(x)), cub };
+  }
+  const nAvisos = n => `${n || 'Ningún'} ${n > 1 ? 'avisos oficiales' : 'aviso oficial'}`, nAlertas = n => `${n || 'ninguna'} ${n > 1 ? 'alertas probables adicionales' : 'alerta probable adicional'}`;
+  // Con cobertura parcial o nula no se afirma que no hay alertas
+  const cobertura = () => rutaTextoCobertura(ultimo.cob), sinCob = () => !ultimo.cob.v.n && !ultimo.cob.m.n;
+  const txtSinProb = cub => sinCob() ? '' : cobertura().length ? 'Sin alertas preventivas adicionales en los puntos evaluados.' : cub ? 'Sin alertas preventivas adicionales a los avisos oficiales.' : 'Sin alertas preventivas de viento ni de marejadas en la ruta para las fechas de paso.';
+  const txtSinAvisos = () => `Ningún aviso oficial publicado al ${hf(ultimo.consulta)} rige en la ruta a la hora de paso (radio de 3 mn). Pueden emitirse nuevos avisos.`;
+  // Puntos con pronóstico y puntos sin oleaje (el semáforo no puede considerar lo que falta)
+  function conteoPron() { const M = ultimo.R.muestras.filter(s => !s.tierra); return { total: M.length, n: M.filter(s => s.viento != null || s.ola != null).length, sinOla: M.filter(s => s.viento != null && s.ola == null).length }; }
+  const txtIncompleta = () => { const c = conteoPron(); return c.n && c.n < c.total ? ` (solo en ${c.n} de ${c.total} puntos con pronóstico)` : ''; };
+  function txtPron(breve) {
+    const c = conteoPron(), L = [];
+    if (ultimo.err) L.push('No se pudo obtener el pronóstico en la ruta; se muestran solo avisos, puertos y estaciones.');
+    else if (!c.n) L.push(`0 de ${c.total} puntos con pronóstico: las fechas de paso quedan fuera del período disponible.`);
+    else if (c.n < c.total) L.push(`${c.n} de ${c.total} puntos con pronóstico: el resto de la ruta no se puede evaluar.`);
+    if (c.sinOla && (!breve || c.sinOla === c.n)) L.push(`Sin dato de oleaje en ${c.sinOla} de ${c.total} puntos: ahí el semáforo no lo considera.`);
+    return L;
   }
   // Traza por mar entre los puntos del usuario: cada tramo que cruza tierra se reemplaza por el camino más corto por mar.
   function trazar() {
@@ -493,8 +544,7 @@ function crearRuta(L, map, ctx) {
     return { lista, tramos, nivelT };
   }
   function muestrear(T) {
-    const v = Math.max(0.5, parseFloat(String(form.vel.value).replace(',', '.')) || 10);
-    const t0 = horaChile(form.hora.value) || new Date();
+    const v = rutaVelocidad(form.vel.value).v, t0 = horaChile(form.hora.value);   // ya validadas en calcular()
     const P = T.tz.map(x => x.p);
     const total = P.slice(1).reduce((s, p, i) => s + sarMillas(P[i], p), 0);
     const paso = Math.max(3, Math.ceil(total / 40));     // ≤ ~40 puntos para la consulta
@@ -620,12 +670,11 @@ function crearRuta(L, map, ctx) {
     for (const [tipo, d] of [['v', al.v], ['m', al.m]]) {
       if (!d || !d.zonas) continue;
       for (const z of d.zonas) {
-        const puntos = z.puntos || [];
         for (const s of muestras) {
           if (s.tierra) continue;
           const fecha = sarHoraLocal(s.eta).slice(0, 10), c = (z.celdas || []).find(x => x.fecha === fecha);
           if (!c || !c.cat) continue;
-          if (!puntos.some(([la, lo]) => Math.abs(la - s.p[0]) < 0.3 && Math.abs(lo - s.p[1]) < 0.3 / Math.cos(s.p[0] * Math.PI / 180))) continue;
+          if (!rutaCercaZona(z, s.p)) continue;
           const k = tipo + z.id + fecha;
           const nom = tipo === 'v' ? (cats.v[c.cat] || c.cat) : (cats.m[c.cat] || 'Marejadas');   // viento: E/M/VF/T · marejadas: 1/2
           const e = out.get(k) || { tipo, nom, zona: z.nombre || z.id, fecha, desde: s.mn, hasta: s.mn, rango: c.rango, pers: c.persistencia };
@@ -676,9 +725,10 @@ function crearRuta(L, map, ctx) {
       s.nivel = nivel(s);
     });
   }
-  async function calcular(auto) {
+  async function calcular() {
     if (pts.length < 2) return;
-    auto = auto === true; if (panel) panel.cargando(auto);
+    if (!datosViaje(false)) { ++token; ultimo = null; res.innerHTML = ''; if (panel) panel.sinRuta(); dibujarPuntos(); return; }   // sin datos válidos no queda un resultado viejo a la vista
+    if (panel) panel.cargando();
     const yo = ++token, par = parTipo(); derroteroCargar();
     if (!par && trazaCache.clave !== JSON.stringify(pts) + '|' + margen) { res.innerHTML = '<p class="sar-cargando">Trazando la ruta por mar…</p>'; await new Promise(r => setTimeout(r, 30)); if (yo !== token) return; }
     // Con rutas tipo se evalúan todas las alternativas; si no, la traza calculada entre los puntos
@@ -699,7 +749,7 @@ function crearRuta(L, map, ctx) {
         const M = c.R.muestras, cnt = k => M.filter(s => s.nivel === k).length, mx = k => M.reduce((m, s) => s[k] != null && s[k] > m ? s[k] : m, -1);
         const pasos = pasosDe(c.a, c.R), nav = pasos.filter(x => x.prob.some(t => /eslora|calado/.test(t))).length;
         const x = { a: c.a, R: c.R, rojo: cnt('no'), amar: cnt('lim'), sd: cnt('sd'), vmax: mx('viento'), omax: mx('ola'), avisos: cruceAvisos(M).length, pasos, noApta: nav > 0, motivo: motivos(M, true) };
-        x.puntaje = (x.noApta ? 1e6 : 0) + x.rojo * 1000 + x.amar * 100 + x.avisos * 150 + c.R.total / c.R.v;   // menor es mejor
+        x.puntaje = (x.noApta ? 1e6 : 0) + x.rojo * 1000 + x.amar * 100 + x.sd * 100 + x.avisos * 150 + c.R.total / c.R.v;   // menor es mejor; lo que no tiene datos no cuenta como favorable
         return x;
       });
       const rec = alts.slice().sort((x, y) => x.puntaje - y.puntaje)[0]; alts.forEach(x => { x.recomendada = x === rec; });
@@ -708,8 +758,8 @@ function crearRuta(L, map, ctx) {
     }
     const Rr = elegido.R;
     await derroteroCargar(); if (yo !== token) return;
-    ultimo = { R: Rr, avisos: cruceAvisos(Rr.muestras), prob: cruceProbables(Rr.muestras, al), pu, est: estacionesCerca(Rr.muestras), err, al, alts, par, abr: abrigosRuta(Rr), clima: climaRuta(Rr), noNav: noNavRuta(Rr), recal: recaladasRuta(), cand, ventanas: null };
-    pintar(); if (panel) panel.listo(auto); dibujarRuta();
+    ultimo = { R: Rr, avisos: cruceAvisos(Rr.muestras), prob: cruceProbables(Rr.muestras, al), pu, est: estacionesCerca(Rr.muestras), err, al, alts, par, abr: abrigosRuta(Rr), clima: climaRuta(Rr), noNav: noNavRuta(Rr), recal: recaladasRuta(), cand, ventanas: null, consulta: new Date(), entrada: { pts: pts.slice(), pp: pp.slice(), est: est.slice(), pz, recs: recs.map(r => ({ ...r })), margen, tipo }, cob: Object.fromEntries(['v', 'm'].map(k => [k, rutaCobertura(Rr.muestras, al[k], d => sarHoraLocal(d).slice(0, 10))])) };
+    pintar(); if (panel) panel.listo(); dibujarRuta();
   }
 
 
@@ -830,17 +880,17 @@ function crearRuta(L, map, ctx) {
   function pintar() {
     const { R, avisos, prob, pu, est, err } = ultimo, M = R.muestras;
     const peor = ['tierra', 'no', 'lim', 'ok', 'sd'].find(k => M.some(s => s.nivel === k)) || 'sd';
-    const tierra = M.some(s => s.tierra), fuera = M.some(s => s.fuera);
+    const tierra = M.some(s => s.tierra), { lib, cub } = separarProb(), incompleta = txtIncompleta();
     const esc = R.escalas.filter(e => e.mn < R.total - 0.01);
     let h = '';
     const alts = ultimo.alts, selA = alts && alts.find(x => x.sel);
     if (alts) {
-      const sem = x => `<span class="ruta-sem" style="background:${COL[x.rojo ? 'no' : x.amar ? 'lim' : x.sd === x.R.muestras.length ? 'sd' : 'ok']}"></span>`;
+      const sem = x => `<span class="ruta-sem" style="background:${COL[x.rojo ? 'no' : x.amar ? 'lim' : x.sd ? 'sd' : 'ok']}"></span>`;
       h += `<div class="sar-blq ruta-alts" data-v="ruta"><h3>${alts.length > 1 ? 'Alternativas de ruta' : 'Ruta tipo'} · ${escH(ultimo.par.d.nombre)}</h3>
         <div class="sar-tabla-scroll"><table class="sar-tabla ruta-tabla-alt"><thead><tr><th></th><th>Alternativa</th><th>mn</th><th>Horas</th><th>Llegada</th><th>Viento máx.</th><th>Ola máx.</th><th>Tramos</th><th>Avisos</th></tr></thead><tbody>` +
         alts.map(x => `<tr class="${x.sel ? 'sel' : ''}" data-alt="${x.a.id}" title="${escH(x.a.resumen)}"><td class="ruta-alt-sem">${sem(x)}</td><td class="ruta-alt-nom"><b>${escH(x.a.nombre)}</b>${x.recomendada && alts.length > 1 ? ' <span class="ruta-rec-tag">más favorable</span>' : ''}${x.noApta ? ' <span class="ruta-noapta">excede eslora o calado</span>' : ''}</td>` +
           `<td data-l="Distancia">${nf(x.R.total, 0)} <small>mn</small></td><td data-l="Navegación">${nf(x.R.total / x.R.v, 0)} <small>h</small></td><td data-l="Llegada">${hf(x.R.eta)}</td><td data-l="Viento máx.">${x.vmax < 0 ? '–' : nf(x.vmax, 0) + ' kt'}</td><td data-l="Ola máx.">${x.omax < 0 ? '–' : nf(x.omax, 1) + ' m'}</td>` +
-          `<td data-l="Tramos">${x.rojo ? `<b style="color:${COL.no}">${x.rojo} rojo${x.rojo > 1 ? 's' : ''}</b> ` : ''}${x.amar ? `<span style="color:${COL.lim}">${x.amar} amarillo${x.amar > 1 ? 's' : ''}</span>` : ''}${!x.rojo && !x.amar ? (x.sd === x.R.muestras.length ? 'sin datos' : 'sin alertas') : ''}${x.motivo ? `<br><small class="ruta-causa">por ${x.motivo}</small>` : ''}</td><td data-l="Avisos">${x.avisos}</td></tr>`).join('') +
+          `<td data-l="Tramos">${x.rojo ? `<b style="color:${COL.no}">${x.rojo} rojo${x.rojo > 1 ? 's' : ''}</b> ` : ''}${x.amar ? `<span style="color:${COL.lim}">${x.amar} amarillo${x.amar > 1 ? 's' : ''}</span>` : ''}${x.sd ? ` ${x.sd === x.R.muestras.length ? 'sin datos' : x.sd + ' sin datos'}` : !x.rojo && !x.amar ? 'sin alertas' : ''}${x.motivo ? `<br><small class="ruta-causa">por ${x.motivo}</small>` : ''}</td><td data-l="Avisos">${x.avisos}</td></tr>`).join('') +
         `</tbody></table></div>
         <p class="sar-nota"><b>${escH(selA.a.nombre)}:</b> ${escH(selA.a.resumen)} Tramo expuesto: ${selA.a.expuesto.map(e => escH(e[0])).join('; ')}.</p>
         <p class="sar-nota">Clic en una fila (o en la línea punteada del mapa) para ver el detalle de esa alternativa. "Más favorable" pondera tramos en rojo y amarillo, avisos cruzados, restricciones del buque y horas de navegación; es una ayuda, la decisión es del capitán. Fuente: ${escH(ultimo.par.d.fuente)}</p></div>`;
@@ -850,12 +900,12 @@ function crearRuta(L, map, ctx) {
       <p><b>${nf(R.total, 1)} mn</b> a ${nf(R.v, 1)} kt · <b>${nf(R.total / R.v, 1)} h</b> de navegación${R.espera ? ` + ${nf(R.espera, 1)} h de estadía en puerto` : ''}</p>
       <p>Zarpe ${pZ() ? escH(pZ().n) + ' ' : ''}${hf(R.t0)} → llegada estimada${pR() ? ' a ' + escH(pR().n) : ''} <b>${hf(R.eta)}</b></p>
       ${esc.length ? `<p>Recaladas intermedias: ${esc.map(e => `<b>${escH(e.nombre)}</b> (milla ${nf(e.mn, 0)}, llegada ${hf(e.llegada)}${e.h ? `, zarpe ${hf(e.zarpe)}` : ''})`).join(' · ')}</p>` : ''}
-      <p>Condición más exigente en la ruta: <b style="color:${COL[peor]}">${TXT[peor]}</b> · avisos vigentes cruzados: <b>${avisos.length}</b> · avisos probables: <b>${prob.length}</b></p>
+      <p>Condición más exigente en la ruta: <b style="color:${COL[incompleta && peor === 'ok' ? 'sd' : peor]}">${TXT[peor]}</b>${incompleta}</p>
+      <p class="ruta-avisos-res"><b>${nAvisos(avisos.length)}</b> a la hora de paso${sinCob() ? '. Alertas probables sin evaluar' : ` y <b>${nAlertas(lib.length)}</b>${cobertura().length ? ' en los puntos evaluados' : ''}`}.</p>
       ${motivos(M) ? `<p class="ruta-motivo">Motivo: ${motivos(M)}.${porVis(M) ? ' <span class="sar-nota">' + NOTA_VIS + '</span>' : ''}</p>` : ''}
       ${!alts && R.total > R.recta + 0.5 ? `<p>La ruta se mantiene${margen ? ` a ${nf(margen, margen % 1 ? 1 : 0)} mn o más de la costa (salvo al salir y llegar a puerto)` : ' por mar'}: ${nf(R.total, 0)} mn (${nf(R.recta, 0)} mn en línea recta entre los puntos marcados).</p>` : ''}
       ${R.sinPaso.length ? `<p class="sar-error">No se encontró paso por mar ${R.sinPaso.length === 1 && pts.length === 2 ? 'entre el zarpe y la recalada' : 'en ' + (R.sinPaso.length === 1 ? 'el tramo ' : 'los tramos ') + R.sinPaso.join(', ')} con la costa incorporada${tierra ? ' (los puntos sobre tierra se marcan en café)' : ''}: agrega puntos intermedios por el paso que corresponda.</p>` : ''}
-      ${fuera ? '<p class="sar-error">Parte de la ruta queda fuera del horizonte del pronóstico: esos tramos no tienen datos.</p>' : ''}
-      ${err ? '<p class="sar-error">No se pudo obtener el pronóstico en la ruta; se muestran solo avisos, puertos y estaciones.</p>' : ''}
+      ${txtPron().map(t => `<p class="sar-error">${t}</p>`).join('')}
       ${perfil(M)}
       <details class="ruta-inf-opc"><summary>Contenido del informe <span class="ruta-inf-n">${INF_SECC.filter(x => infIncluye(x[0])).length} de ${INF_SECC.length} secciones</span></summary>
         <div class="ruta-inf-lista">${INF_SECC.map(x => `<label><input type="checkbox" data-k="${x[0]}"${infIncluye(x[0]) ? ' checked' : ''}> ${x[1]}</label>`).join('')}</div>
@@ -908,14 +958,13 @@ function crearRuta(L, map, ctx) {
     // Avisos vigentes
     h += `<div class="sar-blq" data-v="avisos"><h3>Avisos vigentes a la hora de paso</h3>` + (avisos.length ? avisos.map(x =>
       `<p><span class="sar-pill sar-V">Vigente</span> <b>${escH(x.a.tipo)}</b> · ${escH(x.z.nombre)}<br><small>Entre las millas ${nf(x.desde, 0)} y ${nf(x.hasta, 0)} de la ruta (paso ${hf(x.t1)} a ${hf(x.t2)}) · aviso hasta ${hf(x.e.fin)}</small></p>`).join('')
-      : '<p>La ruta no cruza avisos vigentes a la hora de paso (radio de 3 mn).</p>') + '</div>';
+      : `<p>${txtSinAvisos()}</p>`) + '</div>';
     // Avisos probables
     const filaProb = x =>
       `<p><span class="sar-pill" style="background:${x.tipo === 'v' ? '#1f6fb2' : '#7b3fb5'}">${x.tipo === 'v' ? 'Viento' : 'Marejadas'}</span> <b>${escH(x.nom)}</b> · ${escH(x.zona)} · ${sarFmtDia(x.fecha + 'T12:00')}<br><small>Entre las millas ${nf(x.desde, 0)} y ${nf(x.hasta, 0)}${x.rango ? ` · ${x.tipo === 'v' ? 'viento' : 'altura'} ${nf(x.rango[0], x.tipo === 'v' ? 0 : 1)} a ${nf(x.rango[1], x.tipo === 'v' ? 0 : 1)} ${x.tipo === 'v' ? 'kt' : 'm'}` : ''}${x.pers ? ` · persistencia ${x.pers[0]}/${x.pers[1]} corridas` : ''}</small></p>`;
-    // En rutas.html, las marejadas probables que ya cubre un aviso oficial van aparte y plegadas
-    const pasoM = M.length > 1 ? Math.max(...M.slice(1).map((s, i) => s.mn - M[i].mn)) : 0, cub = pagina ? prob.filter(x => rutaProbableCubierta(x, avisos, pasoM)) : [], lib = prob.filter(x => !cub.includes(x));
+    // Las marejadas probables que ya cubre un aviso oficial van aparte y plegadas
     h += `<div class="sar-blq" data-v="avisos"><h3>Avisos probables (alertas preventivas)</h3>` + (lib.length ? lib.map(filaProb).join('')
-      : cub.length ? '<p>Sin alertas preventivas adicionales a los avisos oficiales.</p>' : '<p>Sin alertas preventivas de viento (5 días) ni de marejadas (10 días) en la ruta para las fechas de paso.</p>') +
+      : txtSinProb(cub.length) ? `<p>${txtSinProb(cub.length)}</p>` : '') + cobertura().map(t => `<p class="ruta-cob">${t}</p>`).join('') +
       (cub.length ? `<details class="rp-cub"><summary>${cub.length} ${cub.length === 1 ? 'alerta cubierta' : 'alertas cubiertas'} por el aviso oficial de marejadas</summary>${cub.map(filaProb).join('')}</details>` : '') +
       '<p class="sar-nota">Estimación automática de MeteoIA con los criterios de la PD OPE-07 (viento) y la O.P.I. N° 1107 (marejadas); no son avisos oficiales.</p></div>';
     // Puertos
@@ -926,7 +975,7 @@ function crearRuta(L, map, ctx) {
       `<p><b>${escH(ctx.nombreEst(s))}</b> · milla ${nf(mn, 0)} · a ${nf(d, 0)} mn<br>${s.vel != null ? nf(s.vel, 0) + ' kt' : '–'} ${s.dirG != null ? sarCompas(s.dirG) : ''}${s.temp != null ? ' · ' + nf(s.temp, 1) + ' °C' : ''}</p>`).join('')
       : '<p>Sin estaciones operativas a menos de 15 mn de la ruta.</p>') + '</div>';
     // Umbrales
-    h += `<details class="sar-umbrales" data-v="mas"><summary>Umbrales del semáforo (editables)</summary><p class="sar-nota">Iguales para toda embarcación. Amarillo = precaución, rojo = desfavorable; las ráfagas sobre 1,3 veces el viento rojo también marcan rojo. Se guardan solo en este navegador.</p>
+    h += `<details class="sar-umbrales" data-v="mas"${umbAbierto ? ' open' : ''}><summary>Umbrales del semáforo (editables)</summary><p class="sar-nota">Iguales para toda embarcación. Amarillo = precaución, rojo = desfavorable; las ráfagas sobre 1,3 veces el viento rojo también marcan rojo. Se guardan solo en este navegador.</p><p class="sar-error ruta-umb-err" role="alert" hidden></p>
       <table><thead><tr><th></th><th>Amarillo</th><th>Rojo</th></tr></thead><tbody>
       <tr><td>Viento (kt)</td><td><input class="sar-umbral" data-k="vientoA" value="${umb.vientoA}"></td><td><input class="sar-umbral" data-k="vientoR" value="${umb.vientoR}"></td></tr>
       <tr><td>Ola (m)</td><td><input class="sar-umbral" data-k="olaA" value="${String(umb.olaA).replace('.', ',')}"></td><td><input class="sar-umbral" data-k="olaR" value="${String(umb.olaR).replace('.', ',')}"></td></tr>
@@ -972,9 +1021,12 @@ function crearRuta(L, map, ctx) {
       tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); verPunto(+tr.dataset.i, 'tabla'); } };
     });
     const cd = res.querySelector('.ruta-cond'); if (cd) cd.addEventListener('toggle', () => { condAbierta = cd.open; cd.querySelector('.ruta-cond-n').textContent = `${M.length} puntos de la ruta · ${cd.open ? 'ocultar' : 'desplegar'}`; });
-    res.querySelectorAll('.sar-umbral').forEach(inp => inp.onchange = () => { const v = parseFloat(inp.value.replace(',', '.')); if (isFinite(v)) { umb[inp.dataset.k] = v; guardarUmb(); M.forEach(s => s.nivel = nivel(s)); pintar(); dibujarRuta(); } });
+    res.querySelectorAll('.sar-umbral').forEach(inp => inp.onchange = () => { const k = inp.dataset.k, e = rutaUmbralError(umb, k, inp.value), m = res.querySelector('.ruta-umb-err');
+      if (e) { m.textContent = `${e} Se conserva ${String(umb[k]).replace('.', ',')}.`; m.hidden = false; inp.value = String(umb[k]).replace('.', ','); return; }
+      umb[k] = rutaNumero(inp.value); guardarUmb(); ultimo.ventanas = null; M.forEach(s => s.nivel = nivel(s)); pintar(); dibujarRuta(); });
+    const du = res.querySelector('.sar-umbrales'); if (du) du.addEventListener('toggle', () => { umbAbierto = du.open; });
     if (panel) panel.pintar();
-    const rb = res.querySelector('.sar-restablecer'); if (rb) rb.onclick = () => { umb = { ...RUTA_UMBRALES_BASE }; guardarUmb(); M.forEach(s => s.nivel = nivel(s)); pintar(); dibujarRuta(); };
+    const rb = res.querySelector('.sar-restablecer'); if (rb) rb.onclick = () => { umb = { ...RUTA_UMBRALES_BASE }; guardarUmb(); ultimo.ventanas = null; M.forEach(s => s.nivel = nivel(s)); pintar(); dibujarRuta(); };
   }
 
   // ---------------- Informe (Word o impresión): mismos datos de la ficha
@@ -987,7 +1039,7 @@ function crearRuta(L, map, ctx) {
   function informe() {
     const { R, avisos, prob, pu, est, err } = ultimo, M = R.muestras;
     const peor = ['tierra', 'no', 'lim', 'ok', 'sd'].find(k => M.some(s => s.nivel === k)) || 'sd';
-    const n0 = v => v == null ? '–' : nf(v, 0), n1 = v => v == null ? '–' : nf(v, 1);
+    const { lib, cub } = separarProb(), n0 = v => v == null ? '–' : nf(v, 0), n1 = v => v == null ? '–' : nf(v, 1);
     const datos = [];
     if (buque) datos.push(['Buque o embarcación', buque]);
     datos.push(['Zarpe', extremo(false)]);
@@ -999,7 +1051,8 @@ function crearRuta(L, map, ctx) {
     datos.push(['Hora de zarpe', hf(R.t0) + ' (hora Chile)'], ['Velocidad', nf(R.v, 1) + ' kt'], ['Distancia mínima a la costa', margen ? nf(margen, margen % 1 ? 1 : 0) + ' mn (salvo al salir y llegar a puerto)' : 'sin margen (solo evita tierra)'],
       ['Distancia', `${nf(R.total, 1)} mn por mar` + (R.total > R.recta + 0.5 ? ` (${nf(R.recta, 1)} mn en línea recta entre los puntos marcados)` : '')],
       ['Duración estimada', nf(R.total / R.v, 1) + ' h de navegación' + (R.espera ? ` + ${nf(R.espera, 1)} h de estadía en puerto` : '')], ['Llegada estimada', hf(R.eta) + ' (hora Chile)'],
-      ['Condición más exigente', TXT[peor] + (motivos(M) ? ' · ' + motivos(M) : '')], ['Avisos vigentes cruzados', String(avisos.length)], ['Avisos probables', String(prob.length)],
+      ['Condición más exigente', TXT[peor] + txtIncompleta() + (motivos(M) ? ' · ' + motivos(M) : '')], ['Avisos', `${nAvisos(avisos.length)}${sinCob() ? '; alertas probables sin evaluar' : ` y ${nAlertas(lib.length)}`}${cub.length ? ` (${cub.length} más ya ${cub.length > 1 ? 'cubiertas' : 'cubierta'} por aviso oficial)` : ''}`],
+      ...(cobertura().length ? [['Cobertura de alertas', cobertura().join(' ')]] : []), ...(txtPron().length ? [['Cobertura del pronóstico', txtPron().join(' ')]] : []),
       ['Pronóstico', err ? 'No disponible al generar el informe' : 'Open-Meteo: viento ECMWF IFS (respaldo GFS), oleaje Météo-France']);
     if (R.sinPaso.length) datos.push(['Advertencia', 'Hay tramos sin paso por mar en la costa incorporada; revisar la traza.']);
     const sec = [], alts = ultimo.alts, selA = alts && alts.find(x => x.sel);
@@ -1048,10 +1101,10 @@ function crearRuta(L, map, ctx) {
       nota: 'Viento a 10 m; dirección de procedencia. Ola: altura significativa, período y dirección de procedencia. Hora de Chile.' });
     sec.push(avisos.length ? { titulo: 'Avisos vigentes a la hora de paso', tabla: { cab: ['Aviso', 'Zona', 'Millas de la ruta', 'Paso por la zona', 'Vigente hasta'], anchos: [1.4, 1.6, .9, 1.6, 1],
       filas: avisos.map(v => [v.a.tipo, v.z.nombre, `${n0(v.desde)} a ${n0(v.hasta)}`, `${hf(v.t1)} a ${hf(v.t2)}`, hf(v.e.fin)]) } }
-      : { titulo: 'Avisos vigentes a la hora de paso', parrafos: ['La ruta no cruza avisos vigentes a la hora de paso (radio de 3 mn).'] });
-    sec.push({ titulo: 'Avisos probables (alertas preventivas)', parrafos: prob.length ? [] : ['Sin alertas preventivas de viento (5 días) ni de marejadas (10 días) en la ruta para las fechas de paso.'],
-      tabla: { cab: ['Tipo', 'Categoría', 'Zona', 'Fecha', 'Millas de la ruta', 'Rango'], anchos: [.8, 1.2, 1.6, 1, .9, 1],
-        filas: prob.map(v => [v.tipo === 'v' ? 'Viento' : 'Marejadas', v.nom, v.zona, sarFmtDia(v.fecha + 'T12:00'), `${n0(v.desde)} a ${n0(v.hasta)}`, v.rango ? `${nf(v.rango[0], v.tipo === 'v' ? 0 : 1)} a ${nf(v.rango[1], v.tipo === 'v' ? 0 : 1)} ${v.tipo === 'v' ? 'kt' : 'm'}` : '–']) },
+      : { titulo: 'Avisos vigentes a la hora de paso', parrafos: [txtSinAvisos()] });
+    sec.push({ titulo: 'Avisos probables (alertas preventivas)', parrafos: [lib.length ? '' : txtSinProb(cub.length), ...cobertura()].filter(Boolean),
+      tabla: { cab: ['Tipo', 'Categoría', 'Zona', 'Fecha', 'Millas de la ruta', 'Rango', 'Situación'], anchos: [.8, 1.1, 1.5, .9, .9, .9, 1.1],
+        filas: [...lib, ...cub].map(v => [v.tipo === 'v' ? 'Viento' : 'Marejadas', v.nom, v.zona, sarFmtDia(v.fecha + 'T12:00'), `${n0(v.desde)} a ${n0(v.hasta)}`, v.rango ? `${nf(v.rango[0], v.tipo === 'v' ? 0 : 1)} a ${nf(v.rango[1], v.tipo === 'v' ? 0 : 1)} ${v.tipo === 'v' ? 'kt' : 'm'}` : '–', cub.includes(v) ? 'cubierta por aviso oficial' : 'adicional']) },
       nota: 'Estimación automática de MeteoIA con los criterios de la PD OPE-07 (viento) y la O.P.I. N° 1107 (marejadas); no son avisos oficiales.' });
     const fp = (t, v) => !v ? [t, 'Sin bahía SITPORT a menos de 12 mn', '–'] : [t, v.nombre, v.lista.length ? v.lista.map(r => ctx.txtSitport(r.MotivoRestriccion) + (r.NaveRecibe ? ' · ' + ctx.txtSitport(r.NaveRecibe) : '')).join(' / ') : 'Sin restricciones'];
     sec.push(pu ? { titulo: 'Puertos (SITPORT)', tabla: { cab: ['', 'Bahía', 'Restricciones'], anchos: [.6, 1.4, 4], filas: pu.lista.map(o => fp(o.rol, o.nada ? null : o)) },
@@ -1067,7 +1120,7 @@ function crearRuta(L, map, ctx) {
     return { titulo: 'Ruta de navegación' + (buque ? ' · ' + buque : ''), subtitulo: `${[corto(false), ...esc.map(e => e.nombre), corto(true)].join(' → ')} · MeteoIA · generado el ${hf(new Date())} (hora Chile)`, datos, secciones: secF };
   }
 
-  if (pagina) panel = crearPanelRuta({ L, map, card, wrap, form, res, COL, TXT, nf, escH, hf, fmtPos, causas, motivos, solElev, corto,
+  if (pagina) panel = crearPanelRuta({ L, map, card, wrap, form, res, COL, TXT, nf, escH, hf, fmtPos, causas, motivos, solElev, corto, separarProb, cobertura, sinCob, txtPron, restaurar: restaurarViaje, borrar: desdeCero,
     ultimo: () => ultimo, umb: () => umb, marcas: () => marcasPunto, radio: r => { radioPto = r; }, repintar: () => { pintar(); dibujarRuta(); },
     ventanas: () => ultimo.ventanas || (ultimo.ventanas = ventanasZarpe()), barraVentanas: caja => pintarVentanas(caja),
     usarZarpe: (t0, alt) => { form.hora.value = sarHoraLocal(t0).slice(0, 16); if (alt) altSel = alt; guardar(); calcular(); } });
@@ -1091,11 +1144,12 @@ function crearRuta(L, map, ctx) {
     else res.innerHTML = `<p class="sar-nota">${pendiente ? `Recalada: <b>${escH(pendiente.pt.n)}</b>. Falta el zarpe: búscalo y elige "Zarpe", escríbelo o márcalo en el mapa.` : 'Zarpe listo. Falta la recalada: búscala y elige "Recalada", escríbela o márcala en el mapa.'}</p>`;
   }
   function abrir(sinMarcar) {
+    if (!vistaIni) vistaIni = { c: map.getCenter(), z: map.getZoom() };
     card.hidden = false; wrap.classList.add('sar-abierto'); grupo.addTo(map); if (opc.abrMapa) grupoAbr.addTo(map); card.classList.remove('sar-minimizada');
     const lb = document.getElementById('layerBox'); if (lb && !lb.classList.contains('min')) { lb.classList.add('min'); const bt = document.getElementById('lbBtn'); if (bt) bt.textContent = '▴'; }
     ponerTipo(tipo);
-    if (pts.length >= 2) { if (!ultimo) calcular(); else { pintar(); dibujarRuta(); } } else { if (panel) panel.sinRuta(); dibujarPuntos(); if (tipo === 'coord' && sinMarcar !== true) modoMarcar(true); }
+    if (pts.length >= 2) { if (!ultimo) calcular(); else { pintar(); dibujarRuta(); } } else { if (panel) panel.sinRuta(); dibujarPuntos(); if (!pagina && tipo === 'coord' && sinMarcar !== true) modoMarcar(true); }
   }
   function cerrar() { card.hidden = true; wrap.classList.remove('sar-abierto'); modoMarcar(false); map.removeLayer(grupo); map.removeLayer(grupoAbr); }
-  return { abrir, cerrar, usarLugar, get abierto() { return !card.hidden; } };
+  return { abrir, cerrar, usarLugar, get abierto() { return !card.hidden; }, get enUso() { return pts.length > 0 || !!pz || recs.some(r => r.p); } };
 }

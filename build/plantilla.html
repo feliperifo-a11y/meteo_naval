@@ -694,12 +694,13 @@ const offline = L.layerGroup();
 const oscura = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri — Esri, HERE, Garmin, OpenStreetMap', maxZoom: 18, maxNativeZoom: 16, className: 'base-oscura' });
 // rutas.html usa la costa oscura de la portada; Desarrollo, la costa clara.
 const SOLO_RUTA = document.documentElement.classList.contains('soloRuta');
+const RUTA_PANEL = SOLO_RUTA && !document.documentElement.classList.contains('soloSAR');   // rutas.html
 for (const c of LAND) for (const poly of c.p)
   L.polygon(poly.map(decodePolyline6), SOLO_RUTA ? { pane: 'landPane', color: '#3c6e8f', weight: 0.8, fillColor: '#1a3550', fillOpacity: 1, interactive: false }
     : { pane: 'landPane', color: '#9aa6b2', weight: 0.8, fillColor: '#eceee6', fillOpacity: 1, interactive: false }).addTo(offline);
 offline.getAttribution = () => 'Costa: Natural Earth';
 (function baseMaps() {
-  const PANEL = SOLO_RUTA && !document.documentElement.classList.contains('soloSAR');
+  const PANEL = RUTA_PANEL;
   const NAMES = new Map([[oscura, 'Oscuro'], [ocean, 'Esri Océano'], [osm, 'OpenStreetMap'], [sat, 'Esri Satélite'], [offline, 'Sin conexión (costa incorporada)']]);
   const FALLBACK = [ocean, osm];
   const bs = document.getElementById('baseStatus');
@@ -1863,6 +1864,7 @@ document.getElementById('btnCapuertoValpo').onclick = () => {
 document.addEventListener('click', e => { if (!e.target.closest('.capuertos-acceso')) cerrarCapuertos(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menuCapuertos.hidden) { cerrarCapuertos(); btnCapuertos.focus(); } });
 function addLayerRow(box, key, name, sw, on, build) {
+  if (RUTA_PANEL) on = false;   // rutas.html parte sin capas; los avisos se evalúan igual en la ruta
   const def = LAYERS[key] = { lyr: null, build };
   def.set = v => { if (v) { def.lyr = def.lyr || def.build(); def.lyr.addTo(map); } else if (def.lyr) map.removeLayer(def.lyr); };
   const row = document.createElement('label');
@@ -2215,7 +2217,7 @@ setInterval(cargarDatos, 5 * 60000);                // vuelve a leer los datos p
 setInterval(async () => {
   try {
     const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
-    if (v && typeof VERSION_PAGINA !== 'undefined' && v !== VERSION_PAGINA) location.reload();
+    if (v && typeof VERSION_PAGINA !== 'undefined' && v !== VERSION_PAGINA && !(RUTA_PANEL && ruta.enUso)) location.reload();   // en rutas.html no se pierde una ruta en curso
   } catch (e) {}
 }, 5 * 60000);
 </script>

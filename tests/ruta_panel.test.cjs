@@ -32,3 +32,10 @@ test('el panel se crea solo en rutas.html y va antes que ruta.js', () => {
   assert.match(ruta, /if \(pagina\) panel = crearPanelRuta\(/);
   assert.ok(py.indexOf('leer(B / "ruta_panel.js", "").split') < py.indexOf('leer(B / "ruta.js", ""))'));
 });
+test('rutas.html parte desde cero: sin ruta guardada, sin capas y sin marcar en el mapa', () => {
+  const ruta = fs.readFileSync(path.join(__dirname, '../build/ruta.js'), 'utf8'), pl = fs.readFileSync(path.join(__dirname, '../build/plantilla.html'), 'utf8');
+  assert.match(ruta, /const g = pagina \? null : JSON\.parse\(localStorage\.getItem\('meteoia_ruta'\)/);
+  assert.match(ruta, /const guardar = \(\) => \{ if \(pagina\) return;/);
+  assert.match(ruta, /if \(!pagina && tipo === 'coord' && sinMarcar !== true\) modoMarcar\(true\)/);
+  assert.match(pl, /function addLayerRow\([^)]*\) \{\s*if \(RUTA_PANEL\) on = false;/);
+});

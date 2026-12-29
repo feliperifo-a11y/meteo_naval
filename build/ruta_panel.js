@@ -46,11 +46,12 @@ function crearPanelRuta(o) {
   const graf = perfil.querySelector('.rp-graf'), rango = perfil.querySelector('.rp-rango'), play = perfil.querySelector('.rp-play');
   // Formulario: lo esencial a la vista y el resto en Opciones avanzadas
   const adv = crear('details', 'rp-adv', '<summary>Opciones avanzadas</summary><div class="rp-adv-c"></div>'), advC = adv.querySelector('.rp-adv-c');
+  const tit = card.querySelector('.sar-cab h2');
   for (const k of ['buque', 'eslora', 'calado', 'aereo', 'margen']) advC.append(form[k].closest('label'));
   advC.append(form.querySelector('.ruta-abrir'));
   form.querySelector('button[type=submit]').before(adv);
   const volver = crear('button', 'rp-volver', 'Volver al resultado'); volver.type = 'button'; volver.hidden = true; form.append(volver);
-  volver.onclick = () => { if (ult()) { o.repintar(); estado('res'); } };
+  volver.onclick = () => { if (ult()) { o.restaurar(); o.repintar(); estado('res'); } };
   // Pestañas
   const VISTAS = [['punto', 'Punto'], ['ruta', 'Ruta'], ['avisos', 'Avisos'], ['puertos', 'Puertos'], ['abrigos', 'Abrigos'], ['zarpes', 'Zarpes'], ['mas', 'Más']];
   const alerta = crear('div', 'rp-alerta'); alerta.hidden = true; alerta.setAttribute('role', 'alert');
@@ -64,10 +65,11 @@ function crearPanelRuta(o) {
   document.getElementById('btnRutaAbrir').hidden = true;
   const bot = (t, f) => { const b = crear('button', 'btnV', t); b.type = 'button'; b.onclick = f; return b; };
   const bEd = bot('Editar ruta', () => { estado('form'); alFrente(card); }), bZa = bot('<span class="rp-lg">Comparar zarpes</span><span class="rp-co">Zarpes</span>', () => { ver('zarpes'); alFrente(card); });
+  const bBo = bot('Borrar ruta', () => { o.borrar(); alFrente(card); }); bBo.classList.add('rp-borrar'); bBo.title = 'Borra la ruta y vuelve a preguntar zarpe y recalada';
   const bEx = bot('Exportar', () => { menu.hidden = !menu.hidden; bEx.setAttribute('aria-expanded', String(!menu.hidden)); }), bMia = bot('MIA', () => { if (window.MIA) window.MIA.abrir(); });
   bZa.classList.add('az'); der.querySelector('.btnV.az:not(button)').classList.remove('az'); der.querySelector('a.btnV').textContent = '← Inicio'; bMia.title = 'Conversar con MIA, la asistente de MeteoIA';
   const menu = crear('div', 'rp-menu', '<button type="button" data-x=".ruta-word">Informe Word</button><button type="button" data-x=".ruta-pdf">Imprimir o guardar PDF</button><button type="button" data-x=".ruta-gpx">Ruta GPX</button><button type="button" data-inf="1">Elegir contenido del informe</button>'); menu.hidden = true;
-  const caja = crear('span', 'rp-exp'); caja.append(bEx, menu); der.prepend(bEd, bZa, caja, bMia);
+  const caja = crear('span', 'rp-exp'); caja.append(bEx, menu); der.prepend(bEd, bBo, bZa, caja, bMia);
   menu.onclick = e => { const b = e.target.closest('button'); if (!b) return; menu.hidden = true; bEx.setAttribute('aria-expanded', 'false');
     if (b.dataset.inf) { ver('ruta'); const d = res.querySelector('.ruta-inf-opc'); if (d) { d.open = true; d.scrollIntoView({ block: 'center' }); } return; }
     const x = res.querySelector(b.dataset.x); if (x) x.click(); };
@@ -89,7 +91,8 @@ function crearPanelRuta(o) {
     card.classList.toggle('rp-form', k === 'form'); card.classList.toggle('rp-carga', k === 'carga');
     main.classList.toggle('rp-con', !!ult()); main.classList.toggle('rp-edita', k === 'form');
     volver.hidden = !(k === 'form' && ult());
-    for (const b of [bZa, caja]) b.hidden = !ult(); bEd.hidden = !ult();
+    for (const b of [bZa, caja, bEd, bBo]) b.hidden = !ult();
+    tit.textContent = ult() ? 'Editar ruta' : '¿De qué puerto zarpa y dónde recala?';
     ctl.hidden = ley.hidden = !ult();
     if (!ult()) { h1.innerHTML = h1Base; sub.textContent = subBase; parar(); quitarBuque(); }
     aplicar(); if (k !== 'form') card.scrollTop = 0;
@@ -102,41 +105,39 @@ function crearPanelRuta(o) {
   }
   function ver(v) {
     vista = v;
-    if (card.classList.contains('rp-form') && ult()) { o.repintar(); estado('res'); } else aplicar();
+    if (card.classList.contains('rp-form') && ult()) { o.restaurar(); o.repintar(); estado('res'); } else aplicar();
     if (v === 'zarpes' && ult()) pintarZarpes();
     card.scrollTop = 0;
   }
 
   // ---------------- Tarjetas
   function pintarKpis() {
-    const { R, avisos, prob } = ult(), P = R.muestras, X = rutaExtremos(P);
-    const peor = ['tierra', 'no', 'lim', 'ok', 'sd'].find(k => P.some(s => s.nivel === k)) || 'sd', n = P.filter(s => s.nivel === peor).length;
-    const mot = o.motivos(P, true), libres = prob.filter(x => !cubierta(x)).length, conDatos = P.some(s => s.viento != null || s.ola != null);
+    const { R, avisos } = ult(), P = R.muestras, X = rutaExtremos(P);
+    const peor = ['tierra', 'no', 'lim', 'ok', 'sd'].find(k => P.some(s => s.nivel === k)) || 'sd', n = P.filter(s => s.nivel === peor).length, sd = P.filter(s => s.nivel === 'sd').length, parcial = sd > 0 && peor !== 'sd';
+    const mot = o.motivos(P, true), libres = o.separarProb().lib.length, conDatos = P.some(s => s.viento != null || s.ola != null);
     const lug = i => (i == null ? 'sin datos' : `milla ${nf(P[i].mn, 0)} · ${hf(P[i].eta)}`);
     const nv = (i, k) => (i == null ? TX.sd : causas(P[i]).includes(k) ? TX[P[i].nivel] : '');
     const v = X.viento, l = X.ola, q = X.vis;
     const F = [
       ['Llegada estimada', hf(R.eta), `${utc(R.eta)} UTC`, '', 'punto', P.length - 1],
-      ['Condición más exigente', TXT[peor][0].toUpperCase() + TXT[peor].slice(1), !conDatos ? 'sin pronóstico' : peor === 'ok' ? `en los ${P.length} puntos` : `${n} de ${P.length} puntos${mot ? ' · ' + mot : ''}`, TX[peor], 'punto', Math.max(0, P.findIndex(s => s.nivel === peor))],
+      ['Condición más exigente', TXT[peor][0].toUpperCase() + TXT[peor].slice(1) + (parcial && peor === 'ok' ? ', parcial' : ''), parcial ? `${n} de ${P.length} puntos${mot ? ' · ' + mot : ''} · ${sd} sin datos` : !conDatos ? 'sin pronóstico' : peor === 'ok' ? `en los ${P.length} puntos` : `${n} de ${P.length} puntos${mot ? ' · ' + mot : ''}`, parcial && peor === 'ok' ? TX.sd : TX[peor], 'punto', Math.max(0, P.findIndex(s => s.nivel === peor))],
       ['Ola máxima', l == null ? '–' : `${nf(P[l].ola, 1)} m · ${rutaMar(P[l].ola)}`, lug(l), nv(l, 'ola'), 'punto', l, 'o'],
       ['Viento máximo', v == null ? '–' : `${nf(P[v].viento, 0)} kt ${sarCompas(P[v].dir)}`, lug(v), nv(v, 'viento'), 'punto', v, 'v'],
       ['Visibilidad mínima', q == null ? '–' : visMn(P[q].vis), lug(q), nv(q, 'visibilidad'), 'punto', q],
-      ['Avisos al paso', avisos.length ? `${avisos.length} ${avisos.length === 1 ? 'oficial' : 'oficiales'}` : 'Ninguno oficial', libres ? `y ${libres} ${libres === 1 ? 'alerta probable' : 'alertas probables'}` : 'sin alertas probables adicionales', avisos.length ? '#ff8f8f' : '', 'avisos', null]
+      ['Avisos al paso', avisos.length ? `${avisos.length} ${avisos.length === 1 ? 'oficial' : 'oficiales'}` : 'Ninguno oficial', libres ? `y ${libres} ${libres === 1 ? 'alerta probable adicional' : 'alertas probables adicionales'}` : o.sinCob() ? 'alertas probables sin evaluar' : o.cobertura().length ? 'sin alertas en los puntos evaluados' : 'sin alertas probables adicionales', avisos.length ? '#ff8f8f' : '', 'avisos', null]
     ];
     kpis.innerHTML = F.map((f, i) => `<button type="button" data-i="${i}"${f[3] ? ` style="--rp:${f[3]}"` : ''}${i === 1 || (i === 5 && avisos.length) ? ' class="rp-borde"' : ''}><span>${f[0]}</span><b>${escH(f[1])}</b><small>${escH(f[2])}</small></button>`).join('');
     kpis.querySelectorAll('button').forEach(b => { b.onclick = () => { const f = F[+b.dataset.i]; if (f[6]) { modo = f[6]; colorear(); } if (f[5] != null) ir(f[5]); ver(f[4]); if (f[4] === 'avisos') alFrente(card); }; });
   }
-  const pasoMn = () => { const P = M(); return P.length > 1 ? Math.max(...P.slice(1).map((s, i) => s.mn - P[i].mn)) : 0; };
-  const cubierta = x => rutaProbableCubierta(x, ult().avisos, pasoMn());
+  const cubierta = x => o.separarProb().cub.includes(x);
   function pintarAlerta() {
     const u = ult(); if (!u) { alerta.hidden = true; return; }
     const A = [], sA = u.alts && u.alts.find(x => x.sel), at = sA ? sA.pasos.filter(x => x.prob.length).length : 0;
-    if (u.err) A.push('No se pudo obtener el pronóstico en la ruta.');
+    A.push(...o.txtPron(true));
     if (u.R.sinPaso.length) A.push('Hay tramos sin paso por mar: revisa la traza.');
-    if (u.R.muestras.some(s => s.fuera)) A.push('Parte de la ruta queda fuera del horizonte del pronóstico.');
     if (u.noNav && u.noNav.length) A.push(`La ruta pasa por ${u.noNav.map(x => x.q.n).join(', ')}, no navegable según el Derrotero.`);
     if (at) A.push(`${at} ${at === 1 ? 'paso requiere' : 'pasos requieren'} atención con este buque u hora.`);
-    alerta.hidden = !A.length; if (!A.length) return;
+    alerta.hidden = !A.length; if (!A.length) { alerta.innerHTML = ''; return; }
     alerta.innerHTML = A.map(t => `<div>${escH(t)}</div>`).join('') + (vista !== 'ruta' ? '<button type="button">Ver en Ruta</button>' : '');
     const b = alerta.querySelector('button'); if (b) b.onclick = () => ver('ruta');
   }
@@ -222,7 +223,7 @@ function crearPanelRuta(o) {
     // Avisos
     let bs = ''; verB.forEach((b, i) => { const X = x(b.a), w = Math.max(4, x(b.b) - X), yy = i * 19 + 2, car = Math.floor((I + W - X - 8) / 6.6); let t = ch ? b.c : b.t; if (t.length > car) t = car > 5 ? t.slice(0, car - 1) + '…' : '';
       bs += `<rect x="${f(X)}" y="${yy}" width="${f(w)}" height="15" rx="3" fill="${b.of ? '#7d2230' : '#4a3a10'}" stroke="${b.of ? '#ff7b7b' : '#f7b718'}"${b.of ? '' : ' stroke-dasharray="4 3"'}><title>${escH(b.t)}</title></rect>`; T(X + 6, yy + 12, t, '#fff', 'start', 500); });
-    if (bar.length > 6) T(I, alto + 2, `y ${bar.length - 6} más en Avisos`); if (!ch) T(0, 14, 'Avisos', '#e8f1fa', 'start', 700); if (!bar.length) T(I, 14, 'Sin avisos a la hora de paso');
+    if (bar.length > 6) T(I, alto + 2, `y ${bar.length - 6} más en Avisos`); if (!ch) T(0, 14, 'Avisos', '#e8f1fa', 'start', 700); if (!bar.length) T(I, 14, o.sinCob() ? (ch ? 'Sin avisos oficiales · alertas sin evaluar' : 'Sin avisos oficiales publicados para la hora de paso · alertas probables sin evaluar') : 'Sin avisos oficiales ni alertas a la hora de paso');
     // Horas de paso (hora de Chile) y millas
     const t0 = P[0].eta.getTime(), t1 = P[P.length - 1].eta.getTime(), hrs = (t1 - t0) / 36e5, paso = [0.25, 0.5, 1, 2, 3, 6, 12, 24, 48, 96].find(h => hrs / h <= (ch ? 4 : 9)) || 168, ms = paso * 36e5;
     const loc = Date.parse(sarHoraLocal(P[0].eta).slice(0, 16) + ':00Z') - Math.floor(t0 / 6e4) * 6e4;   // desfase de la hora de Chile
@@ -254,7 +255,7 @@ function crearPanelRuta(o) {
       zarpes.innerHTML = `<table class="rp-tz"><thead><tr><th scope="col">Zarpe</th><th scope="col">Viento máx. kt</th><th scope="col">Ola máx. m</th><th scope="col">Vis. mín. mn</th><th scope="col">Avisos</th></tr></thead><tbody>` +
         F.map((x, i) => `<tr><th scope="row"><button type="button" data-i="${i}" aria-pressed="${!!x.actual}">${x.actual ? `<em>Elegido${V.lista[0] && Math.abs(V.lista[0].t0 - x.t0) < 6e4 ? ' · ahora' : ''}</em>` : x.rot ? `<em>${x.rot}</em>` : ''}${hf(x.t0)}<small>${x.rojo ? `${x.rojo} en rojo, ` : ''}${x.amar} en amarillo${x.sd ? `, ${x.sd} sin datos` : ''}${x.noche ? ` · ${x.noche} ${x.noche === 1 ? 'paso' : 'pasos'} de noche que exigen luz` : ''}${x.noApta ? ' · excede eslora o calado' : ''}${multi && x.alt ? ' · ' + escH(x.alt.nombre) : ''}</small></button></th>` +
           td(x.vmax < 0 ? '–' : nf(x.vmax, 0), c(x.vmax, um.vientoA, um.vientoR)) + td(x.omax < 0 ? '–' : nf(x.omax, 1), c(x.omax, um.olaA, um.olaR)) + td(x.vmin == null ? '–' : visMn(x.vmin).replace(' mn', ''), x.vmin == null ? '' : c(x.vmin / 1852, um.visA, um.visR, true)) + td(x.avisos, x.avisos ? '#ff9a9a' : '') + '</tr>').join('') +
-        `</tbody></table><div class="rp-barra"></div><p class="sar-nota">Elige un zarpe para recalcular la ruta. La comparación muestra valores según el pronóstico y los umbrales; no califica ninguna ventana como segura.</p>`;
+        `</tbody></table><div class="rp-barra"></div><p class="sar-nota">Elige un zarpe para recalcular la ruta. La comparación muestra valores según el pronóstico y los umbrales; no califica ninguna ventana como segura. En los próximos días pueden publicarse nuevos avisos.</p>`;
       zarpes.querySelectorAll('.rp-tz button').forEach(b => { b.onclick = () => { const x = F[+b.dataset.i]; if (!x.actual) o.usarZarpe(x.t0, x.alt && x.alt.id); }; });
       o.barraVentanas(zarpes.querySelector('.rp-barra'));
     }, 20);
@@ -263,9 +264,9 @@ function crearPanelRuta(o) {
   // ---------------- Entradas desde ruta.js
   let previo = null, consulta = new Date();
   return {
-    estado, ir, sinRuta: () => { previo = null; estado('form'); },
-    cargando: auto => { parar(); if (!auto) estado('carga'); },
-    listo: auto => { if (!auto) { estado('res'); if (vista === 'zarpes') pintarZarpes(); if (angosta()) alFrente(wrap); } else estado(card.classList.contains('rp-form') ? 'form' : 'res'); },
+    estado, ir, sinRuta: () => { previo = null; vista = 'punto'; modo = 'sem'; pie.innerHTML = ''; estado('form'); },
+    cargando: () => { parar(); estado('carga'); },
+    listo: () => { estado('res'); if (vista === 'zarpes') pintarZarpes(); if (angosta()) alFrente(wrap); },
     pintar: () => {
       const u = ult(); if (u.R !== previo) { previo = u.R; consulta = new Date(); const X = rutaExtremos(u.R.muestras); sel = X.ola != null ? X.ola : 0; }   // parte en el punto de mayor ola
       const n = res.querySelector('[data-v=pie]'); if (n) { pie.innerHTML = ''; pie.append(n); n.hidden = false; pie.append(crear('p', 'sar-nota', `Pronóstico consultado el ${hf(consulta)} (${utc(consulta)} UTC). Viento, racha y visibilidad: ECMWF IFS (CC-BY-4.0), con GFS de respaldo; oleaje: Météo-France; vía Open-Meteo. Avisos: DIRECTEMAR.`)); }
