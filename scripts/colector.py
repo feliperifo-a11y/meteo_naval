@@ -537,7 +537,7 @@ LUGARES = {
     # Sur y austral
     "MAULLIN": 41.62, "CARELMAPU": 41.75, "FAROCORONA": 41.8, "PUNTACORONA": 41.8, "CANALCHACAO": 41.8,
     "ANCUD": 41.87, "PUERTOMONTT": 41.47, "CALBUCO": 41.77, "CASTRO": 42.48, "CHAITEN": 42.92, "QUELLON": 43.12,
-    "GUAFO": 43.6, "MELINKA": 43.9, "PUERTOAYSEN": 45.4, "CHACABUCO": 45.47, "ANNAPINK": 45.8, "GOLFODEPENAS": 47.1,
+    "DESERTORES": 42.7, "GUAFO": 43.6, "MELINKA": 43.9, "GUAMBLIN": 44.85, "PUERTOAYSEN": 45.4, "CHACABUCO": 45.47, "ANNAPINK": 45.8, "GOLFODEPENAS": 47.1,
     "FAROSANPEDRO": 47.72, "ISLASANPEDRO": 47.72,
     "PUERTONATALES": 51.73, "EVANGELISTAS": 52.4, "PUNTAARENAS": 53.15, "PUERTOWILLIAMS": 54.93,
     "CABODEHORNOS": 55.98, "DIEGORAMIREZ": 56.5,
@@ -601,6 +601,18 @@ def ubicar(nombre: str):
     if m - n < 0.3:                     # un solo lugar: franja de ±0,15° alrededor
         n, m = n - 0.15, m + 0.15
     return "banda", (n, m)
+
+
+def extremo_perdido(nombre: str) -> bool:
+    """El sector va de un lugar a otro ("Faro Corona a Isla Guamblin") y uno de los dos no está en el nomenclátor.
+
+    ubicar() devuelve entonces una franja de 0,3° en torno al lugar conocido, que deja sin cubrir casi todo el sector.
+    """
+    u = ubicar(nombre)
+    if not u or u[0] != "banda" or u[1][1] - u[1][0] > 0.31:
+        return False
+    extremos = [x for x in re.split(r"\s+(?:A|HASTA)\s+", nombre.strip(), flags=re.I) if x.strip()]
+    return len(extremos) > 1 and any(ubicar(x) is None for x in extremos)
 
 
 # ============================================================ Lectura de avisos
@@ -885,11 +897,14 @@ def leer_aviso_general(t: str, sector: str, ref: datetime, geo: Geo):
         u = ubicar(m.group(1))
         if not u or u[0] != "banda": continue
         cuerpo = pron[m.end(): partes[i + 1].start() if i + 1 < len(partes) else len(pron)]
+        if extremo_perdido(m.group(1)):
+            zonas = []; break                          # mejor el sector completo del aviso que una franja angosta
         zonas.append({"nombre": titulo(m.group(1)), "desde": iso(desde), "hasta": iso(hasta),
                       "detalle": resumen_corto(cuerpo, 260), **geo.zona("sector", lat_n=u[1][0], lat_s=u[1][1], interiores=es_interior(m.group(1)))})
     if not zonas:
         linea_a = seccion(tl, r"A\.\s*-?", [r"V[AÁ]LID", r"\bB\.\s*-"])
-        u = ubicar(sector) or ubicar(linea_a)
+        nombre = next((x for x in (sector, linea_a) if ubicar(x) and not extremo_perdido(x)), None)
+        u = ubicar(nombre) if nombre else None         # sin ubicación confiable queda "por revisar", nunca una franja errada
         if u:
             g = geo.zona("circulo", centro=u[1], radio=1.0) if u[0] == "circulo" else geo.zona("sector", lat_n=u[1][0], lat_s=u[1][1], interiores=es_interior(sector))
             zonas.append({"nombre": sector, "desde": iso(desde), "hasta": iso(hasta), "detalle": resumen_corto(pron, 300), **g})

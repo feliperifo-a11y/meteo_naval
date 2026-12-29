@@ -95,6 +95,18 @@ function sarFmtHora(iso) { return iso.slice(11, 16); }
 function sarFmtDia(iso) { return new Date(iso.slice(0, 10) + 'T12:00:00').toLocaleDateString('es-CL', { weekday: 'short', day: '2-digit', month: 'short' }).replace(/\./g, ''); }
 function sarCompas(g) { return g == null ? '–' : ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(((g % 360) + 360) % 360 / 22.5) % 16]; }
 
+// Avisos que cubren la posición (o pasan a menos de 5 mn) y, aparte, los publicados sin zona: el lector no pudo interpretar
+// el documento, así que no se sabe si alcanzan la posición. Nunca se omiten en silencio.
+function sarAvisosEn(lat, lon, lista, estado, ahora) {
+  const avisos = [], sinZona = [];
+  for (const { a } of lista) {
+    const zonas = (a.zonas || []).filter(z => z.geom);
+    if (!zonas.length) { sinZona.push(a); continue; }
+    for (const z of zonas) { const e = estado(z, ahora); if (e.k !== 'X' && sarCercaGeom(lat, lon, z.geom, 5)) avisos.push({ a, z, e }); }
+  }
+  return { avisos, sinZona };
+}
+
 // Fases de emergencia según la Directiva SAR 2021 (Ord. N° 12600/287, anexo A, sección IV.B).
 const SAR_FASES = {
   incertidumbre: { nombre: 'Incertidumbre', sigla: 'INCERFA', color: '#d9a400', def: 'Existen dudas acerca de la seguridad de una aeronave o de un buque y de las personas a bordo.' },
@@ -145,11 +157,28 @@ function crearCasoSAR(L, map, ctx) {
     <form class="sar-form"><label>Latitud<input name="lat" placeholder="36 30,0 S" autocomplete="off"></label><label>Longitud<input name="lon" placeholder="73 24,0 W" autocomplete="off"></label>
     <label>Hora del incidente (hora local)<input name="hora" type="datetime-local"></label><button type="submit">Analizar</button><button type="button" class="sar-elegir">Elegir en el mapa</button><button type="button" class="sar-borrar">Borrar caso</button></form>
     <p class="sar-ayuda">Pulsa "Elegir en el mapa" y luego la posición, o escribe las coordenadas (grados y minutos o decimales; S y W por defecto). Mientras eliges, las capas del mapa se ocultan y vuelven al marcar el punto. Los casos quedan guardados en este navegador y se ven también en el mapa principal; los marcadores se pueden arrastrar.</p>
+    <button type="button" class="sar-volver">← Volver al cuadro ambiental</button>
     <div class="sar-res" aria-live="polite"></div>`;
   // La ficha va sobre el mapa, como panel lateral (en pantallas angostas, como panel inferior).
   const wrap = document.getElementById('mapWrap');
   wrap.appendChild(card);
   L.DomEvent.disableClickPropagation(card); L.DomEvent.disableScrollPropagation(card);
+  // La deriva, el área probable y el plan de búsqueda se abren con un botón propio, fuera de la ficha: la misma ficha tiene
+  // dos vistas (cuadro ambiental y deriva) que comparten el caso, la posición y la hora del incidente.
+  const btnDeriva = document.createElement('button');
+  btnDeriva.type = 'button'; btnDeriva.className = 'sar-btn-deriva'; btnDeriva.setAttribute('aria-pressed', 'false');
+  btnDeriva.title = 'Deriva y dátum, área de búsqueda probable por ensemble y plan de búsqueda del caso';
+  btnDeriva.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.500" cy="19" r="2" fill="currentColor"/><path d="M6.500 17.500C9 15 8 12 12 11.500" stroke-dasharray="2.500 3"/><ellipse cx="16.500" cy="8.500" rx="6" ry="4.500" transform="rotate(-35 16.500 8.500)"/></svg><span>Deriva y área de búsqueda</span>';
+  wrap.appendChild(btnDeriva); L.DomEvent.disableClickPropagation(btnDeriva);
+  function ponerVista(v) {
+    const der = v === 'deriva', cambia = card.classList.contains('sar-vista-deriva') !== der;
+    card.classList.toggle('sar-vista-deriva', der); btnDeriva.setAttribute('aria-pressed', String(der));
+    card.querySelector('.sar-cab h2').textContent = der ? 'Caso SAR · deriva y área de búsqueda' : 'Caso SAR · cuadro ambiental';
+    if (cambia) card.scrollTop = 0;
+  }
+  function abrirDeriva() { if (card.hidden) abrir(); if (!eligiendo) { card.classList.remove('sar-minimizada'); card.querySelector('.sar-min').textContent = '▾'; } ponerVista('deriva'); }
+  btnDeriva.onclick = abrirDeriva;
+  card.querySelector('.sar-volver').onclick = () => ponerVista('cuadro');
   const grupoMapa = L.layerGroup().addTo(map);
   const form = card.querySelector('.sar-form'), res = card.querySelector('.sar-res'), lista = card.querySelector('.sar-lista'), nombre = card.querySelector('.sar-nombre');
   // Instrucción al elegir: en pantallas táctiles, "Toca" y botón Cancelar (no hay tecla Esc).
@@ -264,7 +293,7 @@ function crearCasoSAR(L, map, ctx) {
     if (!map.hasLayer(capaCaso) && casos.length) { capaCaso.addTo(map); const ch = document.getElementById('chk_caso_sar'); if (ch) ch.checked = true; }
   }
   // Cerrar la ficha no borra los casos: los puntos quedan en el mapa como una capa más.
-  function cerrar() { card.hidden = true; wrap.classList.remove('sar-abierto'); modoElegir(false); grupoMapa.clearLayers(); grupoEns.clearLayers(); grupoBus.clearLayers(); grupoAbrigos.clearLayers(); abrigoSel.clearLayers(); borrador = null; casos.forEach(pintarMarca); }
+  function cerrar() { ponerVista('cuadro'); card.hidden = true; wrap.classList.remove('sar-abierto'); modoElegir(false); grupoMapa.clearLayers(); grupoEns.clearLayers(); grupoBus.clearLayers(); grupoAbrigos.clearLayers(); abrigoSel.clearLayers(); borrador = null; casos.forEach(pintarMarca); }
   const btnBorrar = card.querySelector('.sar-borrar');
   btnBorrar.onclick = () => {
     if (!caso()) { if (borrador) { borrador = null; modoElegir(false); abrir(); } return; }
@@ -350,11 +379,8 @@ function crearCasoSAR(L, map, ctx) {
       .map(s => ({ s, mn: sarMillas([lat, lon], [s.lat, s.lon]) })).sort((x, y) => x.mn - y.mn).slice(0, 3);
     out.boyas = ctx.boyas().filter(b => b.ultimo && ctx.evaluarBoya(b, ahora).k === 'ok')
       .map(b => ({ b, mn: sarMillas([lat, lon], [b.lat, b.lon]) })).sort((x, y) => x.mn - y.mn).slice(0, 2);
-    out.avisos = [];
-    for (const { a } of ctx.avisos()) for (const z of a.zonas || []) {
-      const e = ctx.estadoAviso(z, ahora); if (e.k === 'X' || !z.geom) continue;
-      if (sarCercaGeom(lat, lon, z.geom, 5)) out.avisos.push({ a, z, e });
-    }
+    Object.assign(out, sarAvisosEn(lat, lon, ctx.avisos(), ctx.estadoAviso, ahora));
+    out.listo = ctx.datosListos ? ctx.datosListos() : true;
     return out;
   }
 
@@ -366,9 +392,36 @@ function crearCasoSAR(L, map, ctx) {
     let d = null, err = null;
     try { d = await datosPunto(lat, lon); } catch (e) { err = e; }
     if (yo !== token) return;
+    Object.assign(env, entorno(lat, lon));   // los avisos y estaciones pudieron terminar de cargar mientras se esperaba el pronóstico
     ultimo = { lat, lon, env, d };
     pintar();
     if (err) res.insertAdjacentHTML('afterbegin', '<p class="sar-error">No se pudo obtener el pronóstico en la posición. Se muestran solo los datos de la plataforma.</p>');
+  }
+
+  function bloqueObservaciones(env) {
+    return `<div class="sar-blq sar-obs"><h3>Observaciones cercanas</h3>` +
+      (env.estaciones.length ? env.estaciones.map(({ s, mn }) => `<p><b>${escH(ctx.nombreEst(s))}</b> · ${Math.round(mn)} mn<br>${s.vel != null ? nf(s.vel, 0) + ' kt' : '–'} ${s.dirG != null ? sarCompas(s.dirG) : ''}${s.temp != null ? ' · ' + nf(s.temp, 1) + ' °C' : ''} · ${(t => t ? t.toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false }) + ' h' : '')(ctx.evaluar(s, Date.now()).t)}</p>`).join('') : '<p>Sin estaciones operativas cercanas.</p>') +
+      env.boyas.map(({ b, mn }) => `<p><b>Boya ${escH(b.nombre)}</b> · ${Math.round(mn)} mn<br>${b.ultimo.hsig != null ? 'Hs ' + nf(b.ultimo.hsig, 1) + ' m' : ''}${b.ultimo.tp != null ? ' · Tp ' + nf(b.ultimo.tp, 0) + ' s' : ''}${b.ultimo.tw != null ? ' · agua ' + nf(b.ultimo.tw, 1) + ' °C' : ''}</p>`).join('') + '</div>';
+  }
+  function bloqueAvisos(env) {
+    const f = d => d.toLocaleString('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+    const doc = a => /^https?:\/\//.test(a.url || '') ? `<br><a href="${escH(a.url)}" target="_blank" rel="noopener noreferrer">Ver documento ↗</a>` : '';
+    let h = '<div class="sar-blq sar-avisos"><h3>Avisos en la posición</h3>';
+    if (!env.listo) return h + '<p class="sar-cargando">Cargando avisos…</p></div>';
+    h += env.avisos.map(({ a, z, e }) => `<p><span class="sar-pill sar-${e.k}">${e.txt}</span> <b>${escH(a.tipo)}</b><br>${escH(z.nombre)}${z.detalle ? `<br>${escH(z.detalle)}` : ''}<br><small>${f(e.ini)} → ${f(e.fin)} (hora de Chile)</small>${doc(a)}</p>`).join('');
+    if (!env.avisos.length) h += env.sinZona.length ? '<p>Ningún aviso con zona definida cubre la posición (radio de 5 mn), pero hay avisos por revisar:</p>'
+      : '<p>No hay avisos vigentes ni próximos que cubran la posición (radio de 5 mn).</p>';
+    if (env.sinZona.length) h += `<div class="sar-av-revisar"><p><b>Por revisar: ${env.sinZona.length === 1 ? 'un aviso publicado' : env.sinZona.length + ' avisos publicados'} sin zona ni vigencia legibles.</b> MeteoIA no puede determinar si ${env.sinZona.length === 1 ? 'alcanza' : 'alcanzan'} la posición; verifica en el documento oficial.</p>`
+      + env.sinZona.map(a => `<p><span class="sar-pill sar-R">Por revisar</span> <b>${escH(a.tipo)}</b><br>${escH(a.sector || 'Sector sin identificar')}${doc(a)}</p>`).join('') + '</div>';
+    return h + '</div>';
+  }
+  // Al releer los datos publicados se actualizan estos dos bloques sin redibujar la ficha, para no interrumpir lo que se escribe.
+  function datosActualizados() {
+    if (!ultimo) return;
+    const env = ultimo.env, primera = !env.listo;
+    Object.assign(env, entorno(ultimo.lat, ultimo.lon));
+    if (primera && !card.contains(document.activeElement)) { pintar(); return; }
+    for (const [sel, html] of [['.sar-avisos', bloqueAvisos(env)], ['.sar-obs', bloqueObservaciones(env)]]) { const b = res.querySelector(sel); if (b) b.outerHTML = html; }
   }
 
   function pintar() {
@@ -414,26 +467,22 @@ function crearCasoSAR(L, map, ctx) {
       html += bloqueSupervivencia(mval('sea_surface_temperature', i0), transcurrido);
     }
     // 4. Observaciones cercanas
-    html += `<div class="sar-blq"><h3>Observaciones cercanas</h3>` +
-      (env.estaciones.length ? env.estaciones.map(({ s, mn }) => `<p><b>${escH(ctx.nombreEst(s))}</b> · ${Math.round(mn)} mn<br>${s.vel != null ? nf(s.vel, 0) + ' kt' : '–'} ${s.dirG != null ? sarCompas(s.dirG) : ''}${s.temp != null ? ' · ' + nf(s.temp, 1) + ' °C' : ''} · ${(t => t ? t.toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false }) + ' h' : '')(ctx.evaluar(s, Date.now()).t)}</p>`).join('') : '<p>Sin estaciones operativas cercanas.</p>') +
-      env.boyas.map(({ b, mn }) => `<p><b>Boya ${escH(b.nombre)}</b> · ${Math.round(mn)} mn<br>${b.ultimo.hsig != null ? 'Hs ' + nf(b.ultimo.hsig, 1) + ' m' : ''}${b.ultimo.tp != null ? ' · Tp ' + nf(b.ultimo.tp, 0) + ' s' : ''}${b.ultimo.tw != null ? ' · agua ' + nf(b.ultimo.tw, 1) + ' °C' : ''}</p>`).join('') + '</div>';
+    html += bloqueObservaciones(env);
     // 4b. Abrigos del Derrotero (se completa al cargar los lugares)
     html += `<div class="sar-blq sar-abrigos"><h3>Abrigos cercanos (Derrotero)</h3><p class="sar-cargando">Buscando caletas y fondeaderos…</p></div>`;
     // 5. Avisos
-    html += `<div class="sar-blq"><h3>Avisos en la posición</h3>` + (env.avisos.length ? env.avisos.map(({ a, z, e }) =>
-      `<p><span class="sar-pill sar-${e.k}">${e.txt}</span> <b>${escH(a.tipo)}</b><br>${escH(z.nombre)}<br><small>${e.ini.toLocaleString('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })} → ${e.fin.toLocaleString('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}</small></p>`).join('')
-      : '<p>No hay avisos vigentes ni próximos que cubran la posición (radio de 5 mn).</p>') + '</div>';
+    html += bloqueAvisos(env);
     html += '</div>';
-    // 6. Deriva y dátum
-    let deriva = null;
-    if (h) { deriva = calcularDeriva(lat, lon, h, mh, horaAhora); html += bloqueDeriva(deriva); html += bloqueEnsemble(lat, lon, deriva); busCtx = { lat, lon, d: deriva, h, mh, env, i0 }; html += bloqueBusqueda(); } else busCtx = null;
+    // 6. Deriva, área probable y plan de búsqueda: vista propia, se abre con el botón externo
+    let deriva = null, htmlDeriva = '<p class="sar-error">Sin pronóstico en la posición no se puede calcular la deriva.</p>';
+    if (h) { deriva = calcularDeriva(lat, lon, h, mh, horaAhora); busCtx = { lat, lon, d: deriva, h, mh, env, i0 }; htmlDeriva = bloqueDeriva(deriva) + bloqueEnsemble(lat, lon, deriva) + bloqueBusqueda(); } else busCtx = null;
     // 7. Ventanas de operación
     if (h) html += ventanas(h, mh, i0, d.a.daily || {});
     // 8. Borrador de SITREP
     if (h) html += bloqueSitrep();
     html += `<p class="sar-nota">Fuentes: pronóstico puntual Open-Meteo (ECMWF IFS 9 km y NOAA GFS para viento, ráfaga y visibilidad; Météo-France para oleaje, temperatura del agua y corriente), observaciones y avisos de MeteoIA.
       Herramienta de apoyo en validación: no reemplaza los procedimientos SAR, los avisos oficiales ni las herramientas de planificación de búsqueda.</p>`;
-    res.innerHTML = html;
+    res.innerHTML = `<div class="sar-parte-cuadro">${html}</div><div class="sar-parte-deriva">${htmlDeriva}</div>`;
     derroteroCargar().then(() => {
       const b = res.querySelector('.sar-abrigos'); if (!b || ultimo?.lat !== lat || ultimo?.lon !== lon) return;
       const A = derroteroCerca([lat, lon], 30, true, 6);
@@ -1017,5 +1066,5 @@ function crearCasoSAR(L, map, ctx) {
     return html;
   }
 
-  return { abrir, cerrar, capa: capaCaso, hayCaso: () => casos.length > 0, seleccionar: id => seleccionar(id, true) };
+  return { abrir, abrirDeriva, verCuadro: () => ponerVista('cuadro'), btnDeriva, datosActualizados, cerrar, capa: capaCaso, hayCaso: () => casos.length > 0, seleccionar: id => seleccionar(id, true) };
 }
