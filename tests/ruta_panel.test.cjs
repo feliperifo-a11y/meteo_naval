@@ -39,3 +39,11 @@ test('rutas.html parte desde cero: sin ruta guardada, sin capas y sin marcar en 
   assert.match(ruta, /if \(!pagina && tipo === 'coord' && sinMarcar !== true\) modoMarcar\(true\)/);
   assert.match(pl, /function addLayerRow\([^)]*\) \{\s*if \(RUTA_PANEL\) on = false;/);
 });
+test('carriles: los avisos que se superponen no comparten fila', () => {
+  assert.deepEqual(m.rutaCarriles([{ a: 0, b: 112 }, { a: 84, b: 250 }, { a: 119, b: 250 }]), [0, 1, 0]);
+  assert.deepEqual(m.rutaCarriles([]), []);
+});
+test('la curva pasa por los puntos y no sobrepasa los valores calculados', () => {
+  const p = [[0, 10], [10, 30], [20, 30], [30, 5], [40, 5]], n = m.rutaCurva(p).match(/-?[\d.]+/g).map(Number), ys = n.filter((_, i) => i % 2);
+  assert.ok(Math.max(...ys) <= 30 && Math.min(...ys) >= 5); assert.equal(m.rutaCurva([]), ''); assert.equal(m.rutaCurva([[1, 2]]), 'M1.0 2.0');
+});

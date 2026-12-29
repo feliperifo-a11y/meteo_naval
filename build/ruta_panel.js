@@ -26,6 +26,19 @@ function rutaExtremos(M) {
 }
 const rutaMar = h => (h == null ? '' : h < 0.5 ? 'rizada' : h < 1.25 ? 'marejadilla' : h < 2.5 ? 'marejada' : h < 4 ? 'gruesa' : h < 6 ? 'muy gruesa' : 'sobre 6 m');
 
+// Reparte tramos [a, b] en carriles para que no se superpongan; devuelve el carril de cada uno.
+function rutaCarriles(L) {
+  const fin = [], car = L.map(() => 0);
+  L.map((b, i) => [b, i]).sort((p, q) => p[0].a - q[0].a).forEach(([b, i]) => { let c = fin.findIndex(f => f <= b.a); if (c < 0) c = fin.length; fin[c] = b.b; car[i] = c; });
+  return car;
+}
+// Curva suave monótona (Fritsch-Carlson): pasa por todos los puntos y no crea máximos ni mínimos entre ellos.
+function rutaCurva(p) {
+  const f = v => v.toFixed(1), n = p.length; if (!n) return ''; if (n === 1) return `M${f(p[0][0])} ${f(p[0][1])}`;
+  const d = p.slice(1).map((q, i) => (q[0] > p[i][0] ? (q[1] - p[i][1]) / (q[0] - p[i][0]) : 0)), m = p.map((_, i) => (i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i])));
+  return `M${f(p[0][0])} ${f(p[0][1])}` + p.slice(1).map((q, i) => { const a = p[i], h = (q[0] - a[0]) / 3; return h > 0 ? `C${f(a[0] + h)} ${f(a[1] + m[i] * h)} ${f(q[0] - h)} ${f(q[1] - m[i + 1] * h)} ${f(q[0])} ${f(q[1])}` : `L${f(q[0])} ${f(q[1])}`; }).join('');
+}
+
 function crearPanelRuta(o) {
   const { L, map, card, wrap, form, res, COL, TXT, nf, escH, hf, fmtPos, causas } = o;
   const crear = (tag, clase, html) => { const e = document.createElement(tag); e.className = clase || ''; if (html != null) e.innerHTML = html; return e; };
@@ -38,12 +51,14 @@ function crearPanelRuta(o) {
 
   // ---------------- Estructura
   const kpis = crear('section', 'rp-kpis'); kpis.setAttribute('aria-label', 'Resumen de la ruta');
-  const perfil = crear('section', 'rp-perfil', `<div class="rp-pcab"><h2>Perfil a la hora de paso</h2><span>Línea segmentada: racha. Flechas: hacia dónde sopla el viento. Umbrales en amarillo y rojo.</span><button type="button" class="rp-play">Recorrer la ruta</button></div>
+  const perfil = crear('section', 'rp-perfil', `<div class="rp-pcab"><div><h2>Perfil meteorológico a la hora de paso</h2><p>Pronóstico a lo largo de la ruta calculada, en hora de Chile</p></div><button type="button" class="rp-play">▶ Recorrer ruta</button><button type="button" class="rp-rest" title="Detiene el recorrido y vuelve al zarpe">↺ Restablecer</button></div>
+    <div class="rp-chips"></div><div class="rp-leyp"><span><i class="m"></i>Viento medio</span><span><i class="r"></i>Racha</span><span><i class="a"></i>Umbral de precaución</span><span><i class="d"></i>Umbral desfavorable</span><span>Flechas: hacia dónde sopla el viento</span></div>
     <div class="rp-graf"></div><input type="range" class="rp-rango" min="0" step="1" aria-label="Posición a lo largo de la ruta">`);
   const pie = crear('footer', 'rp-pie');
   main.append(kpis, card, perfil, pie);
   card.classList.add('rp-form');
-  const graf = perfil.querySelector('.rp-graf'), rango = perfil.querySelector('.rp-rango'), play = perfil.querySelector('.rp-play');
+  const graf = perfil.querySelector('.rp-graf'), rango = perfil.querySelector('.rp-rango'), play = perfil.querySelector('.rp-play'), chips = perfil.querySelector('.rp-chips');
+  perfil.querySelector('.rp-rest').onclick = () => { parar(); ir(0); };
   // Formulario: lo esencial a la vista y el resto en Opciones avanzadas
   const adv = crear('details', 'rp-adv', '<summary>Opciones avanzadas</summary><div class="rp-adv-c"></div>'), advC = adv.querySelector('.rp-adv-c');
   const tit = card.querySelector('.sar-cab h2');
@@ -167,11 +182,11 @@ function crearPanelRuta(o) {
     buque = L.marker(s.p, { interactive: false, keyboard: false, zIndexOffset: 3000, icon: L.divIcon({ className: 'rp-buque', iconSize: [38, 38], iconAnchor: [19, 19], html: `<svg viewBox="-19 -19 38 38" width="38" height="38" aria-hidden="true"><circle r="17" fill="#22d3ee" fill-opacity=".2" stroke="#22d3ee" stroke-width="1.6"/><path d="M0 -11 L7 9 L0 5 L-7 9 Z" fill="#fff" stroke="#00101f" stroke-width="1.4" transform="rotate(${Math.round(s.rumbo || 0)})"/></svg>` }) }).addTo(map);
     if (reloj && !map.getBounds().contains(s.p)) map.panTo(s.p);
   }
-  function parar() { clearInterval(reloj); reloj = null; play.textContent = 'Recorrer la ruta'; }
+  function parar() { clearInterval(reloj); reloj = null; play.textContent = '▶ Recorrer ruta'; }
   play.onclick = () => {
     if (reloj) { parar(); return; }
     if (sel >= M().length - 1) ir(0);
-    play.textContent = 'Detener'; reloj = setInterval(() => { if (!ult() || sel >= M().length - 1) parar(); else ir(sel + 1); }, 400);
+    play.textContent = '❚❚ Detener'; reloj = setInterval(() => { if (!ult() || sel >= M().length - 1) parar(); else ir(sel + 1); }, 400);
   };
   rango.oninput = () => { parar(); ir(+rango.value); };
 
@@ -192,50 +207,97 @@ function crearPanelRuta(o) {
   }
   map.on('zoomend', tamano);
 
-  // ---------------- Perfil: avisos, viento, ola y visibilidad por milla y hora de paso
+  // ---------------- Perfil: avisos, viento, ola, visibilidad y condición por tramo, por milla y hora de paso
+  const CP = { viento: '#4aa8ff', ola: '#22d3ee', vis: '#c9a6ff' };
+  const ICO = { viento: 'M2 9h12a3 3 0 1 0-3-3M2 14h17a3 3 0 1 1-3 3M2 19h8a2.5 2.5 0 1 1-2.5 2.5', ola: 'M2 8q3-4 6 0t6 0 6 0M2 14q3-4 6 0t6 0 6 0M2 20q3-4 6 0t6 0 6 0', vis: 'M1 13q11-13 22 0q-11 13-22 0zM15.500 13a3.500 3.500 0 1 1-7 0a3.500 3.500 0 1 1 7 0' };
+  const icono = k => `<path d="${ICO[k]}" fill="none" stroke="${CP[k]}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const visR = v => (v == null ? null : Math.min(v / 1852, 10));
+  function pintarChips() {
+    const P = M(), F = [['viento', 'Viento', P.map(s => s.viento), v => `${nf(v, 0)} kt`], ['ola', 'Oleaje', P.map(s => s.ola), v => `${nf(v, 1)} m`], ['vis', 'Visibilidad', P.map(s => s.vis), visMn]];
+    chips.innerHTML = F.map(([k, t, L, fm]) => { const V = L.filter(v => v != null), r = f => (V.length ? fm(f(...V)) : '–'); return `<div><svg viewBox="0 0 24 26" width="26" height="28" aria-hidden="true">${icono(k)}</svg><b>${t}</b><span>Máx. <strong>${r(Math.max)}</strong></span><span>Mín. <strong>${r(Math.min)}</strong></span></div>`; }).join('');
+  }
   function pintarPerfil() {
-    const u = ult(); if (!u) return; const P = u.R.muestras, um = o.umb(), ancho = Math.max(280, graf.clientWidth || 900), ch = ancho < 700, I = ch ? 34 : 116, D = ch ? 10 : 34, W = ancho - I - D;
-    const tot = Math.max(0.1, P[P.length - 1].mn), x = mn => I + mn / tot * W, f = v => v.toFixed(1);
-    const bar = u.avisos.map(v => ({ of: 1, a: v.desde, b: v.hasta, t: `${v.a.tipo.replace(/^Aviso de (.)/i, (_, c) => c.toUpperCase())} · ${v.z.nombre}`, c: v.a.tipo })).concat(u.prob.filter(v => !cubierta(v)).map(v => ({ a: v.desde, b: v.hasta, t: `Probable: ${v.nom} · ${v.zona}`, c: 'Probable' })));
-    const verB = bar.slice(0, 6), alto = verB.length * 19 + (bar.length > 6 ? 16 : 0), y0 = alto + 22;
-    const mx = (k, b) => Math.max(b, ...P.map(s => s[k] || 0));
-    const C = [{ k: 'viento', t: 'Viento', u: 'kt', c: '#7fb6ff', h: 82, max: Math.max(mx('viento', um.vientoR * 1.15), mx('rafaga', 0)) * 1.04, um: [[um.vientoA, 0], [um.vientoR, 1]], v: s => s.viento },
-      { k: 'ola', t: 'Ola', u: 'm', c: '#22d3ee', h: 66, max: mx('ola', um.olaR * 1.15) * 1.04, um: [[um.olaA, 0], [um.olaR, 1]], v: s => s.ola },
-      { k: 'vis', t: 'Visibilidad', u: 'mn', c: '#d6c4ff', h: 52, max: 11, um: [[um.visA, 0]], v: s => (s.vis == null ? null : Math.min(s.vis / 1852, 10)) }];
-    let y = y0, g = '', tx = ''; const T = (X, Yy, t, c, a, w) => { tx += `<text x="${f(X)}" y="${f(Yy)}" fill="${c || '#a9bdd3'}" text-anchor="${a || 'start'}" font-weight="${w || 400}">${escH(t)}</text>`; };
-    const camino = (fn, Y) => { let d = '', on = false; P.forEach(s => { const v = fn(s); if (v == null) { on = false; return; } d += `${on ? 'L' : 'M'}${f(x(s.mn))} ${f(Y(v))}`; on = true; }); return d; };
-    C.forEach((q, n) => {
-      const base = y + q.h; q.Y = v => base - Math.max(0, Math.min(v, q.max)) / q.max * (q.h - 8);
-      g += `<line x1="${I}" x2="${I + W}" y1="${base}" y2="${base}" stroke="#2f5b88"/>`;
-      q.um.forEach(([v, r]) => { if (v > q.max) return; g += `<line x1="${I}" x2="${I + W}" y1="${f(q.Y(v))}" y2="${f(q.Y(v))}" stroke="${r ? '#ff5a5a' : '#f7b718'}" stroke-dasharray="4 4" stroke-opacity=".8"/>`; T(I - 6, q.Y(v) + 4, nf(v, v % 1 ? 1 : 0), r ? '#ff9a9a' : '#f7b718', 'end'); });
-      if (n === 0) g += `<path d="${camino(s => s.rafaga, q.Y)}" fill="none" stroke="${q.c}" stroke-width="1.5" stroke-dasharray="3 3"/>`;
-      g += `<path d="${camino(q.v, q.Y)}" fill="none" stroke="${q.c}" stroke-width="2.5" stroke-linejoin="round"/>`;
-      if (ch) T(I + 4, y + 2, `${q.t} (${q.u})`, q.c, 'start', 600); else { T(0, y + q.h / 2 + 2, q.t, q.c, 'start', 700); T(0, y + q.h / 2 + 18, q.u); }
-      if (n === 0) { const cada = Math.max(1, Math.ceil(P.length / (ch ? 7 : 14))); P.forEach((s, i) => { if (i % cada === 0 && s.dir != null) g += `<path d="M0 -6 L0 6 M-3 2 L0 6 L3 2" transform="translate(${f(x(s.mn))} ${base + 12}) rotate(${Math.round(s.dir)})" fill="none" stroke="#c9d8e8" stroke-width="1.4"/>`; }); }
-      y = base + 26;
-    });
-    const fin = y - 26;
+    const u = ult(); if (!u) return; pintarChips();
+    const P = u.R.muestras, um = o.umb(), ancho = Math.max(280, graf.clientWidth || 900), ch = ancho < 700, I = ch ? 36 : 196, D = ch ? 8 : 16, W = ancho - I - D;
+    const tot = Math.max(0.1, P[P.length - 1].mn), x = mn => I + mn / tot * W, f = v => v.toFixed(1), fin = I + W;
+    let g = '', tx = ''; const T = (X, Yy, t, c, a, w, s) => { tx += `<text x="${f(X)}" y="${f(Yy)}" fill="${c || '#a9bdd3'}" text-anchor="${a || 'start'}" font-weight="${w || 400}"${s ? ` font-size="${s}"` : ''}>${escH(t)}</text>`; };
+    // Avisos oficiales y alertas probables, en filas separadas; los que se superponen bajan a otro carril
+    let y = 0, bs = ''; const filas = [
+      { t: 'Avisos oficiales', of: 1, vacio: 'Ninguno a la hora de paso', L: u.avisos.map(v => ({ a: v.desde, b: v.hasta, t: `${v.a.tipo.replace(/^Aviso de (.)/i, (_, c) => c.toUpperCase())} · ${v.z.nombre}`, c: /meteorol/i.test(v.a.tipo) ? 'Aviso met.' : v.a.tipo.replace(/^Aviso de (.)/i, (_, c) => c.toUpperCase()) })) },
+      { t: 'Alertas probables', vacio: o.sinCob() ? 'Sin cobertura para evaluarlas' : o.cobertura().length ? 'Ninguna en los puntos evaluados' : u.prob.length ? 'Ninguna adicional a los avisos oficiales' : 'Ninguna', L: u.prob.filter(v => !cubierta(v)).map(v => ({ a: v.desde, b: v.hasta, t: `${v.nom} · ${v.zona}`, c: v.nom })) }];
+    for (const q of filas) {
+      const car = rutaCarriles(q.L), max = Math.min(4, Math.max(1, ...car.map(c => c + 1))), col = q.of ? '#ff5d6c' : '#f7b718', resto = car.filter(c => c >= 4).length;
+      if (ch) { T(0, y + 13, q.t, '#e8f1fa', 'start', 600); y += 19; } else { bs += `<path d="M9 ${y + 5}l8 14H1z" fill="${col}"/><path d="M9 ${y + 10}v4.500M9 ${y + 16}v1" stroke="#0a1c30" stroke-width="1.8"/>`; T(26, y + 17, q.t, '#e8f1fa', 'start', 600, 14); }
+      const X0 = ch ? 0 : I;
+      for (let c = 0; c < max; c++) {
+        bs += `<rect x="${X0}" y="${y}" width="${fin - X0}" height="23" rx="4" fill="#0d2742"/>`;
+        q.L.forEach((b, i) => { if (car[i] !== c) return; const X = x(b.a), w = Math.max(4, x(b.b) - X), cabe = Math.floor((w - 14) / 7); let t = b.t.length <= cabe ? b.t : b.c.length <= cabe ? (b.t.slice(0, cabe - 1).length > b.c.length + 6 ? b.t.slice(0, cabe - 1) + '…' : b.c) : cabe > 6 ? b.c.slice(0, cabe - 1) + '…' : '';
+          bs += `<rect x="${f(X + 1)}" y="${y + 1}" width="${f(Math.max(3, w - 2))}" height="21" rx="4" fill="${q.of ? '#8a1f38' : '#4d3b0c'}" stroke="${col}" stroke-width="1.6"><title>${escH(b.t)} · millas ${nf(b.a, 0)} a ${nf(b.b, 0)}</title></rect>`; if (t) T(X + w / 2, y + 16, t, '#fff', 'middle', 600); });
+        y += 27;
+      }
+      if (!q.L.length) T(X0 + 10, y - 11, q.vacio, '#c9d8e8');
+      if (resto) { T(X0, y + 10, `y ${resto} más en la pestaña Avisos`, '#c9d8e8'); y += 18; }
+      y += 3;
+    }
+    const yGlobo = y + 2, y0 = y + (ch ? 62 : 50);
+    const mx = (k, b) => Math.max(b, ...P.map(s => s[k] || 0)), techo = (v, p) => Math.ceil(v / p) * p, k = ch ? 0.82 : 1;
+    const C = [{ k: 'viento', t: 'Viento', u: 'kt', h: 128 * k, max: techo(Math.max(mx('viento', um.vientoR), mx('rafaga', 0)) * 1.06, 10), p: 10, um: [[um.vientoA, 0], [um.vientoR, 1]], v: s => s.viento, fm: v => `${nf(v, 0)} kt`, sep: ch ? 42 : 32 },
+      { k: 'ola', t: 'Oleaje', u: 'Hs, m', h: 104 * k, max: techo(mx('ola', um.olaR) * 1.06, 1), p: 1, um: [[um.olaA, 0], [um.olaR, 1]], v: s => s.ola, fm: v => `${nf(v, 1)} m`, sep: ch ? 24 : 14 },
+      { k: 'vis', t: 'Visibilidad', u: 'mn', h: 92 * k, max: Math.max(11, um.visA * 1.1), p: 5, inv: 1, um: [[um.visA, 0], [um.visR, 1]], v: s => visR(s.vis), fm: v => (v >= 10 ? '10+ mn' : `${nf(v, 1)} mn`), sep: 0 }];
+    y = y0; for (const q of C) { q.y = y; q.b = y + q.h; q.Y = v => q.b - Math.max(0, Math.min(v, q.max)) / q.max * q.h; y = q.b + q.sep; }
+    const yFin = C[2].b;
+    // Horas de paso (hora de Chile) y millas, con zarpe y llegada siempre rotulados
+    const t0 = P[0].eta.getTime(), t1 = P[P.length - 1].eta.getTime(), hrs = (t1 - t0) / 36e5, paso = [0.25, 0.5, 1, 2, 3, 6, 12, 24, 48, 96].find(h => hrs / h <= (ch ? 4 : 8)) || 168, ms = paso * 36e5;
+    const loc = Date.parse(sarHoraLocal(P[0].eta).slice(0, 16) + ':00Z') - Math.floor(t0 / 6e4) * 6e4, aire = ch ? 66 : 84, marcas = [[t0, 0, 'start'], [t1, tot, 'end']];   // loc: desfase de la hora de Chile
+    let ultX = I + aire * 0.6; for (let t = Math.ceil((t0 + loc) / ms) * ms - loc; t < t1; t += ms) { const mn = rutaMillaEn(P, t); if (mn == null) continue; const X = x(mn); if (X - ultX < aire * 0.9 || fin - X < aire * 1.5) continue; ultX = X; marcas.push([t, mn, 'middle']); }
+    // Fondo de cada gráfico: rejilla y bandas de precaución y desfavorable
+    for (const q of C) {
+      const [A, R] = q.um.map(z => z[0]), yA = q.Y(A), yR = q.Y(R);
+      g += `<rect x="${I}" y="${f(q.y)}" width="${W}" height="${f(q.h)}" fill="#0b2340"/>` +
+        (q.inv ? `<rect x="${I}" y="${f(yA)}" width="${W}" height="${f(yR - yA)}" fill="#f7b718" fill-opacity=".12"/><rect x="${I}" y="${f(yR)}" width="${W}" height="${f(q.b - yR)}" fill="#ff4d5e" fill-opacity=".2"/>`
+          : `<rect x="${I}" y="${f(yR)}" width="${W}" height="${f(yA - yR)}" fill="#f7b718" fill-opacity=".1"/><rect x="${I}" y="${f(q.y)}" width="${W}" height="${f(yR - q.y)}" fill="#ff4d5e" fill-opacity=".15"/>`);
+      for (const [, mn] of marcas) g += `<line x1="${f(x(mn))}" x2="${f(x(mn))}" y1="${f(q.y)}" y2="${f(q.b)}" stroke="#3a658f" stroke-opacity=".35"/>`;
+      for (let v = 0; v <= q.max + 1e-6; v += q.p) { const yy = q.Y(v); g += `<line x1="${I}" x2="${fin}" y1="${f(yy)}" y2="${f(yy)}" stroke="#3a658f" stroke-opacity="${v ? .3 : .9}"/>`; if (q.um.every(z => Math.abs(q.Y(z[0]) - yy) > (q.inv && !v ? 20 : 13)) && (v === 0 || q.p !== 1 || q.h / q.max > 13 || v % 2 === 0)) T(I - 7, yy + 4, nf(v, 0) + (q.inv && v === 10 ? '+' : ''), '#c9d8e8', 'end'); }
+    }
     // Noche: sol bajo el horizonte en la posición y hora de paso
     let noche = '', ini = null; const Q = [];
-    for (let i = 0; i < P.length - 1; i++) for (let k = 0; k < 6; k++) { const r = k / 6, a = P[i], b = P[i + 1]; Q.push([a.mn + (b.mn - a.mn) * r, new Date(a.eta.getTime() + (b.eta - a.eta) * r), a.p]); }
+    for (let i = 0; i < P.length - 1; i++) for (let j = 0; j < 6; j++) { const r = j / 6, a = P[i], b = P[i + 1]; Q.push([a.mn + (b.mn - a.mn) * r, new Date(a.eta.getTime() + (b.eta - a.eta) * r), a.p]); }
     Q.push([tot, P[P.length - 1].eta, P[P.length - 1].p]);
-    Q.forEach(([mn, d, p], i) => { const osc = o.solElev(d, p[0], p[1]) < -0.833; if (osc && ini == null) ini = mn; if (ini != null && (!osc || i === Q.length - 1)) { const w = x(mn) - x(ini); if (w > 0.5) { noche += `<rect x="${f(x(ini))}" y="${y0 - 8}" width="${f(w)}" height="${fin - y0 + 8}" fill="#000713" fill-opacity=".62"/>`; if (w > 54) T(x(ini) + w / 2, y0 + 5, 'noche', '#a9bdd3', 'middle'); } ini = null; } });
-    // Avisos
-    let bs = ''; verB.forEach((b, i) => { const X = x(b.a), w = Math.max(4, x(b.b) - X), yy = i * 19 + 2, car = Math.floor((I + W - X - 8) / 6.6); let t = ch ? b.c : b.t; if (t.length > car) t = car > 5 ? t.slice(0, car - 1) + '…' : '';
-      bs += `<rect x="${f(X)}" y="${yy}" width="${f(w)}" height="15" rx="3" fill="${b.of ? '#7d2230' : '#4a3a10'}" stroke="${b.of ? '#ff7b7b' : '#f7b718'}"${b.of ? '' : ' stroke-dasharray="4 3"'}><title>${escH(b.t)}</title></rect>`; T(X + 6, yy + 12, t, '#fff', 'start', 500); });
-    if (bar.length > 6) T(I, alto + 2, `y ${bar.length - 6} más en Avisos`); if (!ch) T(0, 14, 'Avisos', '#e8f1fa', 'start', 700); if (!bar.length) T(I, 14, o.sinCob() ? (ch ? 'Sin avisos oficiales · alertas sin evaluar' : 'Sin avisos oficiales publicados para la hora de paso · alertas probables sin evaluar') : 'Sin avisos oficiales ni alertas a la hora de paso');
-    // Horas de paso (hora de Chile) y millas
-    const t0 = P[0].eta.getTime(), t1 = P[P.length - 1].eta.getTime(), hrs = (t1 - t0) / 36e5, paso = [0.25, 0.5, 1, 2, 3, 6, 12, 24, 48, 96].find(h => hrs / h <= (ch ? 4 : 9)) || 168, ms = paso * 36e5;
-    const loc = Date.parse(sarHoraLocal(P[0].eta).slice(0, 16) + ':00Z') - Math.floor(t0 / 6e4) * 6e4;   // desfase de la hora de Chile
-    let ultX = -99; for (let t = Math.ceil((t0 + loc) / ms) * ms - loc; t <= t1; t += ms) { const mn = rutaMillaEn(P, t); if (mn == null) continue; const X = x(mn); if (X - ultX < 44) continue; ultX = X; const a = X < I + 16 ? 'start' : X > I + W - 16 ? 'end' : 'middle';
-      g += `<line x1="${f(X)}" x2="${f(X)}" y1="${fin}" y2="${fin + 5}" stroke="#e8f1fa"/>`; const h = hf(new Date(t)); T(X, fin + 18, paso >= 24 || (hrs > 48 && /00:00$/.test(h)) ? h.slice(0, -6) : h.slice(-5), '#e8f1fa', a, 500); T(X, fin + 33, `mn ${nf(mn, 0)}`, null, a); }
-    const H = fin + 38;
-    graf.innerHTML = `<svg width="${ancho}" height="${H}" viewBox="0 0 ${ancho} ${H}" role="img" aria-label="Avisos, viento, ola y visibilidad a lo largo de la ruta">${noche}${bs}${g}<g class="rp-cur"><line y1="0" y2="${fin}" stroke="#fff" stroke-width="1.5"/>${C.map(q => `<circle r="4.5" fill="${q.c}" stroke="#00101f" stroke-width="2"/>`).join('')}</g>${tx}</svg>`;
-    geo = { I, W, tot, x, C, ancho }; rango.max = P.length - 1; rango.style.marginLeft = I - 8 + 'px'; rango.style.width = W + 16 + 'px'; moverCursor();
+    Q.forEach(([mn, d, p], i) => { const osc = o.solElev(d, p[0], p[1]) < -0.833; if (osc && ini == null) ini = mn; if (ini != null && (!osc || i === Q.length - 1)) { const w = x(mn) - x(ini); if (w > 0.5) { for (const q of C) noche += `<rect x="${f(x(ini))}" y="${f(q.y)}" width="${f(w)}" height="${f(q.h)}" fill="#000510" fill-opacity=".5"/>`; const md = (ini + mn) / 2, cer = P.reduce((a, s) => (Math.abs(s.mn - md) < Math.abs(a.mn - md) ? s : a)); if (w > 50 && cer.viento != null) T(x(ini) + w / 2, y0 + 15, 'Noche', '#c9d8e8', 'middle'); } ini = null; } });
+    // Altura del rótulo de cada umbral: si los dos quedan muy juntos, se separan
+    const yR = (q, r) => { const [a, b] = q.um.map(z => q.Y(z[0]) + 4), falta = 14 - Math.abs(a - b); if (falta <= 0) return r ? b : a; const s = a < b ? 1 : -1; return r ? b + s * falta / 2 : a - s * falta / 2; };
+    // Curvas: pasan por cada valor calculado, sin inventar máximos entre puntos; donde falta el dato se marca
+    for (const q of C) {
+      const serie = fn => { const S = []; let t = null; P.forEach(s => { const v = fn(s); if (v == null) { t = null; return; } if (!t) S.push(t = []); t.push([x(s.mn), q.Y(v)]); }); return S; };
+      const S = serie(q.v); g += '<g>' + S.map(t => (t.length > 1 ? `<path d="${rutaCurva(t)}L${f(t[t.length - 1][0])} ${f(q.b)}L${f(t[0][0])} ${f(q.b)}Z" fill="url(#rpG_${q.k})"/>` : '')).join('') + '</g>';
+      q.um.forEach(([v, r]) => { if (v > q.max) return; const c = r ? '#ff5d6c' : '#f7b718'; g += `<line x1="${I}" x2="${fin}" y1="${f(q.Y(v))}" y2="${f(q.Y(v))}" stroke="${c}" stroke-width="1.6" stroke-dasharray="7 5"/>`; T(I - 7, yR(q, r), nf(v, v % 1 ? 1 : 0) + (ch ? '' : ' ' + (q.k === 'ola' ? 'm' : q.u)), r ? '#ff8590' : '#f7b718', 'end', 700); });
+      if (q.k === 'viento') g += serie(s => s.rafaga).map(t => `<path d="${rutaCurva(t)}" fill="none" stroke="#cfe6ff" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>`).join('');
+      g += S.map(t => (t.length > 1 ? `<path d="${rutaCurva(t)}" fill="none" stroke="${CP[q.k]}" stroke-width="2.8" stroke-linecap="round"/>` : `<circle cx="${f(t[0][0])}" cy="${f(t[0][1])}" r="3" fill="${CP[q.k]}"/>`)).join('');
+      for (let i = 0; i < P.length; i++) { if (q.v(P[i]) != null) continue; let j = i; while (j + 1 < P.length && q.v(P[j + 1]) == null) j++; const a = x(P[Math.max(0, i - 1)].mn), b = x(P[Math.min(P.length - 1, j + 1)].mn); g += `<rect x="${f(a)}" y="${f(q.y)}" width="${f(Math.max(2, b - a))}" height="${f(q.h)}" fill="#0a1c30"/><rect x="${f(a)}" y="${f(q.y)}" width="${f(Math.max(2, b - a))}" height="${f(q.h)}" fill="url(#rpRay)"/>`; if (b - a > 62) T((a + b) / 2, (q.y + q.b) / 2 + 5, 'Sin datos', '#d5e2ef', 'middle', 600, 14); i = j; }
+      if (ch) T(I, q.y - 5, `${q.t} (${q.u})`, CP[q.k], 'start', 700);
+      else { g += `<rect x="0" y="${f(q.y)}" width="136" height="${f(q.h)}" rx="8" fill="#0d2742" stroke="#1d4168"/><g transform="translate(12 ${f(q.y + q.h / 2 - 13)})">${icono(q.k)}</g>`; T(46, q.y + q.h / 2 - 1, q.t, '#fff', 'start', 700, 15); T(46, q.y + q.h / 2 + 17, `(${q.u})`, '#c9d8e8', 'start', 400, 13); }
+    }
+    // Hacia dónde sopla el viento
+    const yD = C[0].b + (ch ? 10 : 16), cada = Math.max(1, Math.ceil(P.length / (ch ? 8 : 14))); P.forEach((s, i) => { if (i % cada === 0 && s.dir != null) g += `<path d="M0 -8 L0 8 M-4 3 L0 8 L4 3" transform="translate(${f(Math.max(I + 8, Math.min(fin - 8, x(s.mn))))} ${f(yD)}) rotate(${Math.round(s.dir)})" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><title>Sopla del ${sarCompas(s.dir)}</title></path>`; });
+    if (!ch) T(0, yD + 5, 'Dirección del viento', '#c9d8e8', 'start', 400, 13);
+    for (const [t, mn, a] of marcas) { const X = x(mn), h = hf(new Date(t)); g += `<line x1="${f(X)}" x2="${f(X)}" y1="${f(yFin)}" y2="${f(yFin + 6)}" stroke="#c9d8e8"/>`; T(X, yFin + 20, h.slice(0, -6), '#e8f1fa', a, 500); T(X, yFin + 36, h.slice(-5), '#e8f1fa', a, 600); T(X, yFin + 54, `${nf(mn, 0)} mn`, '#c9d8e8', a); }
+    // Condición por tramo: el mismo semáforo de los puntos del mapa
+    const yC = yFin + (ch ? 82 : 68); if (ch) T(I, yC - 6, 'Condición por tramo', '#e8f1fa', 'start', 600); else T(0, yC + 14, 'Condición por tramo', '#fff', 'start', 700, 14);
+    let tr = ''; for (let i = 0; i < P.length; i++) { let j = i; while (j + 1 < P.length && P[j + 1].nivel === P[i].nivel) j++; const a = i ? (P[i - 1].mn + P[i].mn) / 2 : 0, b = j < P.length - 1 ? (P[j].mn + P[j + 1].mn) / 2 : tot, w = x(b) - x(a), n = TXT[P[i].nivel], t = n[0].toUpperCase() + n.slice(1);
+      tr += `<rect x="${f(x(a))}" y="${yC}" width="${f(Math.max(1.5, w - 1.5))}" height="20" rx="4" fill="${TX[P[i].nivel]}"><title>${t} · millas ${nf(a, 0)} a ${nf(b, 0)}</title></rect>`; if (w > t.length * 7.5 + 12) T(x(a) + w / 2, yC + 15, t, '#06121f', 'middle', 700); i = j; }
+    const H = Math.round(yC + 24);
+    graf.innerHTML = `<svg width="${ancho}" height="${H}" viewBox="0 0 ${ancho} ${H}" role="img" aria-label="Avisos, viento, oleaje, visibilidad y condición a lo largo de la ruta"><defs><pattern id="rpRay" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#6f8daa" stroke-opacity=".5" stroke-width="1.5"/></pattern>${C.map(q => `<linearGradient id="rpG_${q.k}" x1="0" y1="${f(q.y)}" x2="0" y2="${f(q.b)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${CP[q.k]}" stop-opacity="${q.k === 'viento' ? .22 : .5}"/><stop offset="1" stop-color="${CP[q.k]}" stop-opacity=".1"/></linearGradient>`).join('')}</defs>${bs}${g.replace('<g>', noche + '<g>')}${tr}${tx}
+      <g class="rp-cur"><line y1="${yGlobo + 40}" y2="${yC + 20}" stroke="#fff" stroke-width="2"/><g class="rp-globo"><rect x="-68" y="${yGlobo}" width="136" height="38" rx="8" fill="#0a1c30" stroke="#fff" stroke-width="1.5"/><text y="${yGlobo + 16}" text-anchor="middle" fill="#fff" font-weight="700" font-size="13"></text><text y="${yGlobo + 31}" text-anchor="middle" fill="#c9d8e8" font-size="12"></text></g>
+      <circle class="rp-rch" r="4" fill="#fff" stroke="#0a1c30" stroke-width="1.5"/>${C.map(q => `<g class="rp-lec"><circle r="6" fill="${CP[q.k]}" stroke="#fff" stroke-width="2"/><rect height="20" rx="5" fill="#0a1c30" fill-opacity=".92" stroke="${CP[q.k]}"/><text fill="#fff" font-weight="700" font-size="12.5" text-anchor="middle"></text></g>`).join('')}</g></svg>`;
+    geo = { I, W, tot, x, C, ancho, fin }; rango.max = P.length - 1; rango.style.marginLeft = I - 9 + 'px'; rango.style.width = W + 18 + 'px'; moverCursor();
   }
   function moverCursor() {
-    const c = graf.querySelector('.rp-cur'); if (!c || !geo || !ult()) return; const s = M()[sel], X = geo.x(s.mn).toFixed(1), l = c.querySelector('line'); l.setAttribute('x1', X); l.setAttribute('x2', X);
-    c.querySelectorAll('circle').forEach((e, i) => { const v = geo.C[i].v(s); e.setAttribute('visibility', v == null ? 'hidden' : 'visible'); if (v != null) { e.setAttribute('cx', X); e.setAttribute('cy', geo.C[i].Y(v).toFixed(1)); } });
+    const c = graf.querySelector('.rp-cur'); if (!c || !geo || !ult()) return; const s = M()[sel], X = geo.x(s.mn), l = c.querySelector('line'), pon = (e, a) => { for (const k in a) e.setAttribute(k, a[k]); };
+    pon(l, { x1: X.toFixed(1), x2: X.toFixed(1) }); rango.style.setProperty('--av', `${(100 * s.mn / geo.tot).toFixed(2)}%`);
+    const gl = c.querySelector('.rp-globo'), tt = gl.querySelectorAll('text'); pon(gl, { transform: `translate(${Math.max(69, Math.min(geo.ancho - 69, X)).toFixed(1)} 0)` }); tt[0].textContent = hf(s.eta).replace(/ (\d\d:\d\d)$/, ' · $1'); tt[1].textContent = `Milla ${nf(s.mn, 0)}`;
+    const rc = c.querySelector('.rp-rch'), V = geo.C[0]; pon(rc, { visibility: s.rafaga == null ? 'hidden' : 'visible', cx: X.toFixed(1), cy: V.Y(s.rafaga || 0).toFixed(1) });
+    c.querySelectorAll('.rp-lec').forEach((e, i) => { const q = geo.C[i], v = q.v(s); pon(e, { visibility: v == null ? 'hidden' : 'visible' }); if (v == null) return; const t = q.fm(v), w = t.length * 7.4 + 12, yy = q.Y(v), der = X + 12 + w < geo.fin, xx = der ? X + 12 : X - 12 - w, yr = Math.max(q.y + 1, Math.min(q.b - 21, yy - 10));
+      pon(e.querySelector('circle'), { cx: X.toFixed(1), cy: yy.toFixed(1) }); pon(e.querySelector('rect'), { x: xx.toFixed(1), y: yr.toFixed(1), width: w.toFixed(1) }); const tx = e.querySelector('text'); pon(tx, { x: (xx + w / 2).toFixed(1), y: (yr + 14.5).toFixed(1) }); tx.textContent = t; });
   }
   const desdeGraf = e => { if (!geo || !ult() || (reloj && e.type === 'pointermove')) return; const r = graf.getBoundingClientRect(), mn = (e.clientX - r.left - geo.I) / geo.W * geo.tot; if (mn < -geo.tot * 0.03) return; const P = M(); let b = 0; P.forEach((s, i) => { if (Math.abs(s.mn - mn) < Math.abs(P[b].mn - mn)) b = i; }); if (b !== sel) ir(b); };
   graf.addEventListener('pointermove', desdeGraf); graf.addEventListener('pointerdown', e => { parar(); desdeGraf(e); });
@@ -277,4 +339,4 @@ function crearPanelRuta(o) {
     mapa: () => { colorear(); tamano(); ir(sel); }
   };
 }
-if (typeof module !== 'undefined') module.exports = { rutaProbableCubierta, rutaMillaEn, rutaExtremos, rutaMar };
+if (typeof module !== 'undefined') module.exports = { rutaProbableCubierta, rutaMillaEn, rutaExtremos, rutaMar, rutaCarriles, rutaCurva };
