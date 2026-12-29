@@ -2,13 +2,13 @@
 // apéndice D): forma breve con los párrafos A a F y forma completa con los párrafos G a N. El texto se arma con los datos
 // del caso y el cuadro ambiental de la ficha; es un borrador para que el coordinador lo revise, complete y transmita.
 const SAR_SITREP_TXT = {
-  es: { peligro: 'SOCORRO', urgencia: 'URGENCIA', de: 'DE', para: 'PARA', sitrep: 'SAR SITREP NÚMERO', nd: 'NO INFORMADO',
+  es: { peligro: 'SOCORRO', urgencia: 'URGENCIA', sinPrec: 'PRECEDENCIA POR CONFIRMAR', sim: 'SIMULACIÓN, NO ES UN CASO REAL', sinPlan: 'SIN PLAN DE BÚSQUEDA CONFIRMADO', de: 'DE', para: 'PARA', sitrep: 'SAR SITREP NÚMERO', nd: 'NO INFORMADO',
     A: 'IDENTIDAD DE LA NAVE O PERSONA SINIESTRADA', B: 'POSICIÓN', C: 'SITUACIÓN', D: 'NÚMERO DE PERSONAS EN PELIGRO', E: 'AUXILIO REQUERIDO', F: 'CENTRO COORDINADOR',
     G: 'DESCRIPCIÓN DE LA NAVE SINIESTRADA', H: 'CONDICIONES METEOROLÓGICAS EN EL LUGAR', J: 'MEDIDAS INICIALES ADOPTADAS', K: 'ÁREA DE BÚSQUEDA', L: 'INSTRUCCIONES PARA LA COORDINACIÓN', M: 'PLANES FUTUROS', N: 'INFORMACIÓN ADICIONAL',
     fases: { incerfa: 'FASE DE INCERTIDUMBRE', alerfa: 'FASE DE ALERTA', detresfa: 'FASE DE PELIGRO' }, sinFase: 'FASE NO DECLARADA', incidente: 'HORA DEL INCIDENTE', ult: 'ÚLTIMA POSICIÓN CONOCIDA',
     viento: 'VIENTO', calma: 'CALMA', rachas: 'RACHAS', mar: 'MAR', fondo: 'MAR DE FONDO', del: 'DEL', vis: 'VISIBILIDAD', masDe: 'MÁS DE', agua: 'TEMPERATURA DEL AGUA', pron: 'PRONÓSTICO PUNTUAL DEL MODELO, SIN OBSERVACIÓN EN EL LUGAR',
     rect: 'RECTÁNGULO DE', centro: 'CENTRO', vertices: 'VÉRTICES', circ: 'CÍRCULO DE RADIO', enDatum: 'MN CENTRADO EN EL DÁTUM', valida: 'VÁLIDA PARA', masProb: 'POSICIÓN MÁS PROBABLE', patron: 'PATRÓN', mn: 'MN', s: 'S' },
-  en: { peligro: 'DISTRESS', urgencia: 'URGENCY', de: 'FROM', para: 'TO', sitrep: 'SAR SITREP NUMBER', nd: 'NOT REPORTED',
+  en: { peligro: 'DISTRESS', urgencia: 'URGENCY', sinPrec: 'PRECEDENCE TO BE CONFIRMED', sim: 'EXERCISE, NOT A REAL CASE', sinPlan: 'NO CONFIRMED SEARCH PLAN', de: 'FROM', para: 'TO', sitrep: 'SAR SITREP NUMBER', nd: 'NOT REPORTED',
     A: 'IDENTITY OF CASUALTY', B: 'POSITION', C: 'SITUATION', D: 'NUMBER OF PERSONS AT RISK', E: 'ASSISTANCE REQUIRED', F: 'COORDINATING RCC',
     G: 'DESCRIPTION OF CASUALTY', H: 'WEATHER ON SCENE', J: 'INITIAL ACTIONS TAKEN', K: 'SEARCH AREA', L: 'COORDINATING INSTRUCTIONS', M: 'FUTURE PLANS', N: 'ADDITIONAL INFORMATION',
     fases: { incerfa: 'UNCERTAINTY PHASE', alerfa: 'ALERT PHASE', detresfa: 'DISTRESS PHASE' }, sinFase: 'PHASE NOT DECLARED', incidente: 'TIME OF INCIDENT', ult: 'LAST KNOWN POSITION',
@@ -29,7 +29,7 @@ function sarPosSitrep(ll) {
 function sarSitrep(d) {
   const L = SAR_SITREP_TXT[d.idioma === 'en' ? 'en' : 'es'], id = d.idioma === 'en' ? 'en' : 'es', M = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toUpperCase(), o = v => M(v) || L.nd;
   const n1 = (v, dec = 0) => Number(v).toFixed(dec), r3 = v => String(Math.round(v) % 360).padStart(3, '0'), fase = d.fase && L.fases[d.fase];
-  const lin = [d.fase === 'detresfa' ? L.peligro : L.urgencia, sarGrupoFechaHora(d.fecha, id), `${L.de}: ${o(d.de)}`, `${L.para}: ${o(d.para)}`, `${L.sitrep} ${d.numero || 1}`, ''];
+  const lin = [...(d.sim ? [L.sim] : []), d.fase === 'detresfa' ? L.peligro : fase ? L.urgencia : L.sinPrec, sarGrupoFechaHora(d.fecha, id), `${L.de}: ${o(d.de)}`, `${L.para}: ${o(d.para)}`, `${L.sitrep} ${d.numero || 1}`, ''];
   const P = (k, t) => lin.push(`${k}. ${L[k]}: ${t}`);
   P('A', o(d.identidad));
   P('B', sarPosSitrep(d.posicion) + (d.horaIncidente ? ` (${L.ult}, ${sarGrupoFechaHora(d.horaIncidente, id)})` : ''));
@@ -49,7 +49,7 @@ function sarSitrep(d) {
   const a = d.area;
   if (a) { const val = a.hora ? `, ${L.valida} ${sarGrupoFechaHora(a.hora, id)}` : '';
     P('K', (a.tipo === 'rect' ? `${L.rect} ${n1(a.largo, 1)} X ${n1(a.ancho, 1)} ${L.mn}${val}. ${L.centro} ${sarPosSitrep(a.centro)}. ${L.vertices}: ${a.vertices.map(sarPosSitrep).join(' / ')}`
-      : `${L.circ} ${n1(a.radio, 1)} ${L.enDatum} ${sarPosSitrep(a.datum)}${val}`) + (a.masProbable ? `. ${L.masProb} ${sarPosSitrep(a.masProbable)}` : '') + (a.patron ? `. ${L.patron}: ${M(a.patron)}` : '') + '.'); } else P('K', L.nd);
+      : `${L.circ} ${n1(a.radio, 1)} ${L.enDatum} ${sarPosSitrep(a.datum)}${val}`) + (a.masProbable ? `. ${L.masProb} ${sarPosSitrep(a.masProbable)}` : '') + (a.patron ? `. ${L.patron}: ${M(a.patron)}` : '') + '.'); } else P('K', d.sinPlan ? L.sinPlan : L.nd);
   P('L', o(d.instrucciones)); P('M', o(d.planes)); P('N', o(d.adicional));
   return lin.join('\n');
 }

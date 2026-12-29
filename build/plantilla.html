@@ -386,7 +386,7 @@ html.modoDev #layers label:is(:has(#chk_caso_sar),:has(#chk_est),:has(#chk_boyas
 .rutaHdr{display:none}
 html.soloRuta{--bg:#06121f;--panel:#0e2136;--ink:#e8f1fa;--muted:#8fa7bf;--line:#1d3a58;--head:#0a1a2c;--headInk:#e8f1fa;--chip:#12294a}
 html.soloRuta body{background:radial-gradient(1200px 600px at 20% -10%,#123056 0%,#06121f 55%) fixed,#06121f;font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
-html.soloRuta body>header:not(.rutaHdr),html.soloRuta #alertasRT,html.soloRuta main>.left,html.soloRuta #visitas,html.soloRuta #rutaNav .sar-cerrar,html.soloSAR #casoSAR .sar-cerrar{display:none!important}
+html.soloRuta body>header:not(.rutaHdr),html.soloRuta #alertasRT,html.soloRuta main>.left,html.soloRuta #visitas,html.soloRuta #rutaNav .sar-cerrar{display:none!important}
 html.soloRuta .rutaHdr{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:calc(env(safe-area-inset-top,0px) + 12px) 22px 10px;background:transparent;color:var(--ink)}
 .rutaHdr .marca{background:#fff;border-radius:10px;padding:3px 8px;display:flex}.rutaHdr .marca img{height:44px;display:block}
 .rutaHdr .tit{flex:1 1 320px;min-width:0}.rutaHdr h1{margin:0;font-size:22px;letter-spacing:.2px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -413,11 +413,6 @@ html.soloRuta #mapWrap .ruta-card .sar-form button[type=submit],html.soloRuta #m
 html.soloRuta #mapWrap .ruta-card .ruta-elegir{background:transparent;border:1px solid #2f8cff;color:#5fb0ff}
 html.soloRuta #mapWrap .ruta-card .ruta-borrar{background:transparent;border:1px solid #e5534b;color:#ff8a84}
 html.soloRuta .ruta-tipo{border-color:#1d3a58;background:#0b1d31}
-/* Caso SAR público: los mismos colores en los botones y bloques de la ficha */
-html.soloSAR #casoSAR .sar-nuevo,html.soloSAR #casoSAR .sar-elegir{background:transparent;border:1px solid #2f8cff;color:#5fb0ff}
-html.soloSAR #casoSAR .sar-borrar{background:transparent;border:1px solid #e5534b;color:#ff8a84}
-html.soloSAR #casoSAR .sar-blq{border-color:#1d3a58;background:#0b1d3166}html.soloSAR #casoSAR .sar-blq h3,html.soloSAR #casoSAR .sar-ventanas h3{color:#7fb8ff!important}
-html.soloSAR #casoSAR{border-top-color:#2f8cff!important}
 html.soloRuta #mapWrap .ruta-card .sar-etq{background:#f2c2301f;border:1px solid #f2c23066;color:#f2c230}
 html.soloRuta #mapWrap .ruta-card .sar-min{background:#0b1d31;border:1px solid #1d3a58;color:#e8f1fa}
 html.soloRuta #mapWrap .ruta-card table th{background:#0a1a2c;color:#c9d9ea;border-color:#1d3a58}html.soloRuta #mapWrap .ruta-card table td{border-color:#1d3a58}
@@ -2044,11 +2039,8 @@ if (document.documentElement.classList.contains('soloSAR')) {
   document.title = 'Caso SAR · MeteoIA';
   const hd = document.querySelector('.rutaHdr');
   hd.querySelector('h1').textContent = 'Caso SAR';
-  hd.querySelector('.sub').textContent = 'Cuadro ambiental, deriva, área de búsqueda probable y ventanas de operación para la posición de un caso de búsqueda y salvamento';
-  const ba = document.getElementById('btnRutaAbrir'); ba.textContent = '⊕ Ficha del caso';
-  const fichaSAR = document.getElementById('casoSAR'); fichaSAR.classList.add('ruta-card');
-  hd.querySelector('.hDer').insertBefore(casoSAR.btnDeriva, ba.nextSibling);   // la deriva, a la vista en el encabezado
-  ba.onclick = () => { cerrarPaneles('sar'); casoSAR.abrir(); casoSAR.verCuadro(); fichaSAR.classList.remove('sar-minimizada'); };
+  document.getElementById('btnRutaAbrir').remove(); hd.querySelector('.btnV.az').textContent = '← Inicio';
+  casoSAR.montarEncabezado(hd);
   setTimeout(() => { map.invalidateSize(); if (!new URLSearchParams(location.search).get('caso')) casoSAR.abrir(); }, 300);
 } else if (document.documentElement.classList.contains('soloRuta')) {
   document.title = 'Rutas de navegación · MeteoIA';

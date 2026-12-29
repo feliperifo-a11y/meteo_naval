@@ -74,9 +74,11 @@
 
   // Ocultar a MIA: queda solo un botón pequeño en la esquina para traerla de vuelta; se recuerda en este navegador.
   const volver = raiz.querySelector('.mia-volver');
-  let oculta = loc.get('mia_oculta') === '1';
+  // En Caso SAR parte recogida, para no tapar datos operativos; esa preferencia no se guarda para el resto del sitio.
+  const enSAR = document.documentElement.classList.contains('soloSAR');
+  let oculta = enSAR || loc.get('mia_oculta') === '1';
   function ponerOculta(v) {
-    oculta = v; loc.set('mia_oculta', v ? '1' : '0');
+    oculta = v; if (!enSAR) loc.set('mia_oculta', v ? '1' : '0');
     vuela.hidden = v; volver.hidden = !v; globo.hidden = true;
     raiz.classList.toggle('oculta', v);
     if (v && !panel.hidden) { panel.hidden = true; raiz.classList.remove('abierto'); btn.setAttribute('aria-expanded', 'false'); }
