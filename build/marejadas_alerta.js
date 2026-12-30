@@ -45,6 +45,9 @@ function crearAlertaMarejadas(L, map, h) {
   L.DomEvent.disableClickPropagation(card); L.DomEvent.disableScrollPropagation(card);
   const sub = card.querySelector('.mar-sub'), tablaWrap = card.querySelector('.mar-tabla-wrap'), det = card.querySelector('.mar-det'), crit = card.querySelector('.mar-crit div'), pieMapa = card.querySelector('.mar-mapa'), boton = document.getElementById('btnAlertaMar');
   const grupo = L.layerGroup();
+  // Solo se muestran las primeras 48 h (hoy y mañana). Los días siguientes no se escriben en la página: en su lugar va un bloque
+  // esmerilado con el contacto y el enlace al ingreso de MeteoIA Pro.
+  const DIAS_LIBRES = 2, URL_PRO = 'https://pronosticos.meteoia.workers.dev', CORREO = 'meteoiachile@gmail.com';
   let datos = null, sel = null, cargado = 0, diaMapa = null, encuadrado = false;
 
   card.querySelector('.mar-cerrar').onclick = () => cerrar();
@@ -96,20 +99,18 @@ function crearAlertaMarejadas(L, map, h) {
 
   function pintar() {
     const d = datos, h0 = hoy();
-    const idxs = d.fechas.map((f, i) => [f, i]).filter(([f]) => f >= h0);
+    const futuros = d.fechas.map((f, i) => [f, i]).filter(([f]) => f >= h0);
+    const idxs = futuros.slice(0, DIAS_LIBRES), cerrados = futuros.slice(DIAS_LIBRES);
     const gen = new Date(d.generado), viejo = Date.now() - gen > 18 * 3600e3;
     const anio = f => f.slice(0, 4), f0 = d.fechas[0], f1 = d.fechas[d.fechas.length - 1], fCor = d.corrida.slice(0, 10);
     sub.innerHTML = `${escH(d.fuente)} · Corrida: <b>${escH(diaMes(fCor))} ${anio(fCor)}, ${escH(d.corrida.slice(11, 13))} UTC</b> · Válido: ${escH(diaMes(f0))} ${anio(f0)} – ${escH(diaMes(f1))} ${anio(f1)} · Procesada: ${escH(horaChile(d.generado))} (hora Chile).`
       + ` Costa hasta ${d.zona_contigua_mn} mn y alrededor de cada isla.`
       + (viejo ? ' <b class="mar-viejo">Datos con más de 18 h: la corrida no se ha actualizado.</b>' : '');
     const sic = new Set(d.dias_sicigia || []);
-    // Encabezado de plazos: ≤ 48 h, alerta preventiva (2 a 4 días) y perspectiva (5 a 9 días)
-    const grupoDe = i => i < 2 ? 0 : i < 5 ? 1 : 2;
-    const tramos = [];
-    idxs.forEach(([, i]) => { const g = grupoDe(i); if (!tramos.length || tramos[tramos.length - 1].g !== g) tramos.push({ g, n: 1 }); else tramos[tramos.length - 1].n++; });
-    const nombresG = ['≤ 48 h', 'Alerta preventiva', 'Perspectiva'];
-    let html = `<table class="mar-tabla"><thead><tr><th></th>${tramos.map(t => `<th colspan="${t.n}" class="mar-g${t.g}"><span>${nombresG[t.g]}</span></th>`).join('')}</tr>`
-      + `<tr><th class="mar-z">Zona</th>${idxs.map(([f, i]) => `<th><button type="button" class="mar-dia" data-i="${i}" aria-pressed="false" title="Ver en el mapa: ${escH(fechaLarga(f))}${sic.has(f) ? ' · sicigias' : ''}"><b>${escH(diaMes(f))}</b><span>${escH(diaSem(f))}</span>${sic.has(f) ? '<i class="mar-sic">☾</i>' : ''}</button></th>`).join('')}</tr></thead><tbody>`;
+    // Encabezado: ≤ 48 h a la vista y, a la derecha, el resto del plazo con el filtro
+    const rangoCerrado = cerrados.length ? `${diaMes(cerrados[0][0])} – ${diaMes(cerrados[cerrados.length - 1][0])}` : '';
+    let html = `<table class="mar-tabla"><thead><tr><th></th>${idxs.length ? `<th colspan="${idxs.length}" class="mar-g0"><span>≤ 48 h</span></th>` : ''}${cerrados.length ? '<th class="mar-g1 mar-col-pro"><span>Perspectiva</span></th>' : ''}</tr>`
+      + `<tr><th class="mar-z">Zona</th>${idxs.map(([f, i]) => `<th><button type="button" class="mar-dia" data-i="${i}" aria-pressed="false" title="Ver en el mapa: ${escH(fechaLarga(f))}${sic.has(f) ? ' · sicigias' : ''}"><b>${escH(diaMes(f))}</b><span>${escH(diaSem(f))}</span>${sic.has(f) ? '<i class="mar-sic">☾</i>' : ''}</button></th>`).join('')}${cerrados.length ? `<th class="mar-col-pro"><div class="mar-dia-pro"><b>${escH(rangoCerrado)}</b></div></th>` : ''}</tr></thead><tbody>`;
     d.zonas.forEach((z, zi) => {
       html += `<tr><th class="mar-z" title="${escH(z.nombre)}"><div><b>${escH(z.id)}</b><span>${escH(nombreCorto(z.nombre))}</span></div></th>`;
       idxs.forEach(([f, i]) => {
@@ -119,6 +120,8 @@ function crearAlertaMarejadas(L, map, h) {
         html += `<td><button type="button" class="mar-c ${k.cls}${c.aviso ? ' mav' : ''}${esSel ? ' sel' : ''}" data-z="${zi}" data-i="${i}" title="${escH(tit)}" aria-label="${escH(tit)}">`
           + `${c.rango ? `<b>${rangoTxt(c)}<u> m</u></b>` : '<b>–</b>'}${c.tp_largo ? `<small${c.tp_largo >= 14 ? ' class="largo"' : ''}>${c.hs_largo == null ? '' : `<span>${num(c.hs_largo)} m</span><i>·</i>`}<span>${Math.round(c.tp_largo)} s${c.dir_largo == null ? '' : '<i>·</i><em> </em>' + rosa(c.dir_largo)}</span></small>` : ''}</button></td>`;
       });
+      if (!zi && cerrados.length) html += `<td class="mar-col-pro mar-pro" rowspan="${d.zonas.length}"><div class="mar-pro-fondo" aria-hidden="true">${'<i></i>'.repeat(d.zonas.length * 8)}</div>`
+        + `<a class="mar-pro-av" href="${URL_PRO}" target="_blank" rel="noopener"><span>Si quieres más información, escríbeme a:</span> <b>${CORREO.replace('@', '<wbr>@')}</b></a></td>`;
       html += '</tr>';
     });
     tablaWrap.innerHTML = html + '</tbody></table>';
