@@ -26,6 +26,18 @@ function rutaExtremos(M) {
 }
 const rutaMar = h => (h == null ? '' : h < 0.5 ? 'rizada' : h < 1.25 ? 'marejadilla' : h < 2.5 ? 'marejada' : h < 4 ? 'gruesa' : h < 6 ? 'muy gruesa' : 'sobre 6 m');
 
+// Días que abarca la ruta en hora de Chile: milla en que empieza y termina cada uno, con sus rótulos de más largo a más corto.
+// loc: desfase de la hora de Chile respecto de UTC, en ms.
+function rutaDias(P, loc) {
+  const D = 864e5, t0 = P[0].eta.getTime(), t1 = P[P.length - 1].eta.getTime(), L = [], f = (d, o) => new Intl.DateTimeFormat('es-CL', { timeZone: 'UTC', ...o }).format(d).replace(/\./g, '');
+  for (let k = Math.floor((t0 + loc) / D); k * D - loc < t1 || !L.length; k++) {
+    const d = new Date(k * D), n = d.getUTCDate(), s = f(d, { weekday: 'long' });
+    L.push({ a: L.length ? rutaMillaEn(P, k * D - loc) : 0, b: P[P.length - 1].mn, r: [`${s} ${n} de ${f(d, { month: 'long' })}`, `${s} ${n}`, `${s.slice(0, 3)} ${n}`, `${n}`].map(t => t.toUpperCase()) });
+    if (L.length > 1) L[L.length - 2].b = L[L.length - 1].a;
+  }
+  return L;
+}
+
 // Reparte tramos [a, b] en carriles para que no se superpongan; devuelve el carril de cada uno.
 function rutaCarriles(L) {
   const fin = [], car = L.map(() => 0);
@@ -255,8 +267,14 @@ function crearPanelRuta(o) {
     const P = u.R.muestras, um = o.umb(), ancho = Math.max(280, graf.clientWidth || 900), ch = ancho < 700, I = ch ? 36 : 196, D = ch ? 8 : 16, W = ancho - I - D;
     const tot = Math.max(0.1, P[P.length - 1].mn), x = mn => I + mn / tot * W, f = v => v.toFixed(1), fin = I + W;
     let g = '', tx = ''; const T = (X, Yy, t, c, a, w, s) => { tx += `<text x="${f(X)}" y="${f(Yy)}" fill="${c || '#a9bdd3'}" text-anchor="${a || 'start'}" font-weight="${w || 400}"${s ? ` font-size="${s}"` : ''}>${escH(t)}</text>`; };
+    const t0 = P[0].eta.getTime(), t1 = P[P.length - 1].eta.getTime(), loc = Date.parse(sarHoraLocal(P[0].eta).slice(0, 16) + ':00Z') - Math.floor(t0 / 6e4) * 6e4;   // loc: desfase de la hora de Chile
+    // Fecha: una franja por día, y una línea en cada medianoche que baja hasta el eje
+    let y = 34, bs = ''; const dias = rutaDias(P, loc);
+    if (!ch) T(26, 18, 'Fecha', '#e8f1fa', 'start', 600, 14);
+    dias.forEach((q, i) => { const a = x(q.a), w = x(q.b) - a, z = ch ? 13 : 14, t = q.r.find(v => v.length * z * 0.7 + 12 <= w);
+      bs += `<rect x="${f(a + (i ? 1 : 0))}" y="0" width="${f(Math.max(1, w - (i ? 1 : 0)))}" height="26" rx="4" fill="#16385c"><title>${q.r[0].toLowerCase()} · millas ${nf(q.a, 0)} a ${nf(q.b, 0)}</title></rect>`; if (t) T(a + w / 2, 18, t, '#fff', 'middle', 700, z); });
     // Avisos oficiales y alertas probables, en filas separadas; los que se superponen bajan a otro carril
-    let y = 0, bs = ''; const filas = [
+    const filas = [
       { t: 'Avisos oficiales', of: 1, vacio: 'Ninguno a la hora de paso', L: u.avisos.map(v => ({ a: v.desde, b: v.hasta, t: `${v.a.tipo.replace(/^Aviso de (.)/i, (_, c) => c.toUpperCase())} · ${v.z.nombre}`, c: /meteorol/i.test(v.a.tipo) ? 'Aviso met.' : v.a.tipo.replace(/^Aviso de (.)/i, (_, c) => c.toUpperCase()) })) },
       { t: 'Alertas probables', vacio: o.sinCob() ? 'Sin cobertura para evaluarlas' : o.cobertura().length ? 'Ninguna en los puntos evaluados' : u.prob.length ? 'Ninguna adicional a los avisos oficiales' : 'Ninguna', L: u.prob.filter(v => !cubierta(v)).map(v => ({ a: v.desde, b: v.hasta, t: `${v.nom} · ${v.zona}`, c: v.nom })) }];
     for (const q of filas) {
@@ -281,8 +299,8 @@ function crearPanelRuta(o) {
     y = y0; for (const q of C) { q.y = y; q.b = y + q.h; q.Y = v => q.b - Math.max(0, Math.min(v, q.max)) / q.max * q.h; y = q.b + q.sep; }
     const yFin = C[2].b;
     // Horas de paso (hora de Chile) y millas, con zarpe y llegada siempre rotulados
-    const t0 = P[0].eta.getTime(), t1 = P[P.length - 1].eta.getTime(), hrs = (t1 - t0) / 36e5, paso = [0.25, 0.5, 1, 2, 3, 6, 12, 24, 48, 96].find(h => hrs / h <= (ch ? 4 : 8)) || 168, ms = paso * 36e5;
-    const loc = Date.parse(sarHoraLocal(P[0].eta).slice(0, 16) + ':00Z') - Math.floor(t0 / 6e4) * 6e4, aire = ch ? 66 : 84, marcas = [[t0, 0, 'start'], [t1, tot, 'end']];   // loc: desfase de la hora de Chile
+    const hrs = (t1 - t0) / 36e5, paso = [0.25, 0.5, 1, 2, 3, 6, 12, 24, 48, 96].find(h => hrs / h <= (ch ? 4 : 8)) || 168, ms = paso * 36e5;
+    const aire = ch ? 66 : 84, marcas = [[t0, 0, 'start'], [t1, tot, 'end']];
     let ultX = I + aire * 0.6; for (let t = Math.ceil((t0 + loc) / ms) * ms - loc; t < t1; t += ms) { const mn = rutaMillaEn(P, t); if (mn == null) continue; const X = x(mn); if (X - ultX < aire * 0.9 || fin - X < aire * 1.5) continue; ultX = X; marcas.push([t, mn, 'middle']); }
     // Fondo de cada gráfico: rejilla y bandas de precaución y desfavorable
     for (const q of C) {
@@ -293,6 +311,8 @@ function crearPanelRuta(o) {
       for (const [, mn] of marcas) g += `<line x1="${f(x(mn))}" x2="${f(x(mn))}" y1="${f(q.y)}" y2="${f(q.b)}" stroke="#3a658f" stroke-opacity=".35"/>`;
       for (let v = 0; v <= q.max + 1e-6; v += q.p) { const yy = q.Y(v); g += `<line x1="${I}" x2="${fin}" y1="${f(yy)}" y2="${f(yy)}" stroke="#3a658f" stroke-opacity="${v ? .3 : .9}"/>`; if (q.um.every(z => Math.abs(q.Y(z[0]) - yy) > (q.inv && !v ? 20 : 13)) && (v === 0 || q.p !== 1 || q.h / q.max > 13 || v % 2 === 0)) T(I - 7, yy + 4, nf(v, 0) + (q.inv && v === 10 ? '+' : ''), '#c9d8e8', 'end'); }
     }
+    const medias = dias.slice(1).map(q => f(x(q.a))); bs = medias.map(X => `<line x1="${X}" x2="${X}" y1="26" y2="${f(yFin)}" stroke="#7fa3c7" stroke-opacity=".55"/>`).join('') + bs;
+    for (const q of C) for (const X of medias) g += `<line x1="${X}" x2="${X}" y1="${f(q.y)}" y2="${f(q.b)}" stroke="#a9c6e3" stroke-opacity=".6" stroke-width="1.4"/>`;
     // Noche: sol bajo el horizonte en la posición y hora de paso
     let noche = '', ini = null; const Q = [];
     for (let i = 0; i < P.length - 1; i++) for (let j = 0; j < 6; j++) { const r = j / 6, a = P[i], b = P[i + 1]; Q.push([a.mn + (b.mn - a.mn) * r, new Date(a.eta.getTime() + (b.eta - a.eta) * r), a.p]); }
@@ -330,7 +350,7 @@ function crearPanelRuta(o) {
       if (en >= 0) tx += `<text x="${f((q.a + q.b) / 2)}" y="${yy}" text-anchor="middle" fill="#fff" font-weight="600">${escH(q.n)}${q.dt ? `<tspan fill="#a9bdd3" font-weight="400">${q.dt}</tspan>` : ''}<title>${t}</title></text>`; });
     if (!cu.length) T(I + 6, yN, `Ninguno a menos de ${RUTA_CUADRA_MN} mn de la ruta`, '#c9d8e8');
     const H = Math.round(Math.max(yN + nMax * 18, ch ? 0 : yP + 30) + 8);
-    graf.innerHTML = `<svg width="${ancho}" height="${H}" viewBox="0 0 ${ancho} ${H}" role="img" aria-label="Avisos, viento, oleaje, visibilidad y condición a lo largo de la ruta"><defs><pattern id="rpRay" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#6f8daa" stroke-opacity=".5" stroke-width="1.5"/></pattern>${C.map(q => `<linearGradient id="rpG_${q.k}" x1="0" y1="${f(q.y)}" x2="0" y2="${f(q.b)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${CP[q.k]}" stop-opacity="${q.k === 'viento' ? .22 : .5}"/><stop offset="1" stop-color="${CP[q.k]}" stop-opacity=".1"/></linearGradient>`).join('')}</defs>${bs}${g.replace('<g>', noche + '<g>')}${tr}${tx}
+    graf.innerHTML = `<svg width="${ancho}" height="${H}" viewBox="0 0 ${ancho} ${H}" role="img" aria-label="Fecha, avisos, viento, oleaje, visibilidad y condición a lo largo de la ruta"><defs><pattern id="rpRay" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#6f8daa" stroke-opacity=".5" stroke-width="1.5"/></pattern>${C.map(q => `<linearGradient id="rpG_${q.k}" x1="0" y1="${f(q.y)}" x2="0" y2="${f(q.b)}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${CP[q.k]}" stop-opacity="${q.k === 'viento' ? .22 : .5}"/><stop offset="1" stop-color="${CP[q.k]}" stop-opacity=".1"/></linearGradient>`).join('')}</defs>${bs}${g.replace('<g>', noche + '<g>')}${tr}${tx}
       <g class="rp-cur"><line y1="${yGlobo + 40}" y2="${yP}" stroke="#fff" stroke-width="2"/><g class="rp-globo"><rect x="-68" y="${yGlobo}" width="136" height="38" rx="8" fill="#0a1c30" stroke="#fff" stroke-width="1.5"/><text y="${yGlobo + 16}" text-anchor="middle" fill="#fff" font-weight="700" font-size="13"></text><text y="${yGlobo + 31}" text-anchor="middle" fill="#c9d8e8" font-size="12"></text></g>
       <circle class="rp-rch" r="4" fill="#fff" stroke="#0a1c30" stroke-width="1.5"/>${C.map(q => `<g class="rp-lec"><circle r="6" fill="${CP[q.k]}" stroke="#fff" stroke-width="2"/><rect height="20" rx="5" fill="#0a1c30" fill-opacity=".92" stroke="${CP[q.k]}"/><text fill="#fff" font-weight="700" font-size="12.5" text-anchor="middle"></text></g>`).join('')}</g></svg>`;
     geo = { I, W, tot, x, C, ancho, fin }; rango.max = P.length - 1; rango.style.marginLeft = I - 9 + 'px'; rango.style.width = W + 18 + 'px'; moverCursor();
@@ -383,4 +403,4 @@ function crearPanelRuta(o) {
     mapa: () => { colorear(); tamano(); ir(sel); }
   };
 }
-if (typeof module !== 'undefined') module.exports = { rutaProbableCubierta, rutaMillaEn, rutaExtremos, rutaMar, rutaCarriles, rutaCurva, rutaCuadras, rutaPuertoCorto, rutaRotulos };
+if (typeof module !== 'undefined') module.exports = { rutaProbableCubierta, rutaMillaEn, rutaExtremos, rutaMar, rutaDias, rutaCarriles, rutaCurva, rutaCuadras, rutaPuertoCorto, rutaRotulos };

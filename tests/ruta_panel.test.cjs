@@ -58,3 +58,10 @@ test('rótulos de puertos: no se superponen y el que no cabe queda sin nombre', 
   assert.deepEqual(m.rutaRotulos([L(100, 60), L(200, 60), L(140, 60)], 2), [0, 0, 1]); assert.deepEqual(m.rutaRotulos([L(100, 60), L(105, 60)], 1), [0, -1]);
   assert.deepEqual(['Puerto de San Antonio', 'Bahía Concepción - Talcahuano', 'Bahía Moreno (Antofagasta)', 'Puerto Montt', 'Bahía de Quintero', 'Pichilemu'].map(m.rutaPuertoCorto), ['San Antonio', 'Talcahuano', 'Antofagasta', 'Puerto Montt', 'Quintero', 'Pichilemu']);
 });
+test('franja de fechas: corta en la medianoche de Chile y rotula cada día', () => {
+  const t = h => new Date(Date.UTC(2026, 11, 29, h)), loc = -3 * 36e5, D = m.rutaDias([{ mn: 0, eta: t(22) }, { mn: 100, eta: t(32) }], loc);
+  assert.deepEqual(D.map(q => [q.a, q.b, q.r[1]]), [[0, 50, 'MARTES 29'], [50, 100, 'MIÉRCOLES 30']]); assert.equal(D[1].r[0], 'MIÉRCOLES 30 DE DICIEMBRE'); assert.equal(D[1].r[2], 'MIÉ 30');
+  assert.equal(m.rutaDias([{ mn: 0, eta: t(12) }, { mn: 50, eta: t(17) }], loc).length, 1);
+  assert.equal(m.rutaDias([{ mn: 0, eta: t(22) }, { mn: 50, eta: t(27) }], loc).length, 1);   // llega justo a medianoche: sin día siguiente vacío
+  assert.deepEqual(m.rutaDias([{ mn: 0, eta: new Date('2026-12-31T22:00Z') }, { mn: 100, eta: new Date('2027-01-01T08:00Z') }], loc).map(q => q.r[1]), ['JUEVES 31', 'VIERNES 1']);
+});
