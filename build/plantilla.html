@@ -694,6 +694,7 @@ const offline = L.layerGroup();
 const oscura = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri — Esri, HERE, Garmin, OpenStreetMap', maxZoom: 18, maxNativeZoom: 16, className: 'base-oscura' });
 // rutas.html usa la costa oscura de la portada; Desarrollo, la costa clara.
 const SOLO_RUTA = document.documentElement.classList.contains('soloRuta');
+const SOLO_SAR = document.documentElement.classList.contains('soloSAR');   // casosar.html: sin límite de puerto y con los avisos apagados al abrir
 const RUTA_PANEL = SOLO_RUTA && !document.documentElement.classList.contains('soloSAR');   // rutas.html
 for (const c of LAND) for (const poly of c.p)
   L.polygon(poly.map(decodePolyline6), SOLO_RUTA ? { pane: 'landPane', color: '#3c6e8f', weight: 0.8, fillColor: '#1a3550', fillOpacity: 1, interactive: false }
@@ -720,7 +721,7 @@ offline.getAttribution = () => 'Costa: Natural Earth';
     l.on('tileload', () => { if (l !== cur) return; ok++; if (ok === 1) { clearTimeout(timer); tried.clear(); setBS(`Mapa base: ${NAMES.get(l)}`, 2500); } });
     l.on('tileerror', () => { if (l !== cur) return; err++; if (ok === 0 && err >= 6) { clearTimeout(timer); fallback(); } });
   }
-  const capasCtl = window.MAPA_CAPAS = L.control.layers({ ...(PANEL ? { 'Oscuro': oscura } : {}), 'Esri Océano': ocean, 'Esri Satélite': sat, 'OpenStreetMap': osm, 'Sin conexión (costa incorporada)': offline }, { 'Límite Puerto Valparaíso (referencial)': limitePuertoValparaiso }, { position: 'topright' }).addTo(map);
+  const capasCtl = window.MAPA_CAPAS = L.control.layers({ ...(PANEL ? { 'Oscuro': oscura } : {}), 'Esri Océano': ocean, 'Esri Satélite': sat, 'OpenStreetMap': osm, 'Sin conexión (costa incorporada)': offline }, SOLO_SAR ? {} : { 'Límite Puerto Valparaíso (referencial)': limitePuertoValparaiso }, { position: 'topright' }).addTo(map);
   if (navigator.onLine === false) goOffline('Equipo sin conexión: se usa la costa incorporada.'); else useBase(PANEL ? oscura : SOLO_RUTA ? sat : ocean);
   const cb = document.getElementById('coordBox');
   map.on('mousemove', e => { cb.style.display = 'block'; cb.textContent = `${fmtPos(e.latlng.lat, e.latlng.lng)}  ·  ${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`; });
@@ -1906,7 +1907,7 @@ function renderCapas() {
   });
   addLayerRow(box, 'sat', 'Imagen satelital IR (nubosidad)', '<span class="satSw"></span>', false, buildSat);
   addLayerRow(box, 'vis', 'Imagen satelital visible (nubosidad diurna)', '<span class="visSw"></span>', false, buildVis);
-  addLayerRow(box, 'av', 'Avisos meteorológicos', fillSw('#d32f2f', 'rgba(211,47,47,.30)'), !DEV, buildAvisos);
+  addLayerRow(box, 'av', 'Avisos meteorológicos', fillSw('#d32f2f', 'rgba(211,47,47,.30)'), !DEV && !SOLO_SAR, buildAvisos);
   addLayerRow(box, 'met', 'METAREA XV (subáreas)', fillSw('#2f6b2f', 'rgba(127,191,127,.45)'), !DEV, buildMet);
   addLayerRow(box, 'sar', 'Distritos SAR', lineSw('#ffad62', null, 2.5), false, () => crearCapaSAR(L, map, SAR, escH));
   const capuertos = document.createElement('details');
@@ -1923,7 +1924,7 @@ function renderCapas() {
   catalogoTalc.controles(talc, catalogoFondeosTalc);
   const valpo=capuertos.querySelector('.capas-valparaiso');
   addLayerRow(valpo,'valpo_puertos','Puertos y referencias',dotSw('#5d48aa'),false,()=>catalogoValpo.puertos);
-  addLayerRow(valpo,'valpo_limite','Límite de puerto (referencial)',lineSw('#ff8b00','10 7',4),true,()=>capaLimitePuertoValpo);
+  if (!SOLO_SAR) addLayerRow(valpo,'valpo_limite','Límite de puerto (referencial)',lineSw('#ff8b00','10 7',4),true,()=>capaLimitePuertoValpo);
   addLayerRow(valpo,'valpo_fondeos','Fondeos',dotSw('#196a94'),false,()=>catalogoValpo.fondeos);
   addLayerRow(valpo,'valpo_zep','Zona de espera de prácticos (ZEP)',fillSw('#844d91','rgba(132,77,145,.13)'),false,()=>catalogoValpo.zep);
   addLayerRow(valpo,'valpo_radios','Radios de borneo',lineSw('#196a94',null,1),false,()=>catalogoValpo.radios);

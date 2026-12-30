@@ -37,3 +37,9 @@ test('el SITREP dice cuándo la deriva llega a la costa', () => {
   const d = { idioma: 'es', forma: 'completa', numero: 1, fase: 'detresfa', fecha: new Date(Date.UTC(2026, 11, 29, 18)), posicion: [-47.3, -75.1] };
   assert.match(sarSitrep({ ...d, area: { ...area, costa: new Date(Date.UTC(2026, 11, 29, 8)) } }), /LLEGA A LA COSTA 290800/); assert.doesNotMatch(sarSitrep({ ...d, area }), /LLEGA A LA COSTA/);
 });
+
+test('Caso SAR abre con los avisos apagados y sin el límite del puerto de Valparaíso', () => {
+  const h = fs.readFileSync(path.join(raiz, 'build', 'plantilla.html'), 'utf8');
+  assert.match(h, /addLayerRow\(box, 'av'[^\n]*!DEV && !SOLO_SAR, buildAvisos\)/); assert.match(h, /if \(!SOLO_SAR\) addLayerRow\(valpo,'valpo_limite'/);
+  assert.match(h, /SOLO_SAR \? \{\} : \{ 'Límite Puerto Valparaíso/);
+});
