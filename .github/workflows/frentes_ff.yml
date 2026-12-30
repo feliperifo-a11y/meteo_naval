@@ -31,7 +31,12 @@ jobs:
 
       - name: Instalar dependencias
         run: |
-          pip install "tensorflow>=2.16,<2.21" "keras>=3" xarray cfgrib eccodes ecmwf-opendata huggingface_hub scipy scikit-image
+          # numpy queda por debajo de 2.6: TensorFlow 2.20 no arranca con 2.6.0. Falla al importar,
+          # en np_dtypes.py, con "AttributeError: 'builtin_function_or_method' object has no attribute
+          # '_tf_api_names'". El 28-dic-2026 a las 00:15 UTC esta misma receta funcionó con numpy 2.5.5;
+          # a las 19:25, con lo único distinto numpy 2.6.0, empezó a fallar. Quitar el tope cuando
+          # TensorFlow publique una versión compatible.
+          pip install "numpy<2.6" "tensorflow>=2.16,<2.21" "keras>=3" xarray cfgrib eccodes ecmwf-opendata huggingface_hub scipy scikit-image
           # Solo el código del modelo (capas propias de FrontFinder), sin sus dependencias de entrenamiento
           pip install --no-deps "fronts @ git+https://github.com/ai2es/fronts@d85bd4385b6b0f2ab5d9cf91b4965ca572975448"
 
