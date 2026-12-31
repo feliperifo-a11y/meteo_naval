@@ -962,9 +962,9 @@ async function contarVisita(nueva) {
 
 <div id="vAnio" hidden role="dialog" aria-modal="true" aria-label="Pronóstico especial de Año Nuevo para la bahía de Valparaíso">
   <div class="vi-caja">
-    <video id="vAnioVid" playsinline muted controls preload="none" data-poster="media/anonuevo_2027.jpg"><source src="media/anonuevo_2027.mp4" type="video/mp4"></video>
+    <video id="vAnioVid" playsinline muted controls preload="none" data-poster="media/anonuevo_2027_act.jpg"><source src="media/anonuevo_2027_act.mp4" type="video/mp4"></video>
     <button type="button" class="vi-cerrar" aria-label="Cerrar el saludo" title="Cerrar (Esc)">✕</button>
-    <div class="vi-barra"><span>Pronóstico especial · Año Nuevo en la bahía de Valparaíso · 15 s</span><button type="button" class="va-cerrar">Cerrar</button></div>
+    <div class="vi-barra"><span>Pronóstico actualizado (31/12, 15:25) · Año Nuevo en la bahía de Valparaíso</span><button type="button" class="va-cerrar">Cerrar</button></div>
   </div>
 </div>
 <script>
@@ -975,7 +975,7 @@ async function contarVisita(nueva) {
   // quien entre desde Chile y para quien entre desde fuera.
   const INICIO = Date.UTC(2026, 11, 30, 3, 0, 0);   // 30 dic 00:00 de Chile
   const FIN    = Date.UTC(2027,  0,  1, 2, 0, 0);   // 31 dic 23:00 de Chile
-  const LLAVE  = 'mn_anonuevo_2027';
+  const LLAVE  = 'mn_anonuevo_2027_act';
 
   const ahora = Date.now();
   if (ahora < INICIO || ahora >= FIN) return;
