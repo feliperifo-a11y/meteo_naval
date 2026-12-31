@@ -74,8 +74,11 @@ html.vtoVista #firmaAutor{display:none}html.modoDev.vtoVista #sugFlot{bottom:10p
 .vto-det .mar-cat{display:inline-block;margin:0 0 8px;padding:3px 10px;border-radius:6px;font-weight:700}.vto-det .mar-cat.v0{background:#17405f;color:#f2f7fc}
 .vto-det dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0 0 8px}.vto-det dt{color:#a9bccf}.vto-det dd{margin:0;font-weight:600}
 .vto-det p{margin:0 0 7px}.vto-det .mar-nota{color:#c3d2e0;font-size:13px}.vto-det .mar-nota-av{background:none;border-left:3px solid #27b4f5;padding:2px 0 2px 9px;color:#e3f5fe}
-@media (max-width:1180px){.vto-tabla tr>:first-child{width:165px}.vto-tabla .vto-z b{width:46px}.vto-tabla,.vto-tabla .mar-c{font-size:14.5px}.vto-tabla .vto-gr th{font-size:14.5px;overflow:hidden;text-overflow:ellipsis}.vto-tabla{min-width:760px}.vto-ley{gap:7px 18px;font-size:14px}.vto-etq{margin-left:0}}
+/* El saludo de MIA taparía la leyenda y la ficha; la mascota sigue disponible */
+html.vtoVista .mia-globo{display:none}
+@media (max-width:1180px){.vto-tabla .vto-z{white-space:nowrap!important;padding:0 6px 0 8px}.vto-tabla tr>:first-child{width:178px}.vto-tabla .vto-z b{width:46px}.vto-tabla,.vto-tabla .mar-c{font-size:14.5px}.vto-tabla .vto-gr th{font-size:14.5px;overflow:hidden;text-overflow:ellipsis}.vto-tabla{min-width:760px}.vto-ley{gap:7px 18px;font-size:14px}.vto-etq{margin-left:0}}
 @media (max-width:760px){
+  .vto-tabla .vto-z{white-space:normal!important}
   #alertaViento.vto-card{margin:0 8px;padding:10px}.vto-cab{padding:0 2px 10px;gap:8px 12px}.vto-ico{display:none}#alertaViento .vto-tit{flex:1 1 0}.vto-etq{order:4;font-size:12.5px;padding:5px 11px}
   .vto-tabla{min-width:690px}.vto-tabla tr>:first-child{width:98px}.vto-tabla .vto-z{padding:0 6px 0 2px;line-height:1.15}.vto-tabla .vto-z b{display:block;width:auto}.vto-tabla .vto-z span{font-size:11.5px;color:#c3d2e0}
   .vto-tabla .mar-c{min-height:42px}.vto-ley .vto-un{border:0;padding:0}#alertaViento .mar-crit{margin-left:0}#alertaViento .vto-det{margin-top:10px;box-shadow:none}
