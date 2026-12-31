@@ -31,7 +31,7 @@ jobs:
 
       - name: Instalar dependencias
         run: |
-          pip install "tensorflow>=2.16,<2.21" "keras>=3" xarray cfgrib eccodes ecmwf-opendata huggingface_hub scipy scikit-image
+          pip install "tensorflow>=2.16,<2.21" "numpy<2.6" "keras>=3" xarray cfgrib eccodes ecmwf-opendata huggingface_hub scipy scikit-image
           # Solo el código del modelo (capas propias de FrontFinder), sin sus dependencias de entrenamiento
           pip install --no-deps "fronts @ git+https://github.com/ai2es/fronts@d85bd4385b6b0f2ab5d9cf91b4965ca572975448"
 
