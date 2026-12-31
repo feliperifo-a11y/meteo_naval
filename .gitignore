@@ -50,3 +50,13 @@ data/clima_derrotero_wrf.json
 sitemap.xml
 robots.txt
 data/wrf_ia_ajuste.json
+
+# Páginas y archivos que arma scripts/construir_index.py. Los demás ya estaban aquí;
+# estos cinco quedaron seguidos por descuido y se desfasaban de sus plantillas.
+# Los dos workflows ejecutan construir_index.py antes de usarlos, así que no hace
+# falta tenerlos confirmados. Para verlos en local: python scripts/construir_index.py
+index.html
+ia.html
+movil.html
+version.txt
+app/mia_embed.js
