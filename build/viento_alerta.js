@@ -20,6 +20,9 @@ function crearAlertaViento(L, map, h) {
   const nombreCorto = z => z.id === 'RN' ? 'Rapa Nui' : z.nombre.split(' · ')[0].replace(/^(CMM|Archipiélago) /, '');
   const fechaLarga = f => new Date(f + 'T12:00:00Z').toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   const horaChile = iso => new Date(iso).toLocaleString('es-CL', { timeZone: 'America/Santiago', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '');
+  // Igual que en marejadas: solo se muestran las primeras 48 h (hoy y mañana). Los días siguientes no se escriben en la página;
+  // en su lugar va un bloque esmerilado, sin datos, que lleva a MeteoIA Pro.
+  const DIAS_LIBRES = 2, URL_PRO = 'https://pronosticos.meteoia.workers.dev', CORREO = 'meteoiachile@gmail.com';
   const hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
 
   const card = document.createElement('section');
@@ -78,17 +81,15 @@ function crearAlertaViento(L, map, h) {
 
   function pintar() {
     const d = datos, h0 = hoy();
-    const fechas = d.fechas.filter(f => f >= h0);
     const viejo = Date.now() - new Date(d.generado) > 20 * 3600e3;
     sub.innerHTML = `${escH(d.fuente.split(', ').slice(0, 2).join(' · '))} · corrida ${escH(corridaTxt(d.corrida))} · <span class="vto-proc">procesada ${escH(horaChile(d.generado))} (hora Chile)</span>`
       + (viejo ? ' <b class="mar-viejo">Datos con más de 20 h: la corrida no se ha actualizado.</b>' : '');
     const dia = f => Math.round((new Date(f + 'T12:00:00Z') - new Date(h0 + 'T12:00:00Z')) / 864e5);
-    const grupoDe = f => dia(f) < 1 ? 0 : dia(f) < 3 ? 1 : dia(f) < 6 ? 2 : 3;
-    const tramos = [];
-    fechas.forEach(f => { const g = grupoDe(f); if (!tramos.length || tramos[tramos.length - 1].g !== g) tramos.push({ g, n: 1 }); else tramos[tramos.length - 1].n++; });
-    const nombresG = ['< 24 h', 'Alerta preventiva', 'Perspectiva', 'Tendencia'];
-    let html = `<table class="vto-tabla"><thead><tr class="vto-gr"><td></td>${tramos.map(t => `<th scope="colgroup" colspan="${t.n}" class="vto-g${t.g}">${nombresG[t.g]}</th>`).join('')}</tr>`
-      + `<tr class="vto-dias"><th scope="col" class="vto-z">Área</th>${fechas.map(f => `<th scope="col" class="vto-g${grupoDe(f)}" title="${escH(fechaLarga(f))}">${fechaCorta(f)}</th>`).join('')}</tr></thead><tbody>`;
+    const vigentes = d.fechas.filter(f => f >= h0), fechas = vigentes.filter(f => dia(f) < DIAS_LIBRES), cerrados = vigentes.filter(f => dia(f) >= DIAS_LIBRES);
+    const grupoDe = f => dia(f) < 1 ? 0 : 1;
+    const corta = f => fechaCorta(f).replace(/^.*<b>|<\/b>$/g, '');
+    let html = `<table class="vto-tabla"><thead><tr class="vto-gr"><td></td>${fechas.length ? `<th scope="colgroup" colspan="${fechas.length}">≤ 48 h</th>` : ''}${cerrados.length ? '<th scope="col" class="vto-pro-col">Perspectiva y tendencia</th>' : ''}</tr>`
+      + `<tr class="vto-dias"><th scope="col" class="vto-z">Área</th>${fechas.map(f => `<th scope="col" class="vto-g${grupoDe(f)}" title="${escH(fechaLarga(f))}">${fechaCorta(f)}</th>`).join('')}${cerrados.length ? `<th scope="col" class="vto-pro-col"><b>${corta(cerrados[0])}${cerrados.length > 1 ? ' – ' + corta(cerrados[cerrados.length - 1]) : ''}</b></th>` : ''}</tr></thead><tbody>`;
     d.zonas.forEach((z, zi) => {
       html += `<tr><th scope="row" class="vto-z" title="${escH(z.nombre)}"><b>${escH(z.id)}</b><span>${escH(nombreCorto(z))}</span></th>`;
       fechas.forEach(f => {
@@ -100,6 +101,8 @@ function crearAlertaViento(L, map, h) {
         html += `<td class="vto-g${grupoDe(f)}"><button type="button" aria-pressed="${!!esSel}" class="mar-c ${k.cls}${c.aviso ? ' mav' : ''}${esSel ? ' sel' : ''}" data-z="${zi}" data-i="${i}" title="${escH(tit)}" aria-label="${escH(tit)}">`
           + `${k.corto ? `<b>${k.corto}</b>` : ''}${c.rango ? `<span>${c.rango[0]}/${c.rango[1]}</span>` : ''}</button></td>`;
       });
+      if (!zi && cerrados.length) html += `<td class="vto-pro" rowspan="${d.zonas.length}"><div class="vto-pro-fondo" aria-hidden="true">${'<i></i>'.repeat(d.zonas.length * 8)}</div>`
+        + `<div class="vto-pro-av"><p>Los días siguientes son con acceso a MeteoIA Pro</p><a class="vto-pro-bot" href="${URL_PRO}" target="_blank" rel="noopener">Ingresar a MeteoIA Pro</a><p class="vto-pro-mail">Contacto: <a href="mailto:${CORREO}">${CORREO.replace('@', '<wbr>@')}</a></p></div></td>`;
       html += '</tr>';
     });
     tablaWrap.innerHTML = html + '</tbody></table>';
@@ -108,7 +111,7 @@ function crearAlertaViento(L, map, h) {
     crit.innerHTML = `<p><b>Parámetros por área:</b></p><ul>${(cr.areas || []).map(x => `<li>${escH(x)}</li>`).join('')}</ul>`
       + `<p><b>Notas:</b></p><ul>${(cr.notas || []).map(x => `<li>${escH(x)}</li>`).join('')}</ul>`
       + `<p>Cada área va desde la costa hasta su límite oceánico, sin aguas interiores.</p><p>La confianza se indica como el número de corridas recientes (hasta 3) que muestran un aviso ese día. Fuente de los parámetros: ${escH(cr.fuente || '')}. Modelo: ${escH(d.fuente)}; Isla de Pascua: ECMWF IFS 0,25° vía Open-Meteo.</p>`;
-    if (sel) elegir(sel[0], sel[1], true);
+    if (sel) { const c = d.zonas[sel[0]] && d.zonas[sel[0]].celdas[sel[1]]; if (c && fechas.includes(c.fecha)) elegir(sel[0], sel[1], true); else soltar(); }
   }
 
   function elegir(zi, i, sinZoom) {
