@@ -2049,7 +2049,7 @@ renderCapas();
 const casoSAR = crearCasoSAR(L, map, { datosListos: () => !PRIMERA, escH, nf, estaciones: () => ESTACIONES, boyas: () => BOYAS, evaluar, evaluarBoya, nombreEst, avisos: () => AV_ORD, estadoAviso, capas: () => LAYERS, ctlCapas: window.MAPA_CAPAS || null, costa: () => LAND });
 // Alertas preventivas de marejadas (10 días) y de viento (5 días): comparten el espacio de la ficha SAR, por eso se abre uno a la vez.
 const alertaMar = crearAlertaMarejadas(L, map, { escH });
-const alertaVto = crearAlertaViento(L, map, { escH });
+const alertaVto = crearAlertaViento(L, map, { escH, isobaras: v => { const c = document.getElementById('chk_iso'); if (!c || c.checked === v) return false; c.checked = v; LAYERS.iso.set(v); return true; } });
 const evalIA = crearEvaluacionIA(L, map, { escH });
 const borrador = crearBorradorBoletin(L, map, { escH });
 const trombas = crearTrombas(L, map, { escH });
