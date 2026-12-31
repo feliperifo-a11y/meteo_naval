@@ -1,134 +1,134 @@
 [
  {
   "canal": 0,
-  "ifs_min": 270.92392,
-  "ifs_max": 362.99792,
+  "ifs_min": 269.55777,
+  "ifs_max": 366.15005,
   "ent_min": 213.78385,
   "ent_max": 391.30087
  },
  {
   "canal": 1,
-  "ifs_min": -16.78635,
-  "ifs_max": 23.4324,
+  "ifs_min": -15.70334,
+  "ifs_max": 22.89041,
   "ent_min": -36.901,
   "ent_max": 46.21829
  },
  {
   "canal": 2,
-  "ifs_min": -17.49873,
-  "ifs_max": 26.84502,
+  "ifs_min": -18.4342,
+  "ifs_max": 19.5658,
   "ent_min": -40.4841,
   "ent_max": 37.33518
  },
  {
   "canal": 3,
-  "ifs_min": 0.00062,
-  "ifs_max": 0.02198,
+  "ifs_min": 0.00056,
+  "ifs_max": 0.02223,
   "ent_min": 0.0,
   "ent_max": 0.02763
  },
  {
   "canal": 4,
-  "ifs_min": 272.90231,
-  "ifs_max": 362.48663,
+  "ifs_min": 270.33331,
+  "ifs_max": 363.95236,
   "ent_min": 225.41502,
   "ent_max": 381.17569
  },
  {
   "canal": 5,
-  "ifs_min": -30.54994,
-  "ifs_max": 41.51256,
+  "ifs_min": -28.66785,
+  "ifs_max": 33.01965,
   "ent_min": -64.17711,
   "ent_max": 56.21046
  },
  {
   "canal": 6,
-  "ifs_min": -33.85152,
-  "ifs_max": 41.33598,
+  "ifs_min": -33.3138,
+  "ifs_max": 28.2487,
   "ent_min": -60.2282,
   "ent_max": 64.91638
  },
  {
   "canal": 7,
-  "ifs_min": 0.0,
-  "ifs_max": 0.01984,
+  "ifs_min": 0.00055,
+  "ifs_max": 0.02033,
   "ent_min": 0.0,
   "ent_max": 0.02502
  },
  {
   "canal": 8,
-  "ifs_min": 273.27399,
-  "ifs_max": 355.66479,
+  "ifs_min": 271.03732,
+  "ifs_max": 361.92041,
   "ent_min": 232.27834,
   "ent_max": 377.73618
  },
  {
   "canal": 9,
-  "ifs_min": -30.05081,
-  "ifs_max": 40.19919,
+  "ifs_min": -25.81905,
+  "ifs_max": 32.05595,
   "ent_min": -64.96628,
   "ent_max": 60.77791
  },
  {
   "canal": 10,
-  "ifs_min": -37.3679,
-  "ifs_max": 34.7571,
+  "ifs_min": -34.08588,
+  "ifs_max": 30.03912,
   "ent_min": -68.00208,
   "ent_max": 67.20839
  },
  {
   "canal": 11,
-  "ifs_min": 6e-05,
-  "ifs_max": 0.01685,
+  "ifs_min": 0.0,
+  "ifs_max": 0.01733,
   "ent_min": 0.0,
   "ent_max": 0.02317
  },
  {
   "canal": 12,
-  "ifs_min": 281.43967,
-  "ifs_max": 357.34866,
+  "ifs_min": 277.52969,
+  "ifs_max": 352.79303,
   "ent_min": 242.18171,
   "ent_max": 380.07639
  },
  {
   "canal": 13,
-  "ifs_min": -18.3308,
-  "ifs_max": 45.0442,
+  "ifs_min": -18.69647,
+  "ifs_max": 37.92853,
   "ent_min": -61.63034,
   "ent_max": 66.4115
  },
  {
   "canal": 14,
-  "ifs_min": -36.44917,
-  "ifs_max": 29.36333,
+  "ifs_min": -42.06172,
+  "ifs_max": 32.75078,
   "ent_min": -56.71416,
   "ent_max": 63.84047
  },
  {
   "canal": 15,
   "ifs_min": 0.0,
-  "ifs_max": 0.01367,
+  "ifs_max": 0.01273,
   "ent_min": 0.0,
   "ent_max": 0.01859
  },
  {
   "canal": 16,
-  "ifs_min": 287.62421,
-  "ifs_max": 352.07794,
+  "ifs_min": 285.70932,
+  "ifs_max": 351.61868,
   "ent_min": 261.08604,
   "ent_max": 371.71913
  },
  {
   "canal": 17,
-  "ifs_min": -18.14012,
-  "ifs_max": 64.23488,
+  "ifs_min": -18.63698,
+  "ifs_max": 52.55052,
   "ent_min": -60.44733,
   "ent_max": 87.43904
  },
  {
   "canal": 18,
-  "ifs_min": -48.55923,
-  "ifs_max": 44.00327,
+  "ifs_min": -49.75983,
+  "ifs_max": 45.80267,
   "ent_min": -70.41167,
   "ent_max": 80.31824
  },
@@ -141,43 +141,43 @@
  },
  {
   "canal": 20,
-  "ifs_min": 305.27417,
-  "ifs_max": 355.89352,
+  "ifs_min": 304.65024,
+  "ifs_max": 355.85611,
   "ent_min": 283.26637,
   "ent_max": 372.70237
  },
  {
   "canal": 21,
-  "ifs_min": -30.07544,
-  "ifs_max": 76.04956,
+  "ifs_min": -24.02402,
+  "ifs_max": 74.60098,
   "ent_min": -83.71035,
   "ent_max": 118.86315
  },
  {
   "canal": 22,
-  "ifs_min": -58.8829,
-  "ifs_max": 64.8671,
+  "ifs_min": -61.97836,
+  "ifs_max": 75.39664,
   "ent_min": -96.8094,
   "ent_max": 99.60968
  },
  {
   "canal": 23,
   "ifs_min": 0.0,
-  "ifs_max": 0.0015,
+  "ifs_max": 0.00143,
   "ent_min": -0.00058,
   "ent_max": 0.00306
  },
  {
   "canal": 24,
-  "ifs_min": -16.91714,
-  "ifs_max": 23.67661,
+  "ifs_min": -16.74225,
+  "ifs_max": 23.44525,
   "ent_min": -37.03348,
   "ent_max": 36.2663
  },
  {
   "canal": 25,
-  "ifs_min": -17.17516,
-  "ifs_max": 25.57484,
+  "ifs_min": -18.8495,
+  "ifs_max": 19.61925,
   "ent_min": -34.93788,
   "ent_max": 36.246
  },
