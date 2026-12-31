@@ -206,7 +206,8 @@ def main():
         base = leer(BASE_INDICE, {})
         try:
             corrida = datetime.strptime(base["clave"], "%Y%m%d%H").replace(tzinfo=timezone.utc)
-            if leer(INDICE, {}).get("clave") != base["clave"]:   # con la misma corrida ya se sabe que está publicada
+            # Primero la copia ya publicada de la misma corrida: así un 503 del ECMWF no borra los días 6 a 10.
+            if leer(INDICE, {}).get("clave") != base["clave"] and not copiar_publicado(base["clave"]):
                 pedir(url(corrida, PLAZOS[-1], "index"), timeout=30)
         except Exception as e:
             log("Viento ECMWF 126–240 h: sin corrida base o plazo final aún no publicado; se mantiene lo anterior", repr(e)); return
