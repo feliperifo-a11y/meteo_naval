@@ -54,6 +54,8 @@ main{flex:1;display:flex;min-height:0}
 .et{font-size:10.5px;font-weight:700;border-radius:5px;padding:2px 6px;align-self:start;text-align:center}
 .et.ia{background:rgba(180,140,255,.18);color:var(--ia)}.et.of{background:rgba(95,208,138,.16);color:var(--of)}
 .f p{margin:0}
+.esp{border:2px solid #f0b84a;background:#10263f}.esp h3{color:#ffd27a;font-size:15.5px;margin:0}.esp p{margin:8px 0 0;font-size:13px}.esp .espV{margin-top:2px;font-size:12.5px;font-weight:600}
+.esp .espH{border-left:3px solid #f0b84a;background:rgba(240,184,74,.13);padding:8px 10px;border-radius:0 7px 7px 0}.esp .nota{font-size:11.5px}
 .vac{color:var(--mut);font-style:italic}
 .capas{position:absolute;top:10px;right:10px;z-index:900;background:rgba(10,26,44,.92);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px}
 .capas summary{cursor:pointer;font-weight:700;font-size:12px;color:var(--mut)}.capas[open] summary{margin-bottom:4px}
@@ -259,6 +261,15 @@ const COMO = `<details class="card como" id="como"><summary>¿Cómo mejora la IA
 <li><b>Todos los días se verifica contra lo observado.</b> El pronóstico WRF + IA, el del especialista y el de WRF MIA (el WRF propio, que corre en un equipo local) se comparan con la estación según la pauta O.P.I. N° 1104 (dirección, intensidad y temperatura máxima, 08:00–20:00), en las mismas fechas. Ese es el acierto que aparece más abajo y en el mapa.</li>
 <li><b>Mejora con el tiempo.</b> La IA no se reentrena: aprende de los ejemplos. Cada boletín del especialista que se archiva, con su observación, se suma a los ejemplos del día siguiente, y cada error medido entra en la verificación que la IA lee antes de redactar.</li>
 </ol><p class="nota">Es un producto experimental de apoyo al pronosticador: no reemplaza el pronóstico oficial.</p></details>`;
+// Pronóstico especial de Año Nuevo con el WRF de 1 km (corrida 30-12-2026 18 UTC). Se deja de mostrar solo, a la 01:00 del 1 de enero.
+const ESPECIAL_HASTA = Date.parse('2027-01-01T01:00:00-03:00');
+const especial = cod => cod !== 'valparaiso' || Date.now() >= ESPECIAL_HASTA ? '' : `<section class="card esp" aria-labelledby="espT">
+<h3 id="espT">Pronóstico especial · Año Nuevo en la bahía de Valparaíso</h3>
+<p class="espV">Viernes 1 de enero de 2027, de 00:00 a 00:30 (hora local) · fuegos artificiales</p>
+<p><b>Vaguada costera.</b> Cubierto por nubosidad alta, vis buena (10 km), viento E/NE 8/3 kt ocasional 10 kt disminuyendo a 6/2 kt, mar marejada a gruesa (2.0/3.0 m) como mar de fondo del SW en área oceánica, rizada a marejadilla en bahía · T 18/19 °C</p>
+<p class="espH"><b>Humo:</b> debido al bajo viento, lo más probable es que el humo de los fuegos artificiales se quede en el sector.</p>
+<p><b>Posible neblina:</b> el boletín oficial pronostica cubierto con neblina y visibilidad de 10 a 6 km para esa noche. El modelo acerca la nube baja a la costa recién hacia las 06:00, pero podría adelantarse.</p>
+<p class="nota">WRF propio de 1 km, corrida 30/12 18 UTC, dos variantes de capa límite · oleaje GFS-Wave y SWAN, corrida 30/12 00 UTC · redactado con Claude (Anthropic). Producto experimental; prevalece el pronóstico oficial.</p></section>`;
 function pintarPanel() {
   const panel = document.getElementById('panel');
   const b = BOR.bahias.find(x => x.codigo === SEL);
@@ -283,7 +294,7 @@ function pintarPanel() {
       + `<div class="f"><span class="et of">Boletín oficial</span><p>${to ? escH(to) : `<span class="vac">${sinOficial ? 'la Armada no emite boletín para esta bahía' : oDeHoy ? 'sin este período' : 'se publica a las 16:00'}</span>`}</p></div></div>`;
   };
   const abierto = (document.getElementById('como') || {}).open;
-  panel.innerHTML = tabs + COMO + acierto
+  panel.innerHTML = tabs + especial(b.codigo) + COMO + acierto
     + `<div class="card"><h3>Pronóstico de bahía · ${escH(b.nombre)}</h3>${(b.periodos || []).map(per).join('')}</div>`
     + `<div class="card" id="mgCard" hidden><h3>Meteograma del WRF · ${escH(b.nombre)}</h3><div id="mgCuerpo"><p class="mg-carga">Cargando la serie horaria…</p></div></div>`
     + (b.nota ? `<div class="card"><h3>Criterio aplicado por la IA</h3><p class="nota" style="color:var(--ink)">${escH(b.nota)}</p></div>` : '')
