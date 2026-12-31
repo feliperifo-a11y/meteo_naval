@@ -398,8 +398,12 @@ def main():
         return
     clave = ec["indice"]["clave"]
     horizonte, n_plazos = ec["pasos"][-1]["paso"], len(ec["pasos"])
-    # Con la misma corrida se conserva el resultado más completo: si esta vez faltan los plazos 126–240 h, no se pierden los días 6 a 10.
-    if previo.get("clave") == clave and (previo.get("n_plazos") or 0) >= n_plazos and previo.get("version") == VERSION and previo.get("formato") == FORMATO and not os.environ.get("FORZAR"):
+    # Se conserva el resultado publicado si es de la misma corrida y no menos completo, si es de una más nueva, o si es de la corrida
+    # inmediatamente anterior (12 h) y esta todavía no trae los plazos 126–240 h: así no se pierden los días 6 a 10.
+    ant = previo.get("clave") or "0"
+    mejor = (ant == clave and (previo.get("n_plazos") or 0) >= n_plazos) or ant > clave \
+        or (horizonte <= 120 < (previo.get("horizonte_h") or 0) and ant == (datetime.strptime(clave, "%Y%m%d%H") - timedelta(hours=12)).strftime("%Y%m%d%H"))
+    if mejor and previo.get("version") == VERSION and previo.get("formato") == FORMATO and not os.environ.get("FORZAR"):
         marcar_avisos(previo); escribir(previo)
         print("Alerta de viento: sin corrida nueva", clave, "(avisos oficiales revisados)"); return
     validos = [p["valido"] for p in ec["pasos"]]

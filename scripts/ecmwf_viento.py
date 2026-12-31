@@ -81,11 +81,14 @@ def leer(p, defecto):
         return defecto
 
 
-def corrida_completa(ahora):
+def corrida_completa(ahora, tenemos=""):
+    """Corrida completa más reciente. No se retrocede de la que ya está publicada (tenemos): esa se devuelve sin consultar."""
     c0 = ahora.replace(minute=0, second=0, microsecond=0)
     c0 = c0.replace(hour=c0.hour - c0.hour % 12)
     for k in range(4):
         corrida = c0 - timedelta(hours=12 * k)
+        if tenemos and corrida.strftime("%Y%m%d%H") <= tenemos:
+            return datetime.strptime(tenemos, "%Y%m%d%H").replace(tzinfo=timezone.utc)
         try:
             r = pedir(url(corrida, PLAZOS[-1], "index"), timeout=30)
             if '"10u"' in r.text:
@@ -159,7 +162,7 @@ def codificar(v, escala):
     return b
 
 
-def plazo(corrida, paso):
+def plazo(corrida, paso, destino=None):
     partes = descargar(corrida, paso)
     u, la, lo = recorte(*decodificar(partes["10u"]))
     v, _, _ = recorte(*decodificar(partes["10v"]))
@@ -171,7 +174,7 @@ def plazo(corrida, paso):
         raf = np.full(vel.shape, np.nan)
     datos = [codificar(vel, 1), codificar(direc, 0.5) % 180, codificar(raf, 1)]
     datos[1][~np.isfinite(direc)] = SIN_DATO
-    (CARPETA / f"f{paso:03d}.bin").write_bytes(b"".join(x.tobytes() for x in datos))
+    ((destino or CARPETA) / f"f{paso:03d}.bin").write_bytes(b"".join(x.tobytes() for x in datos))
     return {"lat0": round(float(la[0]), 3), "lon0": round(float(lo[0]), 3), "dlat": round(float(la[1] - la[0]), 4),
             "dlon": round(float(lo[1] - lo[0]), 4), "nlat": int(len(la)), "nlon": int(len(lo))}
 
@@ -212,11 +215,12 @@ def main():
         except Exception as e:
             log("Viento ECMWF 126–240 h: sin corrida base o plazo final aún no publicado; se mantiene lo anterior", repr(e)); return
     else:
-        corrida = corrida_completa(datetime.now(timezone.utc))
-    if corrida is None:
-        # El equipo de cada actualización parte vacío: si no se copia lo publicado, el viento desaparece del sitio.
+        # El equipo de cada actualización parte vacío: primero se recupera lo publicado, y solo se busca una corrida más nueva.
+        # Así, si el ECMWF no responde, el viento no desaparece ni retrocede.
         if not leer(INDICE, {}).get("clave"):
             copiar_publicado(None)
+        corrida = corrida_completa(datetime.now(timezone.utc), leer(INDICE, {}).get("clave") or "")
+    if corrida is None:
         log("Viento ECMWF: ninguna corrida completa disponible; se mantiene lo anterior"); return
     clave = corrida.strftime("%Y%m%d%H")
     previo = leer(INDICE, {})
@@ -230,8 +234,10 @@ def main():
         log("Viento ECMWF: sin cambios", clave); return
     if tenia:
         log(f"Viento ECMWF: {clave} · completando {len(faltan)} plazos que faltaban")
+    # Una corrida nueva se baja aparte y reemplaza a la anterior solo si quedó completa: nunca se mezclan plazos de dos corridas
+    nueva = None if tenia else Path(tempfile.mkdtemp())
     with ThreadPoolExecutor(max_workers=3) as ex:
-        futuros = {p: ex.submit(plazo, corrida, p) for p in faltan}
+        futuros = {p: ex.submit(plazo, corrida, p, nueva) for p in faltan}
     mallas = [{k: previo[k] for k in ("lat0", "lon0", "dlat", "dlon", "nlat", "nlon")}] if tenia else []
     plazos = list(tenia)
     for p, fut in futuros.items():
@@ -253,6 +259,9 @@ def main():
         "fuente": "ECMWF IFS 0,1° · datos abiertos CC-BY-4.0",
         "extendido": EXTENDIDO,
     }
+    if nueva:
+        for f in nueva.glob("f*.bin"):
+            (CARPETA / f.name).write_bytes(f.read_bytes())
     INDICE.write_text(json.dumps(indice, separators=(",", ":")), encoding="utf-8")
     vigentes = {p["archivo"] for p in plazos}
     for f in CARPETA.glob("f*.bin"):
