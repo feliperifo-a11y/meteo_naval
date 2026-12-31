@@ -72,6 +72,17 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
 .esc{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:12px;color:var(--mut);margin-top:4px}.esc i{display:inline-block;width:12px;height:10px;border-radius:2px;margin-right:3px;vertical-align:-1px}
 .wt .leaflet-popup-content-wrapper,.wt .leaflet-popup-tip{background:#06121ff5;color:var(--ink);border:1px solid #3a5f86;box-shadow:0 2px 10px #000a}.wt .leaflet-popup-content{margin:9px 26px 9px 11px;font:12.5px/1.5 system-ui;width:226px!important}.wt a.leaflet-popup-close-button{color:#cfe0f0}
 [hidden]{display:none!important}
+/* Parte cerrada: bloque esmerilado, sin datos, con el ingreso a MeteoIA Pro */
+.pro{position:relative;overflow:hidden;border-radius:8px;min-height:170px;height:100%;border:1px dashed #3a5f86}
+.pro-f{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,1fr);grid-auto-rows:minmax(30px,1fr);gap:3px;filter:blur(4px)}
+.pro-f i{border-radius:5px;background:linear-gradient(#55748c,#55748c) center/48% 26% no-repeat,#12304c}
+.pro-a{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;text-align:center;background:rgba(10,26,44,.62)}
+.pro-a p{margin:0;font-size:15.5px;font-weight:600;color:#fff;line-height:1.35}.pro-a .m{font-size:13.5px;font-weight:400;color:#d5e1ec}.pro-a .m a{color:#8fe6f7}
+.pro-b{display:inline-block;padding:10px 20px;border-radius:10px;background:#22d8fb;color:#04173a;font-weight:700;font-size:15px;text-decoration:none}.pro-b:hover{background:#7be9ff}
+#tabla.corta{min-width:0;height:1px}#tabla.corta td.cel{width:13%}#tabla.corta td.pro-c{width:52%;height:100%;padding-left:6px;vertical-align:top}#tabla.corta .pro-a{justify-content:flex-start;padding-top:70px}
+.solo6{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:10px}.solo6 .tr{padding:12px 14px;font-size:14.5px;border-radius:8px}.solo6 .tr .hh{display:block;font-size:14px;font-weight:700;color:var(--ink);margin-bottom:4px}.solo6 .tr .lb{display:inline}
+.graf6{display:grid;grid-template-columns:minmax(260px,2fr) 3fr;gap:12px}
+@media(max-width:700px){#tabla.corta td.cel{width:19%}#tabla.corta td.pro-c{width:34%}#tabla.corta .pro-a{padding:40px 6px 6px}#tabla.corta .pro-a p{font-size:13.5px}#tabla.corta .pro-a .m{font-size:12px}#tabla.corta .pro-b{padding:11px 8px;font-size:13.5px}#tabla.corta .pro-f{grid-template-columns:repeat(3,1fr)}.solo6,.graf6{grid-template-columns:minmax(0,1fr)}.graf6 .pro,.solo6 .pro{min-height:210px}}
 @media(max-width:1350px){#resumen{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:980px){main,#det{grid-template-columns:minmax(0,1fr)}main{padding:10px}#resumen{grid-template-columns:1fr 1fr}}
 @media(max-width:700px){#resumen{grid-template-columns:1fr}.dia{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}.dia.cab,.tr .lb{display:none}.dia>button{grid-column:1/-1;min-height:40px}.tr{padding:5px;font-size:12.5px}.tr .hh{display:block}.tr .pill{padding:0 4px;font-size:10.5px;margin-right:0}}
@@ -97,7 +108,7 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
       <p class="nota" id="wrfNota"></p></div>
   </section>
   <section class="card">
-    <h2>Alertas y riesgo estimados por el modelo a 10 días</h2>
+    <h2 id="tabTit">Alertas y riesgo estimados por el modelo a 10 días</h2>
     <div class="scroll"><table id="tabla"></table></div>
     <div class="ley"><span><b class="pill cE">E</b>Aviso especial</span><span><b class="pill cM">MT</b>Mal tiempo</span><span><b class="pill cVF">VF</b>Viento fuerte</span><span><b class="pill cT">T</b>Temporal</span><span><b class="pill cMJ">M</b>Marejadas</span><span><b class="pill cMA">MA</b>Marejadas anormales</span><span><b class="pill cL">L</b>Mar de fondo largo (informativo, no es categoría de aviso)</span><span><b class="pill rM">Medio</b><b class="pill rA">Alto</b>Riesgo de restricción de puerto (experimental)</span><span id="leyLim">◆ Supera el límite operacional</span></div>
     <div class="lim"><div class="fila"><b>Límites operacionales del terminal</b>
@@ -140,6 +151,9 @@ footer{text-align:center;color:var(--mut);font-size:13px;padding:6px 16px 70px}
 <script>
 "use strict";
 const CLIENTE = 'Puerto';   // nombre visible de la página
+// Versión pública: 48 h en las tarjetas y la tabla, y 6 h en la planificación y los gráficos. La copia de MeteoIA Pro se arma con COMPLETO = true.
+const COMPLETO = false, DIAS_LIBRES = 2, HORAS_LIBRES = 6, URL_PRO = 'https://pronosticos.meteoia.workers.dev', CORREO = 'meteoiachile@gmail.com';
+const bloqueoPro = (txt, n) => `<div class="pro"><div class="pro-f" aria-hidden="true">${'<i></i>'.repeat(n)}</div><div class="pro-a"><p>${txt}</p><a class="pro-b" href="${URL_PRO}" target="_blank" rel="noopener">Ingresar a MeteoIA Pro</a><p class="m">Contacto: <a href="mailto:${CORREO}">${CORREO.replace('@', '<wbr>@')}</a></p></div></div>`;
 // Posición aproximada del terminal (pos) y punto mar afuera donde se consulta el modelo (mod). ola: otro punto para el oleaje, si la celda del puerto queda atenuada por la costa. central: litoral central (zonas II y III). mismo: puerto con el que comparte punto del modelo; no se repite en la tabla por día.
 const PUERTOS = [
   { id: 'ant', nombre: 'Antofagasta', zona: 'Referencia logística', pos: [-23.645, -70.405], mod: [-23.76, -70.55], ola: [-23.75, -70.75], mismo: 'col', lado: 'izq', bahia: 77, sim: [23, 2.3, 13, 84] },
@@ -337,7 +351,8 @@ function procesar() {
   const sim = $('bSim').getAttribute('aria-pressed') === 'true', ps = sim ? simular(REAL.p) : REAL.p;
   const hoy = diaCL(Date.now()), todos = [...new Set(ps[0].t.map(diaCL))].filter(d => d >= hoy).slice(0, DIAS);
   const lv = limite('lV'), lh = limite('lH'), lt = limite('lT');
-  D = { dias: todos, p: {} };
+  const abiertos = COMPLETO ? todos : todos.slice(0, DIAS_LIBRES);
+  D = { dias: abiertos, cerrados: todos.slice(abiertos.length), p: {} };
   ps.forEach((q, k) => {
     const cv = sostener(q.t.map((_, i) => catViento(q.vel[i], q.dir[i])), ['T', 'VF', 'M', 'E']);
     const cm = sostener(q.t.map((_, i) => catMar({ h1: q.h1[i], t1: q.t1[i], d1: q.d1[i], h2: q.h2[i], t2: q.t2[i], d2: q.d2[i], hw: q.hw[i], dw: q.dw[i] }, PUERTOS[k].central)), ['MA', 'MJ']);
@@ -352,15 +367,15 @@ function procesar() {
       const vmax = maxi(q.vel, ii), kl = peor(cl), lar = kl ? tr[maxi(hl, ii.filter(i => cl[i]))] : null, ipm = maxi(q.tp, ii);
       return { vmax, kv, km, kl, lar, per: ipm < 0 ? null : lar && lar.t > q.tp[ipm] ? lar : { t: q.tp[ipm], d: q.dp[ipm] }, hl: kl && horas(cl, kl), limT: lt != null && ipm >= 0 && alcanza(q.tp[ipm], lt, 0), iv, im, hv: kv && horas(cv, kv), hm: km && horas(cm, km), limV: lv != null && vmax >= 0 && alcanza(q.vel[vmax], lv, 0), limH: lh != null && im >= 0 && alcanza(q.hs[im], lh, 1) };
     };
-    for (const d of todos) {
+    for (const d of abiertos) {
       const ii = dd.flatMap((x, i) => x === d ? [i] : []);
       dias[d] = resumir(ii);
       tramos[d] = TRAMOS.map(h => { const jj = ii.filter(i => hh[i] >= h && hh[i] < h + 6); return { ...resumir(jj), h, rg: riesgo(q.id, q, jj), fin: jj.length ? q.t[jj[jj.length - 1]] + 36e5 : 0, ini: jj.length ? q.t[jj[0]] : 0, ok: dentroLimites(q, jj, lv, lh, lt) }; });
     }
     D.p[q.id] = { ...q, cv, cm, cl, hl, dias, tramos, ext: extremos(q.t, q.z) };
   });
-  if (!todos.includes(DIA)) DIA = todos[0];
-  $('act').textContent = `Datos consultados el ${ddmm(REAL.hora)} a las ${hUTC(REAL.hora)} UTC (${hCL(REAL.hora)} hora de Chile)${REAL.copia ? ', copia del sitio' : ''} · Viento, marejadas y mareas a 10 días`;
+  if (!abiertos.includes(DIA)) DIA = abiertos[0];
+  $('act').textContent = `Datos consultados el ${ddmm(REAL.hora)} a las ${hUTC(REAL.hora)} UTC (${hCL(REAL.hora)} hora de Chile)${REAL.copia ? ', copia del sitio' : ''} · Viento, marejadas y mareas${COMPLETO ? ' a 10 días' : ''}`;
   $('puntos').innerHTML = '<b>Posiciones de prueba:</b> ' + ps.map((q, k) => `${PUERTOS[k].nombre} ${nf(-PUERTOS[k].pos[0], 3)}° S, ${nf(-PUERTOS[k].pos[1], 3)}° W (viento leído en ${nf(-q.grilla[0], 2)}° S, ${nf(-q.grilla[1], 2)}° W)`).join('; ') + '. Por confirmar con la carta náutica.';
   pintar();
 }
@@ -453,10 +468,12 @@ const faltan = q => [q.hs.every(x => x == null) && 'olas', q.z.every(x => x == n
 function pintar() {
   if (!D) return;
   $('leyLim').hidden = ['lV', 'lH', 'lT'].every(x => limite(x) == null);
+  const PLAZO = COMPLETO ? 'en los 10 días' : 'en las próximas 48 h';
+  $('tabTit').textContent = 'Alertas y riesgo estimados por el modelo' + (COMPLETO ? ' a 10 días' : ': próximas 48 h');
   const lineaRiesgo = id => {   // mayor nivel de los próximos 10 días y cuándo empieza
     const x = D.dias.flatMap((d, n) => D.p[id].tramos[d].map(y => ({ ...y, n }))).filter(y => y.fin > Date.now() && y.rg != null);
     if (!x.length) return 'Sin datos';
-    const k = ['A', 'M', 'B'].find(z => x.some(y => nivel(y.rg, y.n) === z)); if (k === 'B') return '<span class="pill rB">Bajo</span>en los 10 días';
+    const k = ['A', 'M', 'B'].find(z => x.some(y => nivel(y.rg, y.n) === z)); if (k === 'B') return '<span class="pill rB">Bajo</span>' + PLAZO;
     const y = x.find(z => nivel(z.rg, z.n) === k);
     return `<span class="pill r${k}">${NIVEL[k]}</span>${y.ini <= Date.now() ? 'ahora' : `desde el ${largo(diaCL(y.ini), { weekday: 'short', day: 'numeric' }).replace('.', '')}, ${h2(y.h)} h`}${y.n >= DIAS_PCT ? ' (tendencia)' : ''}`;
   };
@@ -464,19 +481,22 @@ function pintar() {
     const q = D.p[p.id], alertas = [], largos = D.dias.filter(d => q.dias[d].kl);
     for (const c of ['kv', 'km']) { const ds = D.dias.filter(d => q.dias[d][c]); if (ds.length) { const k = ds.map(d => q.dias[d][c]).sort((a, b) => CAT[b][0] - CAT[a][0])[0]; alertas.push(`${pill(k, 1)} desde el ${largo(ds[0], { weekday: 'long', day: 'numeric' })}`); } }
     const i = q.t.findIndex(t => t > Date.now()) - 1, f = faltan(q), fl = D.dias.filter(d => q.dias[d].limV || q.dias[d].limH || q.dias[d].limT).length;
-    return `<button type="button" class="puerto" data-p="${p.id}" aria-pressed="${p.id === SEL}"><span><b>${p.nombre}</b> <small>${p.zona}</small></span><dl><dt>Puerto</dt><dd>${lineaPuerto(p)}</dd><dt>Aviso oficial</dt><dd>${lineaAviso(p)}</dd><dt>Riesgo de restricción</dt><dd>${lineaRiesgo(p.id)}</dd><dt>Modelo a 10 días</dt><dd>${alertas.join('<br>') || `Sin alerta${f.includes('olas') ? ' por viento' : ''}`}${f.includes('olas') ? '. Marejadas sin datos' : ''}</dd>${largos.length ? `<dt>Oleaje largo</dt><dd>${pill('L', 1)}${largos[0] === D.dias[0] ? 'hoy' : 'desde el ' + largo(largos[0], { weekday: 'long', day: 'numeric' })}</dd>` : ''}</dl>${fl ? `<p>◆ Supera el límite operacional en ${fl} de ${D.dias.length} días</p>` : ''}<p><small>Ahora (modelo): viento ${rosa(q.dir[i])} ${nf(q.vel[i])} kt · ola ${nf(q.hs[i], 1)} m, período ${nf(q.tp[i])} s del ${rosa(q.dp[i])}</small></p></button>`;
+    return `<button type="button" class="puerto" data-p="${p.id}" aria-pressed="${p.id === SEL}"><span><b>${p.nombre}</b> <small>${p.zona}</small></span><dl><dt>Puerto</dt><dd>${lineaPuerto(p)}</dd><dt>Aviso oficial</dt><dd>${lineaAviso(p)}</dd><dt>Riesgo de restricción</dt><dd>${lineaRiesgo(p.id)}</dd><dt>Modelo a ${COMPLETO ? '10 días' : '48 h'}</dt><dd>${alertas.join('<br>') || `Sin alerta${f.includes('olas') ? ' por viento' : ''}`}${f.includes('olas') ? '. Marejadas sin datos' : ''}</dd>${largos.length ? `<dt>Oleaje largo</dt><dd>${pill('L', 1)}${largos[0] === D.dias[0] ? 'hoy' : 'desde el ' + largo(largos[0], { weekday: 'long', day: 'numeric' })}</dd>` : ''}</dl>${fl ? `<p>◆ Supera el límite operacional en ${fl} de ${D.dias.length} días</p>` : ''}<p><small>Ahora (modelo): viento ${rosa(q.dir[i])} ${nf(q.vel[i])} kt · ola ${nf(q.hs[i], 1)} m, período ${nf(q.tp[i])} s del ${rosa(q.dp[i])}</small></p></button>`;
   }).join('');
-  let h = '<thead><tr><th></th>' + D.dias.map(d => `<th scope="col">${largo(d, { weekday: 'short' }).replace('.', '')}<br>${+d.slice(8)}</th>`).join('') + '</tr></thead><tbody>';
+  const cerr = D.cerrados, filas = PUERTOS.filter(p => !p.mismo).reduce((n, p) => n + 5 + PUERTOS.filter(x => x.mismo === p.id).length, 0);
+  let cierre = cerr.length ? `<td class="pro-c" rowspan="${filas}">${bloqueoPro('Los días siguientes son con acceso a MeteoIA Pro', 160)}</td>` : '';
+  $('tabla').classList.toggle('corta', !!cerr.length);
+  let h = '<thead><tr><th></th>' + D.dias.map(d => `<th scope="col">${largo(d, { weekday: 'short' }).replace('.', '')}<br>${+d.slice(8)}</th>`).join('') + (cerr.length ? `<th scope="col">Días siguientes<br>${+cerr[0].slice(8)} al ${+cerr[cerr.length - 1].slice(8)}</th>` : '') + '</tr></thead><tbody>';
   for (const p of PUERTOS.filter(p => !p.mismo)) { const q = D.p[p.id];
-    h += `<tr><th class="g" colspan="${D.dias.length + 1}">${[p, ...PUERTOS.filter(x => x.mismo === p.id)].map(x => x.nombre).join(' y ')}</th></tr>`;
+    h += `<tr><th class="g" colspan="${D.dias.length + 1}">${[p, ...PUERTOS.filter(x => x.mismo === p.id)].map(x => x.nombre).join(' y ')}</th>${cierre}</tr>`; cierre = '';
     for (const [c, nom] of [['v', 'Viento, kt'], ['m', 'Ola, m'], ['p', 'Período, s']]) h += `<tr><th class="r" scope="row">${nom}</th>` + D.dias.map(d => {
       const x = q.dias[d], k = { v: x.kv, m: x.km, p: x.kl }[c], i = { v: x.iv, m: x.im, p: x.per ? 0 : -1 }[c], lim = { v: x.limV, m: x.limH, p: x.limT }[c];
       const val = i < 0 ? 'Sin dato' : c === 'v' ? `${nf(q.vel[i])} ${rosa(q.dir[i])}` : c === 'm' ? nf(q.hs[i], 1) : `${x.per.h == null ? '' : nf(x.per.h, 1) + ' m · '}${nf(x.per.t)} ${rosa(x.per.d)}`;
-      return `<td><button type="button" data-p="${p.id}" data-d="${d}" class="${k ? 'c' + k : ''}${p.id === (PUERTOS.find(x => x.id === SEL).mismo || SEL) && d === DIA ? ' sel' : ''}" aria-label="${p.nombre}, ${largo(d)}, ${nom}: ${val}. ${k ? CAT[k][1] : 'Sin alerta'}${lim ? '. Supera el límite operacional' : ''}">${k || lim ? `<b>${k ? CAT[k][2] : ''}${lim ? ' ◆' : ''}</b>` : ''}${val}</button></td>`; }).join('') + '</tr>';
+      return `<td class="cel"><button type="button" data-p="${p.id}" data-d="${d}" class="${k ? 'c' + k : ''}${p.id === (PUERTOS.find(x => x.id === SEL).mismo || SEL) && d === DIA ? ' sel' : ''}" aria-label="${p.nombre}, ${largo(d)}, ${nom}: ${val}. ${k ? CAT[k][1] : 'Sin alerta'}${lim ? '. Supera el límite operacional' : ''}">${k || lim ? `<b>${k ? CAT[k][2] : ''}${lim ? ' ◆' : ''}</b>` : ''}${val}</button></td>`; }).join('') + '</tr>';
     const juntos = [p, ...PUERTOS.filter(x => x.mismo === p.id)];
     for (const z of juntos) h += `<tr><th class="r" scope="row">Riesgo${juntos.length > 1 ? ' ' + z.nombre : ''}</th>` + D.dias.map((d, n) => {
       const v = D.p[z.id].tramos[d].filter(x => x.rg != null && x.fin > Date.now()).map(x => x.rg), k = v.length ? nivel(Math.max(...v), n) : null;
-      return `<td><button type="button" data-p="${z.id}" data-d="${d}" class="r${k || 'B'}${z.id === SEL && d === DIA ? ' sel' : ''}" aria-label="${z.nombre}, ${largo(d)}, riesgo de restricción: ${k ? NIVEL[k] : 'sin dato'}">${k ? NIVEL[k] : '–'}</button></td>`; }).join('') + '</tr>';
+      return `<td class="cel"><button type="button" data-p="${z.id}" data-d="${d}" class="r${k || 'B'}${z.id === SEL && d === DIA ? ' sel' : ''}" aria-label="${z.nombre}, ${largo(d)}, riesgo de restricción: ${k ? NIVEL[k] : 'sin dato'}">${k ? NIVEL[k] : '–'}</button></td>`; }).join('') + '</tr>';
   }
   $('tabla').innerHTML = h + '</tbody>';
   pines(); planificar(); detalle();
@@ -495,23 +515,27 @@ function textoDia(tt) {   // frase corta con las ventanas del día
 function planificar() {   // tramos de 6 horas del puerto elegido
   const p = PUERTOS.find(x => x.id === SEL), q = D.p[SEL], lv = limite('lV'), lh = limite('lH'), lt = limite('lT'), hay = [lv, lh, lt].some(x => x != null), ya = Date.now();
   const off = Math.round((Date.parse(new Date(ya).toLocaleString('sv-SE', { timeZone: TZ }).replace(' ', 'T') + 'Z') - ya) / 36e5);
-  $('planTit').textContent = `${p.nombre}: planificación cada 6 horas`;
+  $('planTit').textContent = `${p.nombre}: planificación cada 6 horas${COMPLETO ? '' : ' (tramo en curso)'}`;
   const txt = [lv != null && `viento de ${nf(lv)} kt`, lh != null && `ola de ${nf(lh, 1)} m`, lt != null && `período de ${nf(lt)} s`].filter(Boolean).join(', ');
   const fut = D.dias.flatMap(d => q.tramos[d]).filter(x => x.fin > ya), v = unir(fut), fh = ms => `${largo(diaCL(ms), { weekday: 'short', day: 'numeric' }).replace('.', '')} ${hCL(ms)}`;
+  const primero = fut[0];   // en la versión pública, solo el tramo en curso
   const finDe = ms => horaCL(ms) === 0 ? `${largo(diaCL(ms - 1), { weekday: 'short', day: 'numeric' }).replace('.', '')} 24:00` : fh(ms);
   $('ventanas').innerHTML = !hay ? '<button type="button" class="btn" id="irLim">Ingresar límites para ver las ventanas de operación</button>'
+    : !COMPLETO ? `Bajo ${txt}, tramo en curso: <b>${!primero || primero.ok === null ? 'sin datos suficientes' : primero.ok ? 'dentro de los límites' : 'fuera de los límites'}</b>.`
     : `Bajo ${txt}. ` + (v.length ? `${v.length > 1 ? 'Próximas ventanas' : 'Próxima ventana'}: ` + v.slice(0, 3).map(([a, b]) => `<b>${a <= ya ? 'ahora' : fh(a)} a ${finDe(b)}</b> (${Math.round((b - Math.max(a, ya)) / 36e5)} h)`).join('; ') + '.' : 'No hay ventanas en los 10 días.');
-  $('plan').innerHTML = `<div class="dia cab"><span></span>${TRAMOS.map(h => `<span>${h2(h)} a ${h2(h + 6)} h</span>`).join('')}</div>` + D.dias.map((d, n) => {
-    const tt = q.tramos[d];
-    return (n === 5 ? '<div class="sep">Desde aquí, tendencia: la hora puede variar</div>' : '') + `<div class="dia${d === DIA ? ' sel' : ''}" data-p="${p.id}" data-d="${d}"><button type="button" data-p="${p.id}" data-d="${d}"><b>${largo(d, { weekday: 'long', day: 'numeric' }).replace(/^./, c => c.toUpperCase())}</b>${hay ? `<span>${textoDia(tt)}</span>` : ''}</button>` + tt.map(x => {
+  const tarjeta = (x, n) => {
       const al = [x.kv, x.km, x.kl].filter(Boolean), pas = x.fin <= ya, f = (nom, val, m) => `<div><span class="lb">${nom} </span>${m ? `<b>${val} ◆</b>` : val}</div>`;
       return `<div class="tr${pas ? ' pas' : x.ok === true ? ' si' : x.ok === false ? ' no' : ''}"><span class="hh">${h2(x.h)}–${h2(x.h + 6)} h</span>`
         + (al.length ? `<div>${al.map(k => `<span class="pill c${k}" title="${CAT[k][1]}">${CAT[k][2]}</span>`).join('')}</div>` : '')
         + (pas || x.rg == null ? '' : `<div><span class="pill r${nivel(x.rg, n)}">Riesgo ${NIVEL[nivel(x.rg, n)].toLowerCase()}</span>${n < DIAS_PCT && nivel(x.rg, n) !== 'B' ? `<span class="lb">${pct(x.rg)}</span>` : ''}</div>`)
         + f('Viento', x.vmax < 0 ? 'Sin dato' : `${nf(q.vel[x.vmax])} kt ${rosa(q.dir[x.vmax])}`, x.limV) + f('Ola', x.im < 0 ? 'Sin dato' : `${nf(q.hs[x.im], 1)} m`, x.limH) + f('Período', x.per ? `${nf(x.per.t)} s ${rosa(x.per.d)}` : 'Sin dato', x.limT)
-        + (pas ? '<div class="es">Pasado</div>' : x.ok === null ? '' : `<div class="es">${x.ok ? '✓ Dentro' : '✕ Fuera'}</div>`) + '</div>'; }).join('') + '</div>';
+        + (pas ? '<div class="es">Pasado</div>' : x.ok === null ? '' : `<div class="es">${x.ok ? '✓ Dentro' : '✕ Fuera'}</div>`) + '</div>'; };
+  if (!COMPLETO) $('plan').innerHTML = `<div class="solo6">${primero ? tarjeta(primero, 0) : '<p class="nota">Sin datos.</p>'}${bloqueoPro('Los tramos siguientes, hasta 10 días, son con acceso a MeteoIA Pro', 40)}</div>`;
+  else $('plan').innerHTML = `<div class="dia cab"><span></span>${TRAMOS.map(h => `<span>${h2(h)} a ${h2(h + 6)} h</span>`).join('')}</div>` + D.dias.map((d, n) => {
+    const tt = q.tramos[d];
+    return (n === 5 ? '<div class="sep">Desde aquí, tendencia: la hora puede variar</div>' : '') + `<div class="dia${d === DIA ? ' sel' : ''}" data-p="${p.id}" data-d="${d}"><button type="button" data-p="${p.id}" data-d="${d}"><b>${largo(d, { weekday: 'long', day: 'numeric' }).replace(/^./, c => c.toUpperCase())}</b>${hay ? `<span>${textoDia(tt)}</span>` : ''}</button>` + tt.map(x => tarjeta(x, n)).join('') + '</div>';
   }).join('');
-  $('planNota').textContent = `Horas de Chile (UTC${off < 0 ? '−' : '+'}${Math.abs(off)}). Cada tramo muestra el valor máximo.${p.mismo ? ` El pronóstico es el mismo de ${PUERTOS.find(x => x.id === p.mismo).nombre}: el modelo no los distingue.` : ''} Riesgo: probabilidad estimada de una restricción de puerto a naves mayores por oleaje o viento; experimental, no es un aviso oficial. Puede no anticipar restricciones breves por viento local.${p.id === 'sai' ? ' En San Antonio la confianza es baja.' : ''}${hay ? ' Las ventanas no consideran restricciones de puerto ni avisos oficiales.' : ''}`;
+  $('planNota').textContent = `Horas de Chile (UTC${off < 0 ? '−' : '+'}${Math.abs(off)}). Cada tramo muestra el valor máximo.${p.mismo ? ` El pronóstico es el mismo de ${PUERTOS.find(x => x.id === p.mismo).nombre}: el modelo no los distingue.` : ''} Riesgo: probabilidad estimada de una restricción de puerto a naves mayores por oleaje o viento; experimental, no es un aviso oficial. Puede no anticipar restricciones breves por viento local.${p.id === 'sai' ? ' En San Antonio la confianza es baja.' : ''}${hay && COMPLETO ? ' Las ventanas no consideran restricciones de puerto ni avisos oficiales.' : ''}`;
   if (!hay) $('irLim').onclick = () => { $('lV').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('lV').focus({ preventScroll: true }); };
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; const t = b.closest('#tabla'); elegir(b.dataset.p, b.dataset.d); if (t) $('planCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
@@ -524,15 +548,17 @@ function elegir(p, d) {
 const fondo = (q, i) => { const x = [[q.h1[i], q.t1[i], q.d1[i]], [q.h2[i], q.t2[i], q.d2[i]]].filter(a => a[0] > 0).map(a => `${rosa(a[2])} ${nf(a[0], 1)} m y ${nf(a[1])} s`); return x.length ? `Mar de fondo a esa hora: ${x.join('; ')}.` : ''; };
 function detalle() {
   const p = PUERTOS.find(x => x.id === SEL), q = D.p[SEL], x = q.dias[DIA];
-  $('detTit').textContent = `${p.nombre}: pronóstico hora a hora`;
-  const a = q.t.findIndex(t => diaCL(t) === D.dias[0]), b = q.t.findLastIndex(t => diaCL(t) === D.dias[D.dias.length - 1]);
+  $('detTit').textContent = `${p.nombre}: pronóstico hora a hora${COMPLETO ? '' : ', próximas 6 horas'}`;
+  const ahora = Math.max(0, q.t.findLastIndex(t => t <= Date.now()));
+  const a = COMPLETO ? q.t.findIndex(t => diaCL(t) === D.dias[0]) : ahora, b = COMPLETO ? q.t.findLastIndex(t => diaCL(t) === D.dias[D.dias.length - 1]) : Math.min(q.t.length - 1, ahora + HORAS_LIBRES);
   const wq = WQ = wrfDe(SEL, q.t);
   const G = [
     { t: 'Viento a 10 m (kt)', s: [[wq ? 'Viento ECMWF' : 'Viento', q.vel, '--s1'], [wq ? 'Ráfaga ECMWF' : 'Ráfaga', q.raf, '--s2'], ...(wq ? [['WRF MeteoIA 3 km', wq.vel, '--s3']] : [])], c: q.cv, alto: 150, d: 0, lim: limite('lV'), flecha: q.dir },
     { t: 'Oleaje mar afuera (m)', s: [['Altura significativa', q.hs, '--s1'], ['Mar de fondo largo del NW/W (14 s o más)', q.hl, '--s2']], c: q.cm, alto: 130, d: 1, lim: limite('lH') },
     { t: 'Período dominante del oleaje (s)', s: [['Período', q.tp, '--s1']], c: q.cl, alto: 140, d: 0, lim: limite('lT'), flecha: q.dp },
     { t: 'Marea: nivel del mar respecto del nivel medio (m)', s: [['Nivel', q.z, '--s1']], alto: 140, d: 1, signo: true }];
-  $('graf').innerHTML = G.map(g => `<div class="gr"><h3>${g.t}</h3>${g.s.length > 1 || g.flecha ? `<div class="k">${g.s.length > 1 ? g.s.map(s => `<span><i style="background:var(${s[2]})"></i>${s[0]}</span>`).join('') : ''}${g.flecha ? '<span>Flechas: hacia dónde va</span>' : ''}</div>` : ''}${g.s[0][1].some(v => v != null) ? svg(g, q, a, b) : '<p class="nota">Sin datos de la fuente en este momento.</p>'}</div>`).join('');
+  if (!COMPLETO && !$('grafS')) { $('graf').innerHTML = `<div class="graf6"><div id="grafS"></div>${bloqueoPro('El pronóstico hora a hora, hasta 10 días, es con acceso a MeteoIA Pro', 96)}</div>`; }
+  $(COMPLETO ? 'graf' : 'grafS').innerHTML = G.map(g => `<div class="gr"><h3>${g.t}</h3>${g.s.length > 1 || g.flecha ? `<div class="k">${g.s.length > 1 ? g.s.map(s => `<span><i style="background:var(${s[2]})"></i>${s[0]}</span>`).join('') : ''}${g.flecha ? '<span>Flechas: hacia dónde va</span>' : ''}</div>` : ''}${g.s[0][1].some(v => v != null) ? svg(g, q, a, b) : '<p class="nota">Sin datos de la fuente en este momento.</p>'}</div>`).join('');
   const ext = q.ext.filter(e => diaCL(e.t) === DIA), rango = r => `de ${hUTC(r[0])} a ${hUTC(r[1])} UTC (${hCL(r[0])} a ${hCL(r[1])} hora de Chile)`;
   $('lat').innerHTML = `<section><h3>${largo(DIA).replace(/^./, c => c.toUpperCase())}</h3>`
     + `<p>${x.kv ? pill(x.kv, 1) + `${rosa(q.dir[x.iv])} ${nf(q.vel[x.iv])} kt, ráfagas de ${nf(q.raf[x.iv])} kt; ${rango(x.hv)}` : `Viento máximo ${rosa(q.dir[x.iv])} ${nf(q.vel[x.iv])} kt, sin alerta.`}</p>`
@@ -543,13 +569,14 @@ function detalle() {
 }
 const ML = 34, MR = 8;
 function svg(g, q, a, b) {
-  const W = Math.max(280, $('graf').clientWidth), H = g.alto, T = 14, B = g.flecha ? 34 : 20, vs = g.s.flatMap(s => s[1].slice(a, b + 1)).filter(v => v != null);
+  const W = Math.max(COMPLETO ? 280 : 240, $(COMPLETO ? 'graf' : 'grafS').clientWidth), H = g.alto, T = 14, B = g.flecha ? 34 : 20, vs = g.s.flatMap(s => s[1].slice(a, b + 1)).filter(v => v != null);
   let mx = Math.max(...vs, g.lim || 0), mn = g.signo ? Math.min(...vs) : 0;
   const paso = [0.5, 1, 2, 5, 10, 20].find(s => (mx - mn) / s <= 4) || 25; mx = Math.ceil(mx / paso) * paso; mn = Math.floor(mn / paso) * paso;
   const X = i => ML + (i - a) / (b - a) * (W - ML - MR), Y = v => T + (mx - v) / (mx - mn) * (H - T - B);
   let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${g.t}">`;
   const ini = []; for (let i = a; i <= b; i++) if (i === a || diaCL(q.t[i]) !== diaCL(q.t[i - 1])) ini.push(i);
-  ini.forEach((i, k) => { const f = ini[k + 1] ?? b, d = diaCL(q.t[i]);
+  if (!COMPLETO) for (let i = a; i <= b; i++) s += `<line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${H - B}" stroke="#1e3a58"/><text x="${X(i)}" y="${H - 5}" text-anchor="${i === b ? 'end' : 'middle'}">${hCL(q.t[i])}</text>`;
+  else ini.forEach((i, k) => { const f = ini[k + 1] ?? b, d = diaCL(q.t[i]);
     if (d === DIA) s += `<rect x="${X(i)}" y="${T}" width="${X(f) - X(i)}" height="${H - T - B}" fill="#fff" opacity=".07"/>`;
     s += `<line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${H - B}" stroke="#1e3a58"/>`;
     if (X(f) - X(i) > 16) s += `<text x="${(X(i) + X(f)) / 2}" y="${H - 5}" text-anchor="middle">${W > 560 ? largo(d, { weekday: 'short' }).replace('.', '') + ' ' : ''}${+d.slice(8)}</text>`; });
@@ -557,12 +584,12 @@ function svg(g, q, a, b) {
   if (g.c) for (let i = a; i <= b; i++) { const k = g.c[i]; if (!k) continue; let j = i; while (j < b && g.c[j + 1] === k) j++; s += `<rect x="${X(i)}" y="3" width="${Math.max(3, X(j) - X(i))}" height="7" rx="2" fill="${COLOR[k]}"/>`; i = j; }
   if (g.lim) s += `<line x1="${ML}" x2="${W - MR}" y1="${Y(g.lim)}" y2="${Y(g.lim)}" stroke="#e8f1fb" stroke-dasharray="5 4"/><text x="${W - MR}" y="${Y(g.lim) - 4}" text-anchor="end" style="fill:#e8f1fb">Límite operacional</text>`;
   for (const [, v, c] of [...g.s].reverse()) { let d = '', on = false; for (let i = a; i <= b; i++) { if (v[i] == null) { on = false; continue; } d += `${on ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v[i]).toFixed(1)}`; on = true; } s += `<path d="${d}" fill="none" stroke="var(${c})" stroke-width="2" stroke-linejoin="round"/>`; }
-  if (g.flecha) for (let i = a + 3; i <= b; i += W > 560 ? 6 : 12) if (g.flecha[i] != null) s += `<path d="M0 -6L3.5 5L0 2.5L-3.5 5Z" fill="#9db2c8" transform="translate(${X(i)} ${H - B + 10}) rotate(${g.flecha[i] + 180})"/>`;
+  if (g.flecha) for (let i = COMPLETO ? a + 3 : a; i <= b; i += !COMPLETO ? 1 : W > 560 ? 6 : 12) if (g.flecha[i] != null) s += `<path d="M0 -6L3.5 5L0 2.5L-3.5 5Z" fill="#9db2c8" transform="translate(${X(i)} ${H - B + 10}) rotate(${g.flecha[i] + 180})"/>`;
   const n = (Date.now() - q.t[a]) / 36e5 + a; if (n >= a && n <= b) s += `<line x1="${X(n)}" x2="${X(n)}" y1="${T}" y2="${H - B}" stroke="#ffd54a"/><text x="${X(n) + 4}" y="${T + 9}" style="fill:#ffd54a">ahora</text>`;
   return s + `<line class="cz" y1="${T}" y2="${H - B}" stroke="#e8f1fb" visibility="hidden"/></svg>`;
 }
 function cruz(q, a, b) {
-  const tip = $('tip'), cont = $('graf'), fuera = () => { tip.hidden = true; cont.querySelectorAll('.cz').forEach(l => l.setAttribute('visibility', 'hidden')); };
+  const tip = $('tip'), cont = $(COMPLETO ? 'graf' : 'grafS'), fuera = () => { tip.hidden = true; cont.querySelectorAll('.cz').forEach(l => l.setAttribute('visibility', 'hidden')); };
   const idx = e => { const s = cont.querySelector('svg'); if (!s) return -1; const r = s.getBoundingClientRect(), W = s.viewBox.baseVal.width, x = (e.clientX - r.left) * W / r.width; return Math.round(a + Math.min(1, Math.max(0, (x - ML) / (W - ML - MR))) * (b - a)); };
   cont.onpointermove = e => {
     const i = idx(e); if (i < 0) return;
@@ -676,6 +703,7 @@ $('wrfOn').onchange = $('wrfFl').onchange = pintarGrilla;
 
 // ==== Inicio ====
 $('nombre').textContent = CLIENTE; document.title = CLIENTE + ' · Pronósticos portuarios';
+$('bSim').hidden = !COMPLETO;   // el temporal simulado cae después de las 48 h
 $('bSim').onclick = () => { const on = $('bSim').getAttribute('aria-pressed') !== 'true'; $('bSim').setAttribute('aria-pressed', on); $('banSim').hidden = !on; if (REAL) procesar(); };
 for (const id of ['lV', 'lH', 'lT']) { try { $(id).value = localStorage.getItem('minera_' + id) || ''; } catch (e) {} $(id).oninput = () => { try { localStorage.setItem('minera_' + id, $(id).value); } catch (e) {} if (REAL) procesar(); }; }
 new ResizeObserver(() => { const b = document.querySelector('[data-z][aria-pressed=true]'); map.invalidateSize({ pan: false }); if (b) map.fitBounds(ZONA[b.dataset.z], { animate: false }); }).observe($('map'));

@@ -183,7 +183,7 @@ def copiar_publicado(clave):
     try:
         r = requests.get(f"{base}/data/{CARPETA.name}/indice.json", headers=CAB, timeout=30)
         pub = r.json() if r.ok else {}
-        if pub.get("clave") != clave or pub.get("version") != VERSION:
+        if not pub.get("clave") or (clave and pub["clave"] != clave) or pub.get("version") != VERSION:   # sin clave: cualquiera sirve
             return False
         tam = pub["nlat"] * pub["nlon"] * len(pub["campos"])
         for p in pub["plazos"]:
@@ -193,7 +193,7 @@ def copiar_publicado(clave):
                 return False
             (CARPETA / p["archivo"]).write_bytes(b.content)
         INDICE.write_text(json.dumps(pub, separators=(",", ":")), encoding="utf-8")
-        log(f"Viento ECMWF: {clave} copiado del sitio publicado ({len(pub['plazos'])} plazos)")
+        log(f"Viento ECMWF: {pub['clave']} copiado del sitio publicado ({len(pub['plazos'])} plazos)")
         return True
     except Exception as e:
         log("Viento ECMWF: no se pudo copiar lo publicado:", e)
@@ -214,6 +214,9 @@ def main():
     else:
         corrida = corrida_completa(datetime.now(timezone.utc))
     if corrida is None:
+        # El equipo de cada actualización parte vacío: si no se copia lo publicado, el viento desaparece del sitio.
+        if not leer(INDICE, {}).get("clave"):
+            copiar_publicado(None)
         log("Viento ECMWF: ninguna corrida completa disponible; se mantiene lo anterior"); return
     clave = corrida.strftime("%Y%m%d%H")
     previo = leer(INDICE, {})
