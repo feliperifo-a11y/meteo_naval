@@ -1,0 +1,81 @@
+/* ============================ Laboratorio: presentación de la página Desarrollo (solo html.modoDev) ============================
+   Dos vistas en la misma página: enLab (portada del laboratorio) y enMapa (mapa a pantalla completa, donde se abren las fichas).
+   carta.html, rutas.html y casosar.html salen de esta misma plantilla: nada de esto se muestra en ellas. */
+.lab{display:none}
+html.modoDev{--labFondo:#eaf2fa;--labTinta:#0b1d3a;--labSuave:#4a5f78;--labCaja:#fff;--labFicha:#f4f7fc;--labLinea:#dfe8f3;--labAcento:#0b7ea8}
+@media (prefers-color-scheme:dark){html.modoDev:not([data-theme="light"]){--labFondo:#0b1623;--labTinta:#e8f1fa;--labSuave:#a5b7ca;--labCaja:#132335;--labFicha:#1a2d42;--labLinea:#2a4058;--labAcento:#45c4ec}}
+html.modoDev[data-theme="dark"]{--labFondo:#0b1623;--labTinta:#e8f1fa;--labSuave:#a5b7ca;--labCaja:#132335;--labFicha:#1a2d42;--labLinea:#2a4058;--labAcento:#45c4ec}
+html.modoDev body{background:var(--labFondo);font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+html.modoDev body>header{display:none}
+html.modoDev .labNav{display:flex;align-items:center;gap:20px;background:var(--labCaja);color:var(--labTinta);padding:6px clamp(14px,3.6vw,60px);min-height:58px}
+.labNav .labLogo{flex:1 1 0;display:flex}.labNav .labLogo img{height:46px;display:block;background:#fff;border-radius:8px}
+.labNav nav{display:flex;gap:clamp(6px,2.2vw,38px);align-self:stretch}
+.labNav nav a,.labNav nav button{display:flex;align-items:center;border:0;border-bottom:4px solid transparent;border-top:4px solid transparent;border-radius:0;background:none;color:var(--labTinta);font:700 17px/1.2 inherit;font-family:inherit;font-size:17px;font-weight:700;padding:6px 10px;text-decoration:none;cursor:pointer;white-space:nowrap}
+.labNav nav button:hover,.labNav nav a:hover{color:var(--labAcento);background:none}
+.labNav nav [aria-current]{color:var(--labAcento);border-bottom-color:var(--labAcento)}
+.labNav .labProCaja{flex:1 1 0;display:flex;justify-content:flex-end}
+.labPro{border:2px solid var(--labAcento);border-radius:12px;color:var(--labTinta);text-decoration:none;font-weight:700;font-size:15px;padding:8px 18px;white-space:nowrap}
+.labPro:hover{background:var(--labAcento);color:#fff}
+html.modoDev :is(.labNav,.labHero,.labCards,.labMas,.labMapaCab) :is(a,button):focus-visible{outline:3px solid #22c3ee;outline-offset:2px}
+html.modoDev.enLab .labHero{display:block;position:relative;overflow:hidden;background:#04173a;color:#fff;padding:20px clamp(14px,4.2vw,72px) 20px;min-height:204px}
+.labHero::before{content:"";position:absolute;inset:0 0 0 auto;width:62%;background:linear-gradient(90deg,#04173a 0%,rgba(4,23,58,.55) 14%,rgba(4,23,58,0) 34%),url(app/lab/portada.webp) right center/cover no-repeat}
+.labHero>*{position:relative}
+.labHero h1{margin:0;font-size:clamp(30px,2.9vw,48px);line-height:1.12;font-weight:800;letter-spacing:-.5px}.labHero h1 em{font-style:normal;color:#28c8ea}
+.labHero .l1{margin:2px 0 0;font-size:clamp(19px,2vw,33px);line-height:1.25}.labHero .l2{margin:5px 0 12px;font-size:clamp(14.5px,1.15vw,19px)}
+.labHero button{background:#22d8fb;color:#04173a;border:0;border-radius:10px;font-family:inherit;font-weight:700;font-size:16px;padding:9px 26px;cursor:pointer}.labHero button:hover{background:#7be9ff}
+html.modoDev.enLab .labHerr{display:block;padding:10px clamp(12px,2.2vw,38px) 0}
+.lab h2{margin:0;font-size:clamp(23px,1.95vw,32px);line-height:1.2;font-weight:800;letter-spacing:-.3px;color:var(--labTinta)}
+.labCards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-top:9px}
+.labCard{position:relative;display:flex;flex-direction:column;border:0;border-radius:14px;overflow:hidden;padding:0;background:#0d2c4c;color:#fff;text-align:left;text-decoration:none;font-family:inherit;cursor:pointer;box-shadow:0 2px 8px rgba(11,34,56,.16);transition:transform .15s,box-shadow .15s}
+.labCard:hover{background:#0d2c4c;transform:translateY(-2px);box-shadow:0 8px 20px rgba(11,34,56,.28)}
+.labCard .img{display:block;width:100%;aspect-ratio:2.8;background:#0b3a66 center/cover no-repeat}
+.labCard .tx{display:block;flex:1;padding:6px 52px 11px 21px}
+.labCard b{display:block;font-size:clamp(18px,1.4vw,23px);line-height:1.3}.labCard .d{display:block;font-size:clamp(13.5px,1vw,16px);line-height:1.27;font-weight:400;color:#e3edf7}
+.labCard svg{position:absolute;right:15px;bottom:25px;width:22px;height:22px}
+.labFl{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+html.modoDev.enLab main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:19px;padding:30px clamp(12px,1.1vw,18px) 0;align-items:stretch;flex:1 0 auto}
+html.modoDev.enLab #mapWrap{height:auto;min-height:340px;border:0;border-radius:16px;background:#0a2a4a}
+html.modoDev.enLab #map{background:#0a2a4a}
+html.modoDev.enLab .labMas{display:block;background:var(--labCaja);border-radius:16px;padding:8px 14px 18px}
+.labMas h2{padding-left:8px;margin-bottom:12px}
+.labMas .g{display:grid;grid-template-columns:1fr 1fr;gap:12px 15px}
+.labT{display:flex;align-items:center;gap:15px;width:100%;min-height:51px;background:var(--labFicha);border:1px solid var(--labLinea);border-radius:10px;padding:5px 14px;color:var(--labTinta);font-family:inherit;font-size:clamp(14.5px,1.03vw,17px);font-weight:700;line-height:1.2;text-align:left;text-decoration:none;cursor:pointer}
+.labT:hover{border-color:var(--labAcento);background:var(--labCaja)}
+.labT .i{flex:none;width:40px;height:40px;display:block}.labT span{flex:1;min-width:0}.labT .f{flex:none;width:18px;height:18px;color:var(--labTinta)}
+.labCap{position:relative}.labCapMenu{position:absolute;right:0;bottom:calc(100% + 6px);z-index:1200;width:max-content;max-width:100%;min-width:210px;background:var(--labCaja);border:1px solid var(--labLinea);border-radius:10px;box-shadow:0 8px 24px rgba(11,34,56,.28);padding:6px}
+.labCapMenu[hidden]{display:none}.labCapMenu button{display:block;width:100%;text-align:left;border:0;border-radius:7px;background:none;color:var(--labTinta);font-family:inherit;font-size:15px;font-weight:600;padding:10px 12px}.labCapMenu button:hover{background:var(--labFicha)}
+@media (prefers-color-scheme:dark){html.modoDev:not([data-theme="light"]) .labT .i{filter:brightness(1.55)}}
+html.modoDev[data-theme="dark"] .labT .i{filter:brightness(1.55)}
+/* Mapa dentro del laboratorio: encabezado propio y panel de capas como menú desplegable */
+html.modoDev.enLab .labMapaCab{display:flex;position:absolute;z-index:860;left:0;right:0;top:0;align-items:flex-start;gap:12px;padding:10px 12px 0 25px;pointer-events:none}
+.labMapaCab h2{flex:1;color:#fff!important;text-shadow:0 1px 5px rgba(0,0,0,.7);padding:0!important;text-transform:none!important;letter-spacing:-.3px!important;font-size:clamp(23px,1.95vw,32px)!important}
+.labMapaCab button{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;margin-top:3px;min-height:36px;background:#fff;color:#0b1d3a;border:0;border-radius:11px;font-family:inherit;font-weight:700;font-size:15px;padding:6px 14px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.labMapaCab button:hover{background:#e4f3fb}.labMapaCab button:disabled{opacity:.75}.labMapaCab svg{width:20px;height:20px;flex:none}
+html.modoDev.enLab #layerBox{display:none;z-index:1100;left:auto;right:12px;bottom:auto;top:56px;width:min(290px,calc(100% - 24px));max-height:calc(100% - 68px)}
+html.modoDev.enLab #layerBox.labVer{display:flex}html.modoDev.enLab #layerBox .lbH{display:none}html.modoDev.enLab #layerBox .layers{display:block}
+html.modoDev.enLab :is(#mapWrap .leaflet-top,#mapWrap .satInfo,#mapWrap .uv-panel,#coordBox,#visitas,#baseStatus){display:none!important}
+html.modoDev.enLab #map .leaflet-carta-pane path,html.modoDev.labClaro #map .leaflet-carta-pane path{stroke:#e6eff8;stroke-opacity:.6}
+html.modoDev:is(.enLab,.labClaro) #map .isoLbl span{background:none;color:#e8f1fb;text-shadow:0 1px 3px #000,0 0 5px #000}
+.labCiu{background:none;border:0}.labCiu span{position:absolute;right:9px;top:50%;transform:translateY(-50%);white-space:nowrap;color:#fff;font:700 13.5px/1 system-ui,sans-serif;text-shadow:0 1px 3px #000,0 0 6px #000}
+.labCiu::after{content:"";position:absolute;left:0;top:0;width:10px;height:10px;box-sizing:border-box;border-radius:50%;background:#fff;border:2px solid #14314e}
+html.modoDev.enLab .labPie{display:block;padding:9px clamp(16px,1.9vw,31px) 14px;color:var(--labSuave);font-size:14px;line-height:1.5}
+html.modoDev.enLab #firmaAutor{position:static;text-shadow:none;color:var(--labSuave);padding:0 clamp(16px,1.9vw,31px) 16px;font-size:12px;white-space:normal}
+html.modoDev.enLab #sugFlot{bottom:14px}
+/* El saludo de MIA taparía los accesos de la derecha; la mascota sigue disponible */
+html.modoDev.enLab .mia-globo{display:none}
+html.modoDev.enMapa main{padding:12px}
+/* La ficha de isobaras queda al lado del panel de capas, no encima */
+html.modoDev.enMapa #mapWrap .satInfo{margin-left:286px;margin-bottom:28px}
+@media(max-width:760px){html.modoDev.enMapa #mapWrap .satInfo{margin-left:12px;margin-bottom:104px;max-width:210px}html.modoDev.enMapa #mapWrap:has(.uv-panel:not([hidden])) .satInfo{margin-bottom:min(385px,50vh)}}
+@media (max-width:1180px){.labCards{grid-template-columns:1fr 1fr}html.modoDev.enLab main{grid-template-columns:minmax(0,1fr)}html.modoDev.enLab #mapWrap{order:0;height:400px}}
+@media (max-width:760px){
+  html.modoDev .labNav{flex-wrap:wrap;gap:2px 10px;padding:8px 12px 0}.labNav .labLogo img{height:38px}
+  .labNav nav{order:3;width:100%;justify-content:space-between;gap:0}.labNav nav a,.labNav nav button{font-size:15px;padding:8px 6px;min-height:44px}.labPro{padding:7px 13px;font-size:14px}
+  html.modoDev.enLab .labHero{padding:20px 16px 130px}.labHero::before{width:100%;height:150px;inset:auto 0 0 0;background:linear-gradient(180deg,#04173a 0%,rgba(4,23,58,0) 50%),url(app/lab/portada.webp) 78% center/cover no-repeat}
+  .labHero button{min-height:44px}
+  html.modoDev.enLab #mapWrap{height:380px}.labMapaCab{padding-left:16px!important;flex-wrap:wrap}.labMapaCab h2{flex:1 0 100%}.labMapaCab button{min-height:40px;margin-top:-6px}
+  html.modoDev.enLab #layerBox{top:98px;bottom:auto;max-height:calc(100% - 110px)}
+}
+@media (max-width:560px){.labCards{grid-template-columns:1fr}.labCard .img{aspect-ratio:3}}
+@media (max-width:480px){.labMas .g{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.labCard{transition:none}.labCard:hover{transform:none}}
