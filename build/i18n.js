@@ -26,7 +26,7 @@
   const EX = {
     'Inteligencia artificial para decisiones marítimas más seguras': 'Artificial intelligence for safer maritime decisions',
     'MeteoIA · Inteligencia artificial para decisiones marítimas más seguras': 'MeteoIA · Artificial intelligence for safer maritime decisions',
-    'Cargando datos…': 'Loading data…', 'Cargando…': 'Loading…', 'Instalar app gratis': 'Install free app', '▶ Ver el video de presentación': '▶ Watch the intro video',     'Desarrollo': 'Development', 'NUEVO': 'NEW', 'Con atraso · se actualizará solo cuando la fuente vuelva a publicar': 'Delayed · it will update on its own when the source publishes again', 'Desarrollo →': 'Development →',
+    'Cargando datos…': 'Loading data…', 'Cargando…': 'Loading…', 'Instalar app gratis': 'Install free app', '▶ Ver el video de presentación': '▶ Watch the intro video',     'Laboratorio MeteoIA': 'MeteoIA Lab', 'NUEVO': 'NEW', 'Con atraso · se actualizará solo cuando la fuente vuelva a publicar': 'Delayed · it will update on its own when the source publishes again', 'Laboratorio →': 'Lab →', 'Laboratorio MeteoIA: rutas de navegación, perspectivas a 10 días, modelos y herramientas en prueba': 'MeteoIA Lab: navigation routes, 10-day outlooks, models and tools under test',
     'Nuevo: condiciones a lo largo de la ruta de su nave, con avisos y estado de puerto': 'New: conditions along your vessel’s route, with warnings and port status',
     // Mapa y capas
     'Mapa de viento y áreas marítimas': 'Wind and maritime areas map', 'Usa dos dedos para mover el mapa, o ábrelo en pantalla completa': 'Use two fingers to move the map, or open it full screen', 'Capas': 'Layers', 'Ver todo Chile': 'View all of Chile', 'Pantalla completa': 'Full screen',
@@ -91,7 +91,7 @@
   };
   // Rótulos de dos líneas (texto, salto de línea, texto).
   const PARES = { 'Trombas|marinas': ['Water', 'spouts'], 'Pronósticos|Marítimos': ['Marine', 'Forecasts'], 'Carta de|Superficie': ['Surface', 'Chart'], 'Monitoreo|de Hielos': ['Ice', 'Monitoring'], 'Pronósticos|WRF': ['WRF', 'Forecasts'],
-    'Pronósticos|WRF + IA': ['WRF + AI', 'Forecasts'], 'Modelo|MONAN': ['MONAN', 'Model'], 'Caso|SAR': ['SAR', 'Case'], 'Rutas de|navegación': ['Navigation', 'Routes'] };
+    'Pronósticos|WRF + IA': ['WRF + AI', 'Forecasts'], 'Modelo|MONAN': ['MONAN', 'Model'], 'Caso|SAR': ['SAR', 'Case'], 'Laboratorio|MeteoIA': ['MeteoIA', 'Lab'] };
   const est = k => ({ operativa: 'operational', 'con retraso': 'delayed', 'no operativa': 'not operational' }[k] || k);
   const tiempo = s => s.replace(/ días$/, ' days');
   const umbrales = s => s.replace(/viento ≥/g, 'wind ≥').replace('con componente norte de Arica a', 'with a northerly component from Arica to').replace(/ de (\d[\d.,° S]+) a /g, ' from $1 to ')

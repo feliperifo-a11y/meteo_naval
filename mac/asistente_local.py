@@ -1190,8 +1190,8 @@ CIERRES = {
     "condicion_punto": "Para más detalle, abre el mapa en meteoia.cl y activa las capas de viento y oleaje.",
     "tendencia_punto": "En el mapa de meteoia.cl puedes mover la hora de las capas de viento y oleaje para ver cómo evoluciona.",
     "avisos_vigentes": "En la portada de meteoia.cl los avisos vigentes aparecen en rojo: haz clic en uno para ver hasta cuándo rige y su detalle.",
-    "comparar_rutas": "Si entras a RUTA en la página Desarrollo (meteoia.cl/dashboard.html) puedes trazarla con más información: abrigos, estaciones cercanas y mejor hora de zarpe.",
-    "estado_puerto": "En la página Desarrollo, el botón Capuertos muestra las restricciones de cada puerto en el mapa.",
+    "comparar_rutas": "Si entras a Rutas de navegación en Laboratorio MeteoIA (meteoia.cl/dashboard.html) puedes trazarla con más información: abrigos, estaciones cercanas y mejor hora de zarpe.",
+    "estado_puerto": "En Laboratorio MeteoIA, el botón Capuertos muestra las restricciones de cada puerto en el mapa.",
 }
 
 

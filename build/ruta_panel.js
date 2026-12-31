@@ -125,7 +125,7 @@ function crearPanelRuta(o) {
   const bEd = bot('Editar ruta', () => { estado('form'); alFrente(card); }), bZa = bot('<span class="rp-lg">Comparar zarpes</span><span class="rp-co">Zarpes</span>', () => { ver('zarpes'); alFrente(card); });
   const bBo = bot('Borrar ruta', () => { o.borrar(); alFrente(card); }); bBo.classList.add('rp-borrar'); bBo.title = 'Borra la ruta y vuelve a preguntar zarpe y recalada';
   const bEx = bot('Exportar', () => { menu.hidden = !menu.hidden; bEx.setAttribute('aria-expanded', String(!menu.hidden)); }), bMia = bot('MIA', () => { if (window.MIA) window.MIA.abrir(); });
-  bZa.classList.add('az'); der.querySelector('.btnV.az:not(button)').classList.remove('az'); der.querySelector('a.btnV').textContent = '← Inicio'; bMia.title = 'Conversar con MIA, la asistente de MeteoIA';
+  bZa.classList.add('az'); der.querySelector('.btnV.az:not(button)').classList.remove('az'); der.querySelector('a.btnV').textContent = '← Laboratorio'; bMia.title = 'Conversar con MIA, la asistente de MeteoIA';
   const menu = crear('div', 'rp-menu', '<button type="button" data-x=".ruta-word">Informe Word</button><button type="button" data-x=".ruta-pdf">Imprimir o guardar PDF</button><button type="button" data-x=".ruta-gpx">Ruta GPX</button><button type="button" data-inf="1">Elegir contenido del informe</button>'); menu.hidden = true;
   const caja = crear('span', 'rp-exp'); caja.append(bEx, menu); der.prepend(bEd, bBo, bZa, caja, bMia);
   menu.onclick = e => { const b = e.target.closest('button'); if (!b) return; menu.hidden = true; bEx.setAttribute('aria-expanded', 'false');
